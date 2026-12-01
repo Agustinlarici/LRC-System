@@ -108,6 +108,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
   const [inProva, setInProva] = useState(!!employee.in_prova);
   // Data di cessazione spostata più avanti su chi è in prova: la prova è finita, si toglie «In prova» (con avviso)
   const [provaTolta, setProvaTolta] = useState(false);
+  const [cessBloccata, setCessBloccata] = useState(!!employee.data_cessazione_bloccata);
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState('');
 
@@ -145,6 +146,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
           plant_ids: plantIds,
           l68,
           in_prova: inProva,
+          data_cessazione_bloccata: cessBloccata,
           tag_id: form.tag_id ? Number(form.tag_id) : null,
           contract_company_id: form.contract_company_id ? Number(form.contract_company_id) : null,
           capo_id: form.capo_id ? Number(form.capo_id) : null,
@@ -302,6 +304,11 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
                   }} />
                   {provaTolta && <p className="text-[11px] text-warning mt-1">Data spostata più avanti: «In prova» è stato tolto. Se serve, riattivalo qui sopra prima di salvare.</p>}
                   <p className="text-[11px] text-muted mt-1">Con stato Cessato, se vuota verrà usata la data di oggi. Una data futura con stato Attivo indica la scadenza del contratto.</p>
+                  <label className="flex items-center gap-2 mt-2 text-sm text-ink-800 cursor-pointer">
+                    <input type="checkbox" checked={cessBloccata} onChange={e => setCessBloccata(e.target.checked)} />
+                    Non sincronizzare con Osti
+                  </label>
+                  <p className="text-[11px] text-muted mt-1">Attivo: la sync di Osti non cambia più questa data né lo stato (resta quella inserita qui).</p>
                 </div>
               </div>
             </div>
