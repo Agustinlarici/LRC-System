@@ -195,6 +195,9 @@ function buildPlan(emp: HrEmployee, r: Row, ctx: Ctx): { plan: Plan | null; conf
   const want = wantOf(r, ctx);
   want.nome_osti = mergeOstiName(emp.nome_osti, r.dip_nome ?? '');
   const licenziato = ostiDate(r.dip_licenziato);
+  // Data di cessazione bloccata da HR: Osti non la tocca (né cessa/riattiva la persona)
+  const bloccata = emp.data_cessazione_bloccata === true;
+  if (bloccata) delete want.data_cessazione;
   const have = (f: string): string => {
     const v = (emp as unknown as Record<string, unknown>)[f];
     if (v == null || v === '') return '';
@@ -233,7 +236,7 @@ function buildPlan(emp: HrEmployee, r: Row, ctx: Ctx): { plan: Plan | null; conf
     else { plan.change[f] = v; plan.changes.push({ field: f, from: cur, to: show(f, v) }); }
   }
   // Cessazione già trascorsa: la persona risulta cessata. Una data futura è solo la fine del contratto.
-  if (licenziato && licenziato <= ctx.today && emp.stato !== 'cessato') {
+  if (!bloccata && licenziato && licenziato <= ctx.today && emp.stato !== 'cessato') {
     plan.cessa = true;
     plan.change.stato = 'cessato';
     plan.change.data_cessazione = licenziato;
@@ -241,7 +244,7 @@ function buildPlan(emp: HrEmployee, r: Row, ctx: Ctx): { plan: Plan | null; conf
   }
   // Riga in corso in Osti (senza data di cessazione, o con data futura = fine contratto): chi da noi risultava
   // cessato è stato riassunto, quindi torna attivo e si registra una nuova assunzione nella timeline.
-  if ((!licenziato || licenziato > ctx.today) && emp.stato === 'cessato') {
+  if (!bloccata && (!licenziato || licenziato > ctx.today) && emp.stato === 'cessato') {
     plan.change.stato = 'attivo';
     if (licenziato) plan.change.data_cessazione = licenziato;   // senza data, il backend azzera quella vecchia
     plan.changes.push({ field: 'stato', from: 'cessato', to: 'attivo' });
