@@ -90,6 +90,28 @@ describe('sync Osti: piano di una scheda', () => {
     const { plan } = buildPlan(emp({}) as never, riga({ dip_licenziato: '31/12/2025' }) as never, { ...ctx, claimed: new Set() });
     expect(plan).toMatchObject({ cessa: true, change: { stato: 'cessato', data_cessazione: '2025-12-31' } });
   });
+
+  it('data di cessazione bloccata: Osti non la cambia né cessa la persona', () => {
+    const { plan } = buildPlan(emp({ data_cessazione: '2026-06-30', data_cessazione_bloccata: true }) as never, riga({ dip_licenziato: '31/12/2025' }) as never, { ...ctx, claimed: new Set() });
+    expect(plan?.cessa).toBe(false);
+    expect(plan?.change.stato).toBeUndefined();
+    expect(plan?.change.data_cessazione).toBeUndefined();
+    expect(plan?.fill.data_cessazione).toBeUndefined();
+  });
+
+  it('data di cessazione bloccata e persona cessata: Osti in corso non la riattiva', () => {
+    const { plan } = buildPlan(emp({ stato: 'cessato', data_cessazione: '2026-06-30', data_cessazione_bloccata: true }) as never, riga({}) as never, { ...ctx, claimed: new Set() });
+    expect(plan?.change.stato).toBeUndefined();
+    expect(plan?.riassunta).toBeNull();
+    expect(plan?.change.data_cessazione).toBeUndefined();
+  });
+
+  it('data di cessazione bloccata: gli altri campi si sincronizzano ancora', () => {
+    const { plan } = buildPlan(emp({ data_cessazione_bloccata: true }) as never, riga({ dip_mansione: 'Operaio', dip_licenziato: '31/12/2025' }) as never, { ...ctx, claimed: new Set() });
+    expect(plan?.fill.mansione).toBe('Operaio');
+    expect(plan?.change.data_cessazione).toBeUndefined();
+    expect(plan?.cessa).toBe(false);
+  });
 });
 
 describe('sync Osti: contratti', () => {

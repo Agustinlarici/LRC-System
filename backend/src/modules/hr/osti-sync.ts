@@ -88,6 +88,7 @@ interface Emp {
   id: number; nome: string; cognome: string; stato: string;
   matricola: string | null; nome_osti: string | null;
   reparto_id: number | null; contract_company_id: number | null; plant_ids: number[] | null;
+  data_cessazione_bloccata?: boolean;
   [k: string]: unknown;
 }
 
@@ -190,6 +191,9 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx): { plan: Plan | null; conf
   const want = wantOf(r, ctx);
   want.nome_osti = mergeOstiName(emp.nome_osti, r.dip_nome ?? '');
   const licenziato = ostiDate(r.dip_licenziato);
+  // Data di cessazione bloccata da HR: Osti non la tocca (né cessa/riattiva la persona)
+  const bloccata = emp.data_cessazione_bloccata === true;
+  if (bloccata) delete want.data_cessazione;
   const have = (f: string): string => {
     const v = emp[f];
     if (v == null || v === '') return '';
@@ -227,14 +231,14 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx): { plan: Plan | null; conf
     else { plan.change[f] = v; plan.changes.push({ field: f, from: cur, to: show(f, v) }); }
   }
   // Cessazione già trascorsa: la persona risulta cessata. Una data futura è solo la fine del contratto.
-  if (licenziato && licenziato <= ctx.today && emp.stato !== 'cessato') {
+  if (!bloccata && licenziato && licenziato <= ctx.today && emp.stato !== 'cessato') {
     plan.cessa = true;
     plan.change.stato = 'cessato';
     plan.change.data_cessazione = licenziato;
     delete plan.fill.data_cessazione;
   }
   // Riga in corso in Osti: chi da noi risultava cessato è stato riassunto, torna attivo (evento «assunzione»)
-  if ((!licenziato || licenziato > ctx.today) && emp.stato === 'cessato') {
+  if (!bloccata && (!licenziato || licenziato > ctx.today) && emp.stato === 'cessato') {
     plan.change.stato = 'attivo';
     if (licenziato) plan.change.data_cessazione = licenziato;
     plan.changes.push({ field: 'stato', from: 'cessato', to: 'attivo' });
@@ -244,7 +248,7 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx): { plan: Plan | null; conf
   // Riga in corso in Osti ma da noi una data di cessazione già trascorsa (contratto rinnovato, data vecchia rimasta):
   // senza toglierla, il job di cessazione automatica rimetterebbe la persona a «cessato».
   const vecchia = have('data_cessazione');
-  if (!licenziato && vecchia && vecchia <= ctx.today && emp.stato !== 'cessato') {
+  if (!bloccata && !licenziato && vecchia && vecchia <= ctx.today && emp.stato !== 'cessato') {
     plan.change.data_cessazione = null;
     plan.changes.push({ field: 'data_cessazione', from: vecchia, to: '—' });
   }
@@ -329,7 +333,7 @@ export async function applyRows(rows: Row[]): Promise<OstiSyncResult> {
            mansione, livello, nazionalita, tipo_nazionalita, indirizzo, citta, provincia, cap, sesso, codice_fiscale,
            telefono, note, email, gruppo_orario, badge, transponder, terminale, qualifica, indeterminato, part_time,
            luogo_nascita, domicilio_indirizzo, domicilio_citta, domicilio_provincia, domicilio_cap, stato_civile,
-           note_hr, tipo_contratto,
+           note_hr, tipo_contratto, data_cessazione_bloccata,
            data_assunzione::text AS data_assunzione, data_cessazione::text AS data_cessazione,
            data_nascita::text AS data_nascita, indeterminato_data::text AS indeterminato_data
     FROM hr_employee`;
