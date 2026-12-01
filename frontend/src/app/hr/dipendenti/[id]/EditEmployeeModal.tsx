@@ -106,6 +106,8 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
   const [plantIds, setPlantIds] = useState<number[]>(employee.plant_ids ?? []);
   const [l68, setL68] = useState(!!employee.l68);
   const [inProva, setInProva] = useState(!!employee.in_prova);
+  // Data di cessazione spostata più avanti su chi è in prova: la prova è finita, si toglie «In prova» (con avviso)
+  const [provaTolta, setProvaTolta] = useState(false);
   const [cessBloccata, setCessBloccata] = useState(!!employee.data_cessazione_bloccata);
   const [saving, setSaving] = useState(false);
   const [error, setError]   = useState('');
@@ -249,7 +251,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
           {fullManage && (
             <div className="flex flex-wrap gap-2">
               <button
-                type="button" onClick={() => setInProva(v => !v)}
+                type="button" onClick={() => { setInProva(v => !v); setProvaTolta(false); }}
                 className={`text-sm px-3 py-1.5 rounded-ctl border transition-colors ${inProva ? 'bg-ink-800 border-ink-800 text-white' : 'bg-white border-stone-300 text-muted hover:border-accent'}`}
               >In prova</button>
               <button
@@ -292,7 +294,15 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
                 <div><label className="label">Categoria</label><input className="input" value={form.categoria} onChange={e => set('categoria', e.target.value)} /></div>
                 <div><label className="label">Tipo contratto<OstiMark /></label><input className="input" value={form.tipo_contratto} onChange={e => set('tipo_contratto', e.target.value)} /></div>
                 <div><label className="label">Data cessazione / fine contratto<OstiMark /></label>
-                  <input type="date" className="input" value={form.data_cessazione} onChange={e => set('data_cessazione', e.target.value)} />
+                  <input type="date" className="input" value={form.data_cessazione} onChange={e => {
+                    const v = e.target.value;
+                    set('data_cessazione', v);
+                    const prima = employee.data_cessazione?.slice(0, 10) ?? '';
+                    const spostata = !!employee.in_prova && !!prima && !!v && v > prima;
+                    setProvaTolta(spostata);
+                    setInProva(spostata ? false : !!employee.in_prova);
+                  }} />
+                  {provaTolta && <p className="text-[11px] text-warning mt-1">Data spostata più avanti: «In prova» è stato tolto. Se serve, riattivalo qui sopra prima di salvare.</p>}
                   <p className="text-[11px] text-muted mt-1">Con stato Cessato, se vuota verrà usata la data di oggi. Una data futura con stato Attivo indica la scadenza del contratto.</p>
                   <label className="flex items-center gap-2 mt-2 text-sm text-ink-800 cursor-pointer">
                     <input type="checkbox" checked={cessBloccata} onChange={e => setCessBloccata(e.target.checked)} />
