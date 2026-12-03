@@ -10,10 +10,11 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { IknowCalls } from './IknowCalls';
+import { StationRules, type Rule } from './StationRules';
 import { ToggleCard } from './ToggleCard';
 
 type Job = {
-  id: number; commessa: string; phase: string; source: string; status: string; attempts: number;
+  id: number; commessa: string | null; phase: string; source: string; status: string; attempts: number;
   capture_status: string | null; capture_errors: { camera: string; error: string }[]; error: string | null;
   created_by: string | null; seriale: string | null; componente: string | null; versione: string | null; modello: string | null; linea: string | null; created_at: string; finished_at: string | null; station_name: string | null; photos: number;
 };
@@ -22,7 +23,7 @@ type Phase = { key: string; label: string; iknow_fase: string | null; active: bo
 type Iknow = { configured: boolean; updated_at: string | null; last_call_at: string | null };
 type Mode = 'off' | 'db' | 'api';
 type Feed = { mode: Mode; ignored_api_calls: { count: number; last_at: string | null }; esiti_ok: string[]; enabled_since: string | null; esiti_visti: string[]; last_run: { at: string | null; created: number; error: string | null } };
-type Station = { id: number; name: string; phases: string[]; last_seen_at: string | null; revoked_at: string | null; online: boolean };
+type Station = { id: number; name: string; phases: string[]; rules: Rule[]; last_seen_at: string | null; revoked_at: string | null; online: boolean };
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
   pending:   { label: 'In coda',     tone: 'neutral' },
@@ -46,6 +47,7 @@ export default function QualityControlStationPage() {
   const toast = useToast();
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [unrouted, setUnrouted] = useState(0);
   const [stations, setStations] = useState<Station[]>([]);
   const [phases, setPhases] = useState<Phase[]>([]);
   const [phase, setPhase] = useState('');
@@ -65,14 +67,14 @@ export default function QualityControlStationPage() {
   const load = useCallback(async () => {
     try {
       const [j, s, f, ik, fd] = await Promise.all([
-        api.get<{ jobs: Job[]; pending_count: number }>('/api/quality-control-station/jobs?limit=50'),
+        api.get<{ jobs: Job[]; pending_count: number; unrouted_count?: number }>('/api/quality-control-station/jobs?limit=50'),
         api.get<{ stations: Station[] }>('/api/quality-control-station/stations'),
         api.get<{ phases: Phase[] }>('/api/quality-control-station/phases'),
         api.get<Iknow>('/api/quality-control-station/iknow'),
         api.get<Feed>('/api/quality-control-station/feed'),
       ]);
       setIknow(ik); setFeed(fd);
-      setJobs(j.jobs); setPendingCount(j.pending_count ?? 0); setStations(s.stations); setPhases(f.phases);
+      setJobs(j.jobs); setPendingCount(j.pending_count ?? 0); setUnrouted(j.unrouted_count ?? 0); setStations(s.stations); setPhases(f.phases);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore di caricamento'); }
   }, [toast]);
 
@@ -142,6 +144,13 @@ export default function QualityControlStationPage() {
         </form>
       )}
 
+      {unrouted > 0 && (
+        <div className="mb-3 rounded-ctl bg-warning-soft px-4 py-3 text-sm text-warning" role="alert">
+          {unrouted} {unrouted === 1 ? 'ordine in coda non è accettato' : 'ordini in coda non sono accettati'} da nessuna stazione: i filtri delle stazioni
+          li escludono tutti (o la stazione è revocata). Restano fermi finché non cambi un filtro in «Stazioni».
+        </div>
+      )}
+
       {manage && pendingCount > 0 && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-ctl bg-warning-soft px-4 py-3 text-sm">
           <span className="text-warning">
@@ -181,7 +190,7 @@ export default function QualityControlStationPage() {
                   <tr key={j.id} className="border-t border-line align-top">
                     <td className="px-4 py-3 tabular-nums text-muted">{j.id}</td>
                     <td className="px-4 py-3 font-medium text-ink-900">
-                      {j.commessa}
+                      {j.commessa ?? <span className="text-muted">senza commessa</span>}
                       {(j.modello || j.linea) && <div className="text-xs font-normal text-muted">{[j.modello, j.linea].filter(Boolean).join(' · ')}</div>}
                       {j.seriale && <div className="text-xs font-normal text-muted">{j.seriale} · {j.componente} {j.versione}</div>}
                     </td>
@@ -307,7 +316,8 @@ export default function QualityControlStationPage() {
         )}
         <ul className="divide-y divide-line">
           {stations.map(s => (
-            <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <li key={s.id} className="py-2 text-sm">
+             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0">
                 <span className="font-medium text-ink-900">{s.name}</span>
                 <span className="mt-1 flex flex-wrap gap-1.5">
@@ -327,6 +337,8 @@ export default function QualityControlStationPage() {
                 {manage && !s.revoked_at &&
                   <Button variant="ghost" disabled={busy} onClick={() => { if (confirm(`Revocare la stazione "${s.name}"? Smette di funzionare subito.`)) act(() => api.post(`/api/quality-control-station/stations/${s.id}/revoke`)); }}>Revoca</Button>}
               </span>
+             </div>
+             {!s.revoked_at && <StationRules stationId={s.id} rules={s.rules ?? []} canEdit={manage && !busy} onSaved={load} />}
             </li>
           ))}
           {stations.length === 0 && <li className="py-2 text-sm text-muted">Nessuna stazione. Creane una per ottenere il token.</li>}
@@ -391,7 +403,7 @@ export default function QualityControlStationPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(null)}>
           <div className="max-h-full w-full max-w-4xl overflow-auto rounded-card bg-white p-5 shadow-float" onClick={e => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-ink-900">Commessa {open.job.commessa}</h3>
+              <h3 className="text-base font-semibold text-ink-900">{open.job.commessa ? `Commessa ${open.job.commessa}` : `Seriale ${open.job.seriale ?? open.job.id}`}</h3>
               <Button variant="ghost" onClick={() => setOpen(null)}>Chiudi</Button>
             </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
