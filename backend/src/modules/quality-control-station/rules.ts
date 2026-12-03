@@ -3,6 +3,7 @@
 //  - Filtri sullo stesso campo (non negati): basta che UNO coincida (O). Campi diversi: tutti devono coincidere (E).
 //  - Un filtro negato (negate) esclude l'ordine se coincide.
 //  - Campo vuoto nell'ordine (es. modello non ancora mandato da iKnow): i filtri positivi non coincidono, i negati sì.
+//  - Operatore «empty»: coincide quando il campo è vuoto. «NON deve essere vuoto» = filtro negato con empty.
 // Il confronto è senza maiuscole/minuscole e ignora gli spazi ai bordi. Niente regex: un'espressione sbagliata
 // in una schermata di configurazione non deve poter bloccare la coda.
 // La logica sta in SQL perché serve sia al claim (una stazione) sia al conteggio degli ordini senza stazione.
@@ -10,15 +11,16 @@ import { z } from 'zod';
 import { db } from '../../db/client.js';
 
 export const RULE_FIELDS = ['modello', 'componente', 'commessa', 'seriale'] as const;
-export const RULE_OPS = ['equals', 'starts_with'] as const;
+export const RULE_OPS = ['equals', 'starts_with', 'empty'] as const;   // empty = campo vuoto (il valore non serve)
 export const MAX_RULES = 20;
 
 export const RuleBody = z.object({
   field: z.enum(RULE_FIELDS),
   op: z.enum(RULE_OPS),
   negate: z.boolean().default(false),
-  value: z.string().trim().min(1).max(64),
-});
+  value: z.string().trim().max(64).default(''),
+}).refine(r => r.op === 'empty' || r.value.length > 0, { message: 'Valore obbligatorio', path: ['value'] })
+  .transform(r => (r.op === 'empty' ? { ...r, value: '' } : r));
 export const RulesBody = z.object({ rules: z.array(RuleBody).max(MAX_RULES) });
 
 // Gli alias (j = ordine, p/q/n = filtri) sono costanti di questo file, mai dati dell'utente.
@@ -28,6 +30,7 @@ const ruleValue = (r: string) => db`(CASE ${db.unsafe(r)}.field
 
 const ruleMatches = (r: string) => db`COALESCE(
   CASE ${db.unsafe(r)}.op
+    WHEN 'empty' THEN COALESCE(btrim(${ruleValue(r)}), '') = ''
     WHEN 'equals' THEN upper(btrim(${ruleValue(r)})) = upper(btrim(${db.unsafe(r)}.value))
     ELSE left(upper(btrim(${ruleValue(r)})), length(btrim(${db.unsafe(r)}.value))) = upper(btrim(${db.unsafe(r)}.value))
   END, FALSE)`;

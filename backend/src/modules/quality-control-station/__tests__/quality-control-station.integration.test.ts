@@ -688,4 +688,33 @@ describe.skipIf(!URL)('Quality Control Station (integrazione)', () => {
     await iknow(body({ commessa: undefined, seriale: 'RT-1', data_ora: '2026-10-27 12:00:00+01:00' }));   // nuovo ordine aperto
     expect((await user(`/jobs/${j.id}/retry`, { method: 'POST' })).status).toBe(409);
   });
+
+  it('filtri: «commessa NON vuota» esclude gli ordini senza commessa; «commessa vuota» prende solo quelli', async () => {
+    await setToken();
+    await setRules('Camere', [{ field: 'commessa', op: 'empty', negate: true }]);        // solo ordini CON commessa
+    await setRules('Altra', [{ field: 'commessa', op: 'empty' }]);                       // solo ordini SENZA commessa
+    await iknow(body({ seriale: 'V1', commessa: '5555' }));
+    await iknow(body({ seriale: 'V2', commessa: undefined }));
+    await iknow(body({ seriale: 'V3', commessa: '' }));
+    expect((await claimJob(tok)).seriale).toBe('V1');
+    expect(await claimJob(tok)).toBeNull();
+    expect([(await claimJob(tok2)).seriale, (await claimJob(tok2)).seriale].sort()).toEqual(['V2', 'V3']);
+    expect(await claimJob(tok2)).toBeNull();
+  });
+
+  it('filtri: «è vuoto» non vuole valore (si azzera) ma gli altri operatori sì; lo legge anche GET /stations', async () => {
+    expect((await setRules('Camere', [{ field: 'commessa', op: 'equals', value: '' }])).status).toBe(400);
+    expect((await setRules('Camere', [{ field: 'commessa', op: 'empty', negate: true, value: 'ignorato' }])).status).toBe(200);
+    const st = (await (await user('/stations')).json() as any).stations.find((s: any) => s.name === 'Camere');
+    expect(st.rules).toEqual([{ field: 'commessa', op: 'empty', negate: true, value: '' }]);
+  });
+
+  it('filtri: «è vuoto» vale anche per il modello (ordini senza modello) e per i campi con soli spazi', async () => {
+    await setToken();
+    await setRules('Camere', [{ field: 'modello', op: 'empty' }]);
+    await iknow(body({ seriale: 'W1', modello: '   ' }));
+    await iknow(body({ seriale: 'W2', modello: 'F8' }));
+    expect((await claimJob(tok)).seriale).toBe('W1');
+    expect(await claimJob(tok)).toBeNull();
+  });
 });

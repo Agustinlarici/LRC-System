@@ -5,13 +5,13 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 
-export type Rule = { field: 'modello' | 'componente' | 'commessa' | 'seriale'; op: 'equals' | 'starts_with'; negate: boolean; value: string };
+export type Rule = { field: 'modello' | 'componente' | 'commessa' | 'seriale'; op: 'equals' | 'starts_with' | 'empty'; negate: boolean; value: string };
 
 const FIELD: Record<Rule['field'], string> = { modello: 'Modello', componente: 'Componente', commessa: 'Commessa', seriale: 'Seriale' };
-const OP: Record<Rule['op'], string> = { equals: 'è uguale a', starts_with: 'comincia con' };
+const OP: Record<Rule['op'], string> = { equals: 'è uguale a', starts_with: 'comincia con', empty: 'è vuoto' };
 const MAX_RULES = 20;
 
-export const ruleText = (r: Rule) => `${FIELD[r.field]} ${r.negate ? 'NON ' : ''}${OP[r.op]} «${r.value}»`;
+export const ruleText = (r: Rule) => `${FIELD[r.field]} ${r.negate ? 'NON ' : ''}${OP[r.op]}${r.op === 'empty' ? '' : ` «${r.value}»`}`;
 
 /** Filtri di una stazione: riassunto sempre visibile, modifica a richiesta. Senza filtri la stazione prende tutto delle sue fasi. */
 export function StationRules({ stationId, rules, canEdit, onSaved }: { stationId: number; rules: Rule[]; canEdit: boolean; onSaved: () => void }) {
@@ -21,7 +21,7 @@ export function StationRules({ stationId, rules, canEdit, onSaved }: { stationId
 
   const save = async () => {
     if (!draft) return;
-    const clean = draft.map(r => ({ ...r, value: r.value.trim() })).filter(r => r.value);
+    const clean = draft.map(r => ({ ...r, value: r.op === 'empty' ? '' : r.value.trim() })).filter(r => r.op === 'empty' || r.value);
     setSaving(true);
     try {
       await api.put(`/api/quality-control-station/stations/${stationId}/rules`, { rules: clean });
@@ -61,7 +61,7 @@ export function StationRules({ stationId, rules, canEdit, onSaved }: { stationId
             <select className="input !w-auto" aria-label="Operatore" value={r.op} onChange={e => set(i, { op: e.target.value as Rule['op'] })}>
               {Object.entries(OP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <input className="input !w-40" aria-label="Valore" maxLength={64} value={r.value} placeholder="es. F" onChange={e => set(i, { value: e.target.value })} />
+            {r.op !== 'empty' && <input className="input !w-40" aria-label="Valore" maxLength={64} value={r.value} placeholder="es. F" onChange={e => set(i, { value: e.target.value })} />}
             <Button variant="ghost" onClick={() => setDraft(d => d && d.filter((_, k) => k !== i))}>Togli</Button>
           </li>
         ))}
