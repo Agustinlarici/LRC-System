@@ -8,6 +8,7 @@ import { caricaDettagli } from './service.js';
 import { dettagliValidi } from './matrice.js';
 import { confronta, leggiDescrizioni, regolaConfrontabile, riepilogo, type RigaControllo } from './controllo-base.js';
 import { leggiRegoleComp, contestoSigle } from './regole-comp.js';
+import { leggiGruppi } from './valori.js';
 import { applicaRegole, fattiDaScheda } from './regole-comp-base.js';
 import type { Canonico } from './types.js';
 
@@ -48,8 +49,9 @@ export async function controlloCommessa(commessa: string): Promise<EsitoCommessa
 
   const { ctx, subOk, decise } = await contestoSigle(file.modello);
   const det = dettagliValidi(c, file.canonico.opzioni, await caricaDettagli([c]));
-  const attesoCelle = applicaRegole(regole, fattiDaScheda(file.canonico, { ctx, subOk, dettagli: det.testi })).celle;
-  const dichiarato = leggiDescrizioni(regole, file.modello, testi, decise);
+  const gruppi = await leggiGruppi();
+  const attesoCelle = applicaRegole(regole, fattiDaScheda(file.canonico, { ctx, subOk, dettagli: det.testi, gruppi })).celle;
+  const dichiarato = leggiDescrizioni(regole, file.modello, testi, decise, gruppi);
   const controllo = regole.length === 0 ? [] : confronta(regole, attesoCelle, dichiarato);
   return {
     commessa: c, modello: file.modello, ordini: { righe: ordini.length, con_testo: testi.length },

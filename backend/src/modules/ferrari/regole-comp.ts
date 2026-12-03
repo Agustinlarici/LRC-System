@@ -6,6 +6,7 @@ import { db } from '../../db/client.js';
 import { audit, caricaDettagli, type Utente } from './service.js';
 import { dettagliValidi, type CtxSigle } from './matrice.js';
 import { elencoComponenti } from './componenti.js';
+import { leggiGruppi } from './valori.js';
 import {
   applicaRegole, fattiDaScheda, MAX_REGOLE, sigleCitate,
   type RegolaComp, type RegolaCompInput, type RisultatoScheda,
@@ -75,12 +76,13 @@ export async function tabellaComponenti(modello?: string, q?: string) {
   const schede = tutte.filter(s => !cerca || (s.canonico.header.commessa ?? '').includes(cerca)).slice(0, MAX_SCHEDE);
   const dettagli = await caricaDettagli(schede.map(s => s.canonico.header.commessa ?? '').filter(Boolean));
   const { ctx, subOk, decise } = await contestoSigle(m);
+  const gruppi = await leggiGruppi();
   const citate = sigleCitate(attive);
   const conteggio = new Map<string, number>();
   const righe: RigaComponenti[] = schede.map(s => {
     const commessa = s.canonico.header.commessa ?? '';
     const det = dettagliValidi(commessa, s.canonico.opzioni, dettagli);
-    const f = fattiDaScheda(s.canonico, { ctx, subOk, dettagli: det.testi });
+    const f = fattiDaScheda(s.canonico, { ctx, subOk, dettagli: det.testi, gruppi });
     const { celle } = applicaRegole(attive, f);
     // sigle vere per il modello presenti nella scheda che nessuna regola considera: non si perdono in silenzio
     const non_coperte = [...f.sigle].filter(x => decise.has(x) && !citate.has(x)).sort();
@@ -104,7 +106,7 @@ export async function provaRegoleComp(commessa: string, bozza?: RegolaCompInput[
   const dettagli = await caricaDettagli([c]);
   const { ctx, subOk } = await contestoSigle(file.modello);
   const det = dettagliValidi(c, file.canonico.opzioni, dettagli);
-  const f = fattiDaScheda(file.canonico, { ctx, subOk, dettagli: det.testi });
+  const f = fattiDaScheda(file.canonico, { ctx, subOk, dettagli: det.testi, gruppi: await leggiGruppi() });
   const ris = applicaRegole(regole, f);
   return { commessa: c, file_id: file.id, modello: file.modello, sigle: [...f.sigle].sort(), regole: ris.regole, celle: ris.celle };
 }

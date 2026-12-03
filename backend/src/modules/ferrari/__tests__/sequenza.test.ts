@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descriviSequenza, trovaSequenza, type PassoSequenza } from '../sequenza.js';
+import { descriviSequenza, trovaSequenza, type Gruppi, type PassoSequenza } from '../sequenza.js';
 
 const passo = (cerca: string[], finestra: number | null = null): PassoSequenza => ({ cerca, finestra });
 const testi = (t: string, passi: PassoSequenza[]) => trovaSequenza(t, passi)?.map(c => c.testo) ?? null;
@@ -52,3 +52,36 @@ describe('lettore di sequenze', () => {
     expect(descriviSequenza([passo(['PPE1']), passo(['NERO', 'ROSSO'], 10)])).toBe('«PPE1», poi entro 10 caratteri «NERO» o «ROSSO»');
   });
 });
+
+describe('gruppi di valori: «@COLORI» = tutti i modi di scrivere, con il valore unico', () => {
+  const gruppi: Gruppi = new Map([['COLORI', new Map([['NERO OPACO', 'NERO OPACO'], ['NERO DS 1250', 'NERO OPACO'], ['BLACK MATT', 'NERO OPACO'], ['ROSSO', 'ROSSO']])]]);
+  const passi = [passo(['PPE1']), passo(['@COLORI'], 14)];
+
+  it('ogni modo di scrivere da\' il suo valore unico', () => {
+    const c = (t: string) => trovaSequenza(t, passi, gruppi)?.[1];
+    expect(c('PPE1 NERO DS 1250')).toMatchObject({ testo: 'NERO DS 1250', valore: 'NERO OPACO' });
+    expect(c('PPE1 black matt')).toMatchObject({ testo: 'BLACK MATT', valore: 'NERO OPACO' });
+    expect(c('PPE1 ROSSO')).toMatchObject({ testo: 'ROSSO', valore: 'ROSSO' });                  // ogni colore il suo valore
+  });
+
+  it('a pari posizione vince il modo di scrivere piu\' lungo, qualunque sia l\'ordine nel gruppo', () => {
+    const g: Gruppi = new Map([['C', new Map([['NERO', 'A'], ['NERO DS 1250', 'B']])]]);
+    expect(trovaSequenza('PPE1 NERO DS 1250', [passo(['PPE1']), passo(['@C'], 14)], g)?.[1]).toMatchObject({ valore: 'B' });
+  });
+
+  it('un gruppo sconosciuto o senza il colore del testo non trova niente (non inventa)', () => {
+    expect(trovaSequenza('PPE1 NERO DS 1250', [passo(['PPE1']), passo(['@ALTRO'], 14)], gruppi)).toBeNull();
+    expect(trovaSequenza('PPE1 VIOLA', passi, gruppi)).toBeNull();
+    expect(trovaSequenza('PPE1 NERO DS 1250', passi)).toBeNull();                                // senza gruppi: nessuna parola
+  });
+
+  it('si puo\' mescolare un gruppo e parole singole nello stesso passo; senza valore se la parola non viene dal gruppo', () => {
+    expect(trovaSequenza('PPE1 GRIGIO', [passo(['PPE1']), passo(['@COLORI', 'GRIGIO'], 14)], gruppi)?.[1]).toEqual(expect.objectContaining({ testo: 'GRIGIO' }));
+    expect(trovaSequenza('PPE1 GRIGIO', [passo(['PPE1']), passo(['@COLORI', 'GRIGIO'], 14)], gruppi)?.[1]?.valore).toBeUndefined();
+  });
+
+  it('descrizione leggibile con il gruppo', () => {
+    expect(descriviSequenza(passi)).toBe('«PPE1», poi entro 14 caratteri @COLORI');
+  });
+});
+

@@ -19,6 +19,7 @@ import { accodaDopoCarico, rianalizzaDuplicato } from './ia/aggancio.js';
 import { aggiungiRegoleSuggerite, confrontoSop, elencoImport, importaSop, leggiRegole, RegolaSchema, salvaRegole, segnaViste } from './sop.js';
 import { leggiRegoleComp, provaRegoleComp, salvaRegoleComp, tabellaComponenti } from './regole-comp.js';
 import { controlloCommessa } from './controllo.js';
+import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
 import { MAX_REGOLE, RegolaCompSchema } from './regole-comp-base.js';
 import { esportaRegoleExcel, ImportRegoleError, indiciEsportabili, leggiRegoleExcel } from './regole-comp-import.js';
 import { aggiungiCategorieEsempio, eliminaCategoria, elencoCategorie, riordinaCategorie, salvaCategoria } from './categorie.js';
@@ -283,6 +284,13 @@ ferrariRoutes.get('/regole-componenti/tabella', requireModule(VISTA), async (c) 
 ferrariRoutes.post('/regole-componenti/prova', requireModule(VISTA), async (c) => {
   const b = await parseBody(c, z.object({ commessa: z.string().min(1).max(40), regole: z.array(RegolaCompSchema).max(MAX_REGOLE).optional() }));
   return c.json(await provaRegoleComp(b.commessa, b.regole));
+});
+
+// Valori: «come si scrive» → «valore unico», per gruppo (es. COLORI). Si usano nelle regole con «@COLORI».
+ferrariRoutes.get('/valori', requireModule(VISTA), async (c) => c.json({ valori: await leggiValori() }));
+ferrariRoutes.put('/valori', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ valori: z.array(VoceValoreSchema).max(MAX_VALORI) }));
+  return c.json({ valori: await salvaValori(utente(c), b.valori) });
 });
 
 // Controllo scheda ↔ ordine: sola lettura, restituisce solo i valori letti dalle regole (mai il testo grezzo degli ordini).

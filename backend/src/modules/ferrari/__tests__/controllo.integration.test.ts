@@ -93,6 +93,17 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
     expect(await (await controllo('307206')).text()).not.toContain('SEGRETO');
   });
 
+  it('con i valori: la scheda dice «ROSSO TEST», l\'ordine «rosso corsa»: stesso valore, OK', async () => {
+    const regola = { ...regolaColore, condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['@COLORI'], finestra: 14 }] }] };
+    expect((await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [regola] } })).status).toBe(200);
+    expect((await chiama('PUT', '/valori', { token: admin, corpo: { valori: [
+      { gruppo: 'colori', alias: 'Rosso Test', valore: 'rosso' }, { gruppo: 'COLORI', alias: 'ROSSO CORSA', valore: 'ROSSO' }, { gruppo: 'COLORI', alias: 'NERO', valore: 'NERO' },
+    ] } })).status).toBe(200);
+    await ordine('307206', 'VERNICIATURA PNCC rosso corsa');
+    const r = (await (await controllo('307206')).json()) as Esito;
+    expect(r.controllo).toEqual([expect.objectContaining({ atteso: ['ROSSO'], dichiarato: ['ROSSO'], esito: 'ok' })]);
+  });
+
   it('senza regole che leggono un testo: niente da confrontare, con avviso', async () => {
     await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [] } });
     const r = (await (await controllo('307206')).json()) as Esito;

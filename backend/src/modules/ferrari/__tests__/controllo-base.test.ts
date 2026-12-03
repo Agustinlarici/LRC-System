@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applicaRegole, fattiDaScheda, type RegolaComp } from '../regole-comp-base.js';
 import { confronta, fattiDaTesto, leggiDescrizioni, regolaConfrontabile, riepilogo } from '../controllo-base.js';
+import type { Gruppi } from '../sequenza.js';
 import type { Canonico, Opzione } from '../types.js';
 
 // Dati inventati: nessuna scheda o ordine reale.
@@ -88,3 +89,21 @@ describe('controllo scheda ↔ ordine: le stesse regole leggono le due parti', (
     expect(riepilogo(righe)).toEqual({ ok: 1, diverso: 1, manca: 1, in_piu: 0 });
   });
 });
+
+describe('con i valori: scritto in modo diverso nella scheda e nell\'ordine, stesso risultato', () => {
+  const gruppi: Gruppi = new Map([['COLORI', new Map([['NERO OPACO', 'NERO OPACO'], ['NERO DS 1250', 'NERO OPACO'], ['ROSSO', 'ROSSO']])]]);
+  const rg: RegolaComp = { ...colore(), id: ++n, nome: 'Colore con valori',
+    condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PPE1'], finestra: null }, { cerca: ['@COLORI'], finestra: 14 }] }] };
+  const attesoG = (opzioni: Opzione[]) => applicaRegole([rg], fattiDaScheda(scheda(opzioni), { gruppi })).celle;
+
+  it('«NERO DS 1250» nella scheda e «nero opaco» nell\'ordine: OK', () => {
+    const righe = confronta([rg], attesoG([opz('PPE1', 'NERO DS 1250')]), leggiDescrizioni([rg], 'F171VS', ['VERNICIATURA PPE1 nero opaco'], undefined, gruppi));
+    expect(righe).toEqual([expect.objectContaining({ atteso: ['NERO OPACO'], dichiarato: ['NERO OPACO'], esito: 'ok' })]);
+  });
+
+  it('un colore diverso resta DIVERSO', () => {
+    const righe = confronta([rg], attesoG([opz('PPE1', 'NERO DS 1250')]), leggiDescrizioni([rg], 'F171VS', ['PPE1 ROSSO'], undefined, gruppi));
+    expect(righe[0]).toMatchObject({ esito: 'diverso', atteso: ['NERO OPACO'], dichiarato: ['ROSSO'] });
+  });
+});
+

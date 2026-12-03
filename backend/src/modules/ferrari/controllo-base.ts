@@ -6,6 +6,7 @@
 // arrivera' con una migrazione; per ora questa e' la regola, ed e' scritta qui.
 
 import { applicaRegole, type Fatti, type RegolaComp, type VoceComp } from './regole-comp-base.js';
+import type { Gruppi } from './sequenza.js';
 import { collapse, norm } from './text.js';
 
 export type Celle = Record<string, VoceComp[]>;
@@ -29,23 +30,23 @@ const SIGLA_NEL_TESTO = /(?<![A-Z0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4}(?![A-Z0-9])/
  * `sigleNote`: le sigle vere del modello; se c'e', solo quelle contano come sigle trovate nel testo.
  * Il testo vale come testo di ogni sigla trovata e come testo «generale»: una regola con «sequenza» legata a una sigla funziona anche qui.
  */
-export function fattiDaTesto(modello: string, testo: string, sigleNote?: ReadonlySet<string>): Fatti {
+export function fattiDaTesto(modello: string, testo: string, sigleNote?: ReadonlySet<string>, gruppi: Gruppi = new Map()): Fatti {
   const n = norm(testo);
   const piatto = collapse(testo);
   const sigle = new Set<string>();
   for (const m of n.matchAll(SIGLA_NEL_TESTO)) if (!sigleNote || sigleNote.has(m[0])) sigle.add(m[0]);
   const sequenze = new Map<string, string>([['', piatto]]);
   for (const s of sigle) sequenze.set(s, piatto);
-  return { modello: modello.toUpperCase(), sigle, valori: new Map(), testi: new Map([['', n]]), sequenze, voci: new Map(), dettagli: {} };
+  return { modello: modello.toUpperCase(), sigle, valori: new Map(), testi: new Map([['', n]]), sequenze, voci: new Map(), dettagli: {}, gruppi };
 }
 
 /** Applica le regole che leggono testo a ogni descrizione e unisce i risultati (lo stesso valore da due ordini si conta una volta). */
-export function leggiDescrizioni(regole: readonly RegolaComp[], modello: string, testi: readonly string[], sigleNote?: ReadonlySet<string>): Celle {
+export function leggiDescrizioni(regole: readonly RegolaComp[], modello: string, testi: readonly string[], sigleNote?: ReadonlySet<string>, gruppi?: Gruppi): Celle {
   const vive = regole.filter(regolaConfrontabile);
   const out: Celle = {};
   for (const t of testi) {
     if (!t.trim()) continue;
-    for (const [comp, voci] of Object.entries(applicaRegole(vive, fattiDaTesto(modello, t, sigleNote)).celle)) {
+    for (const [comp, voci] of Object.entries(applicaRegole(vive, fattiDaTesto(modello, t, sigleNote, gruppi)).celle)) {
       const lista = (out[comp] ??= []);
       for (const v of voci) {
         const gia = lista.find(x => collapse(x.testo) === collapse(v.testo));

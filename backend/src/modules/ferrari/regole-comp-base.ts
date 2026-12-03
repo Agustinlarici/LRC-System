@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { cellaOpzione, sottosigleAccettate, testoLibero, type CtxSigle } from './matrice.js';
-import { descriviSequenza, MAX_PASSI_SEQUENZA, PassoSequenzaSchema, trovaSequenza, type Cattura } from './sequenza.js';
+import { descriviSequenza, MAX_PASSI_SEQUENZA, PassoSequenzaSchema, trovaSequenza, type Cattura, type Gruppi } from './sequenza.js';
 import { collapse, norm, phraseRegex } from './text.js';
 import type { Canonico, Opzione } from './types.js';
 
@@ -60,11 +60,12 @@ export interface Fatti {
   sequenze: ReadonlyMap<string, string>;         // codice -> testo in cui cercare le sequenze: il codice stesso + valore, nota, testo libero
   voci: ReadonlyMap<string, Opzione>;            // codice -> voce della scheda (la prima con quel codice)
   dettagli: Readonly<Record<string, string>>;    // riassunti della IA per codice (se ci sono)
+  gruppi: Gruppi;                                // valori di Ferrari: «@COLORI» in una sequenza e il valore unico di ogni parola
 }
 
 const sigla = (s: string) => norm(s).trim();
 
-export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: ReadonlySet<string>; dettagli?: Record<string, string> } = {}): Fatti {
+export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: ReadonlySet<string>; dettagli?: Record<string, string>; gruppi?: Gruppi } = {}): Fatti {
   const ctx = opts.ctx;
   const sigle = new Set<string>();
   const valori = new Map<string, string>();
@@ -85,7 +86,7 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
       for (const s of sottosigleAccettate(o, opts.subOk, ctx, propri)) if (opts.subOk.has(s.codice)) sigle.add(sigla(s.codice));
     }
   }
-  return { modello: (c.header.tipo_matricola.modello ?? '').toUpperCase(), sigle, valori, testi, sequenze, voci, dettagli: opts.dettagli ?? {} };
+  return { modello: (c.header.tipo_matricola.modello ?? '').toUpperCase(), sigle, valori, testi, sequenze, voci, dettagli: opts.dettagli ?? {}, gruppi: opts.gruppi ?? new Map() };
 }
 
 // ─── Valutazione ───
@@ -94,7 +95,7 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
 function leggiSequenza(c: Extract<Condizione, { tipo: 'sequenza' }>, f: Fatti): Cattura[] | null {
   const dove = c.sigla?.trim() ? [f.sequenze.get(sigla(c.sigla)) ?? ''] : [...f.sequenze.values()];
   for (const t of dove) {
-    const cat = trovaSequenza(t, c.passi);
+    const cat = trovaSequenza(t, c.passi, f.gruppi);
     if (cat) return cat;
   }
   return null;
@@ -150,7 +151,7 @@ function valoreAzione(a: Azione, f: Fatti, cat: Cattura[] | null): { chiave: str
     }
     case 'cattura': {
       const c = cat ? cat[a.valore.passo ? a.valore.passo - 1 : cat.length - 1] : undefined;      // nessuna sequenza letta, o passo che non esiste: niente
-      return c ? { chiave: `c:${collapse(c.testo)}`, testo: c.testo } : null;
+      return c ? { chiave: `c:${collapse(c.valore ?? c.testo)}`, testo: c.valore ?? c.testo } : null;      // da un gruppo: il valore unico, non come era scritto
     }
   }
 }

@@ -8,6 +8,8 @@
 // Solo parole intere («AS06» non e' dentro «AS060»). Il confronto e' senza maiuscole/accenti e con gli spazi compressi.
 // Se piu' parole si possono leggere nella stessa posizione vince la piu' lunga («NERO OPACO» prima di «NERO»).
 // Se la stessa sequenza si puo' leggere in piu' punti del testo vince il primo punto.
+// «@GRUPPO» in un passo = tutti i modi di scrivere i valori di quel gruppo (tabella ferrari_valore): ogni parola trovata porta con se'
+// il suo valore unico (`valore` nella cattura), cosi' «NERO DS 1250» e «NERO OPACO» possono dare lo stesso risultato.
 // TODO: quando la fatturazione adottera' questo lettore (PR a parte), spostarlo fuori da ferrari/.
 
 import { z } from 'zod';
@@ -21,45 +23,62 @@ export const PassoSequenzaSchema = z.object({
 });
 export type PassoSequenza = z.infer<typeof PassoSequenzaSchema>;
 
-export interface Cattura { passo: number; testo: string; inizio: number; fine: number }
+/** gruppo → (come si scrive → valore unico), tutto maiuscolo e con gli spazi compressi. */
+export type Gruppi = ReadonlyMap<string, ReadonlyMap<string, string>>;
 
-interface Candidata { testo: string; inizio: number; fine: number }
+export interface Cattura { passo: number; testo: string; inizio: number; fine: number; valore?: string }
+
+interface Candidata { testo: string; inizio: number; fine: number; valore?: string }
+
+/** Le parole di un passo, con il valore unico se vengono da un gruppo. «@GRUPPO» sconosciuto = nessuna parola (non trova mai niente). */
+function paroleDelPasso(passo: PassoSequenza, gruppi: Gruppi): Map<string, string | undefined> {
+  const out = new Map<string, string | undefined>();
+  for (const voce of passo.cerca) {
+    if (voce.startsWith('@')) {
+      for (const [alias, valore] of gruppi.get(collapse(voce.slice(1))) ?? []) if (!out.has(alias)) out.set(alias, valore);
+    } else {
+      const w = collapse(voce);
+      if (w && !out.has(w)) out.set(w, undefined);
+    }
+  }
+  return out;
+}
 
 /** Le parole di un passo che compaiono in `testo` tra `da` e `limite`, dalla posizione piu' vicina; a parita' di posizione la piu' lunga. */
-function candidate(testo: string, passo: PassoSequenza, da: number, limite: number): Candidata[] {
+function candidate(testo: string, passo: PassoSequenza, da: number, limite: number, gruppi: Gruppi): Candidata[] {
   const trovate: Candidata[] = [];
-  for (const alt of new Set(passo.cerca.map(collapse).filter(Boolean))) {
+  for (const [alt, valore] of paroleDelPasso(passo, gruppi)) {
     const rx = phraseRegex(alt, 'g');
     rx.lastIndex = da;
     for (let m = rx.exec(testo); m; m = rx.exec(testo)) {
       if (m.index + m[0].length > limite) break;                       // le occorrenze sono in ordine: le seguenti escono ancora di piu'
-      trovate.push({ testo: m[0], inizio: m.index, fine: m.index + m[0].length });
+      trovate.push({ testo: m[0], inizio: m.index, fine: m.index + m[0].length, ...(valore !== undefined ? { valore } : {}) });
       rx.lastIndex = m.index + 1;                                      // anche le occorrenze che si sovrappongono
     }
   }
   return trovate.sort((a, b) => a.inizio - b.inizio || b.fine - a.fine);
 }
 
-function cerca(testo: string, passi: readonly PassoSequenza[], i: number, da: number): Cattura[] | null {
+function cerca(testo: string, passi: readonly PassoSequenza[], i: number, da: number, gruppi: Gruppi): Cattura[] | null {
   if (i === passi.length) return [];
   const passo = passi[i]!;
   const limite = passo.finestra == null ? testo.length : Math.min(testo.length, da + passo.finestra);
-  for (const c of candidate(testo, passo, da, limite)) {
-    const resto = cerca(testo, passi, i + 1, c.fine);                  // prova tutte le occorrenze (backtracking)
+  for (const c of candidate(testo, passo, da, limite, gruppi)) {
+    const resto = cerca(testo, passi, i + 1, c.fine, gruppi);                  // prova tutte le occorrenze (backtracking)
     if (resto) return [{ passo: i, ...c }, ...resto];
   }
   return null;
 }
 
 /** Le catture (una per passo, nell'ordine) se la sequenza compare nel testo, altrimenti null. Nessun passo = null (una sequenza vuota non dice nulla). */
-export function trovaSequenza(testo: string, passi: readonly PassoSequenza[]): Cattura[] | null {
+export function trovaSequenza(testo: string, passi: readonly PassoSequenza[], gruppi: Gruppi = new Map()): Cattura[] | null {
   if (passi.length === 0 || passi.length > MAX_PASSI_SEQUENZA) return null;
-  return cerca(collapse(testo), passi, 0, 0);
+  return cerca(collapse(testo), passi, 0, 0, gruppi);
 }
 
 export function descriviSequenza(passi: readonly PassoSequenza[]): string {
   return passi.map((p, i) => {
-    const parole = p.cerca.map(x => `«${x}»`).join(' o ');
+    const parole = p.cerca.map(x => (x.startsWith('@') ? x : `«${x}»`)).join(' o ');
     if (i === 0) return p.finestra == null ? parole : `${parole} nei primi ${p.finestra} caratteri`;
     return p.finestra == null ? `poi ${parole}` : `poi entro ${p.finestra} caratteri ${parole}`;
   }).join(', ');
