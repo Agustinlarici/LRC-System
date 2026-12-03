@@ -72,7 +72,7 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
     await ordine('307207', 'VERNICIATURA SPECIALE PNCC NERO OPACO');
     const ok = (await (await controllo('307206')).json()) as Esito;
     expect(ok.controllo).toEqual([expect.objectContaining({ componente: 'Paraurti', atteso: ['ROSSO'], dichiarato: ['ROSSO'], esito: 'ok' })]);
-    expect(ok.riepilogo).toEqual({ ok: 1, diverso: 0, manca: 0, in_piu: 0 });
+    expect(ok.riepilogo).toEqual({ ok: 1, diverso: 0, non_letto: 0, manca: 0, in_piu: 0 });
     const diverso = (await (await controllo('307207')).json()) as Esito;
     expect(diverso.controllo[0]).toMatchObject({ atteso: ['ROSSO'], dichiarato: ['NERO'], esito: 'diverso' });
     const senza = (await (await controllo('307208')).json()) as Esito;
@@ -91,6 +91,13 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
   it('non restituisce il testo grezzo dell\'ordine', async () => {
     await ordine('307206', 'TESTO SEGRETO PNCC ROSSO DEL CLIENTE');
     expect(await (await controllo('307206')).text()).not.toContain('SEGRETO');
+  });
+
+  it('l\'ordine nomina PNCC con un colore che non si legge: NON LETTO (non «manca»)', async () => {
+    await ordine('307206', 'VERNICIATURA PNCC VIOLA METALLIZZATO');
+    const r = (await (await controllo('307206')).json()) as Esito;
+    expect(r.controllo).toEqual([expect.objectContaining({ atteso: ['ROSSO'], dichiarato: [], esito: 'non_letto' })]);
+    expect(r.riepilogo['non_letto']).toBe(1);
   });
 
   it('con i valori: la scheda dice «ROSSO TEST», l\'ordine «rosso corsa»: stesso valore, OK', async () => {

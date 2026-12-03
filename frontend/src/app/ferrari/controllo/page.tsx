@@ -14,11 +14,12 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 
 const ESITO: Record<EsitoControllo, { testo: string; tono: Tone; aiuto: string }> = {
   diverso: { testo: 'Diverso', tono: 'danger', aiuto: 'La scheda e l\'ordine dicono cose diverse' },
-  manca: { testo: 'Manca nell\'ordine', tono: 'warning', aiuto: 'La scheda lo dice, l\'ordine no (o non si legge)' },
+  non_letto: { testo: 'Non letto', tono: 'warning', aiuto: 'Si nomina la sigla ma il valore non si legge: va guardato da una persona (forse manca un valore nei Valori)' },
+  manca: { testo: 'Manca nell\'ordine', tono: 'warning', aiuto: 'La scheda lo dice, l\'ordine no' },
   in_piu: { testo: 'In più nell\'ordine', tono: 'warning', aiuto: 'L\'ordine lo dice, la scheda no' },
   ok: { testo: 'OK', tono: 'success', aiuto: 'Uguali' },
 };
-const ORDINE: EsitoControllo[] = ['diverso', 'manca', 'in_piu', 'ok'];
+const ORDINE: EsitoControllo[] = ['diverso', 'non_letto', 'manca', 'in_piu', 'ok'];
 
 function Valori({ v }: { v: string[] }) {
   if (v.length === 0) return <span className="text-stone-300">—</span>;
@@ -88,7 +89,10 @@ export default function ControlloOrdinePage() {
                       <td className="px-4 py-2.5 text-xs text-muted">{x.regola.nome}</td>
                       <td className="px-4 py-2.5"><Valori v={x.atteso} /></td>
                       <td className="px-4 py-2.5"><Valori v={x.dichiarato} /></td>
-                      <td className="px-4 py-2.5" title={ESITO[x.esito].aiuto}><StatusBadge tone={ESITO[x.esito].tono}>{ESITO[x.esito].testo}</StatusBadge></td>
+                      <td className="px-4 py-2.5" title={x.nota ?? ESITO[x.esito].aiuto}>
+                        <StatusBadge tone={ESITO[x.esito].tono}>{ESITO[x.esito].testo}</StatusBadge>
+                        {x.nota && <p className="mt-1 max-w-xs text-xs text-muted">{x.nota}</p>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

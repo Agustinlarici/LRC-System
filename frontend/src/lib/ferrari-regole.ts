@@ -77,9 +77,9 @@ export const valoriApi = {
 };
 
 // Controllo scheda ↔ ordine: le stesse regole leggono la scheda e la descrizione degli ordini; qui il risultato del confronto.
-export type EsitoControllo = 'ok' | 'diverso' | 'manca' | 'in_piu';
+export type EsitoControllo = 'ok' | 'diverso' | 'non_letto' | 'manca' | 'in_piu';
 export interface RigaControllo {
-  regola: { id: number; nome: string }; componente: string; atteso: string[]; dichiarato: string[]; esito: EsitoControllo;
+  regola: { id: number; nome: string }; componente: string; atteso: string[]; dichiarato: string[]; esito: EsitoControllo; nota?: string;
 }
 export interface EsitoCommessa {
   commessa: string; modello: string; ordini: { righe: number; con_testo: number }; regole_confrontate: number;

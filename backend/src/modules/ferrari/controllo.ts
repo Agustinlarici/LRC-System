@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { caricaDettagli } from './service.js';
 import { dettagliValidi } from './matrice.js';
-import { confronta, leggiDescrizioni, regolaConfrontabile, riepilogo, type RigaControllo } from './controllo-base.js';
+import { ancoreTrovate, confronta, fattiDescrizioni, leggiDescrizioni, regolaConfrontabile, riepilogo, type RigaControllo } from './controllo-base.js';
 import { leggiRegoleComp, contestoSigle } from './regole-comp.js';
 import { leggiGruppi } from './valori.js';
 import { applicaRegole, fattiDaScheda } from './regole-comp-base.js';
@@ -50,9 +50,11 @@ export async function controlloCommessa(commessa: string): Promise<EsitoCommessa
   const { ctx, subOk, decise } = await contestoSigle(file.modello);
   const det = dettagliValidi(c, file.canonico.opzioni, await caricaDettagli([c]));
   const gruppi = await leggiGruppi();
-  const attesoCelle = applicaRegole(regole, fattiDaScheda(file.canonico, { ctx, subOk, dettagli: det.testi, gruppi })).celle;
+  const fattiScheda = fattiDaScheda(file.canonico, { ctx, subOk, dettagli: det.testi, gruppi });
+  const attesoCelle = applicaRegole(regole, fattiScheda).celle;
   const dichiarato = leggiDescrizioni(regole, file.modello, testi, decise, gruppi);
-  const controllo = regole.length === 0 ? [] : confronta(regole, attesoCelle, dichiarato);
+  const ancore = { scheda: ancoreTrovate(regole, [fattiScheda]), ordine: ancoreTrovate(regole, fattiDescrizioni(file.modello, testi, decise, gruppi)) };
+  const controllo = regole.length === 0 ? [] : confronta(regole, attesoCelle, dichiarato, ancore);
   return {
     commessa: c, modello: file.modello, ordini: { righe: ordini.length, con_testo: testi.length },
     regole_confrontate: regole.length, controllo, riepilogo: riepilogo(controllo), avvisi,

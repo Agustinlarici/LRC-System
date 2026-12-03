@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applicaRegole, fattiDaScheda, type RegolaComp } from '../regole-comp-base.js';
-import { confronta, fattiDaTesto, leggiDescrizioni, regolaConfrontabile, riepilogo } from '../controllo-base.js';
+import { ancoreTrovate, confronta, fattiDaTesto, fattiDescrizioni, leggiDescrizioni, regolaConfrontabile, riepilogo } from '../controllo-base.js';
 import type { Gruppi } from '../sequenza.js';
 import type { Canonico, Opzione } from '../types.js';
 
@@ -86,7 +86,7 @@ describe('controllo scheda ↔ ordine: le stesse regole leggono le due parti', (
     const righe = confronta(regole, { A: atteso([a], [opz('PPE1', 'NERO')])['A']!, B: atteso([b], [opz('PPE1', 'NERO')])['B']!, C: atteso([c], [opz('PPE1', 'NERO')])['C']! },
       { A: leggiDescrizioni([a], 'F171VS', ['PPE1 NERO'])['A']!, B: leggiDescrizioni([b], 'F171VS', ['PPE1 ROSSO'])['B']! });
     expect(righe.map(x => x.esito)).toEqual(['diverso', 'manca', 'ok']);
-    expect(riepilogo(righe)).toEqual({ ok: 1, diverso: 1, manca: 1, in_piu: 0 });
+    expect(riepilogo(righe)).toEqual({ ok: 1, diverso: 1, non_letto: 0, manca: 1, in_piu: 0 });
   });
 });
 
@@ -104,6 +104,54 @@ describe('con i valori: scritto in modo diverso nella scheda e nell\'ordine, ste
   it('un colore diverso resta DIVERSO', () => {
     const righe = confronta([rg], attesoG([opz('PPE1', 'NERO DS 1250')]), leggiDescrizioni([rg], 'F171VS', ['PPE1 ROSSO'], undefined, gruppi));
     expect(righe[0]).toMatchObject({ esito: 'diverso', atteso: ['NERO OPACO'], dichiarato: ['ROSSO'] });
+  });
+});
+
+describe('«non letto»: si nomina la sigla ma il valore non si legge', () => {
+  const r = colore();
+  const ancore = (opzioni: Opzione[], testi: string[]) => ({
+    scheda: ancoreTrovate([r], [fattiDaScheda(scheda(opzioni))]),
+    ordine: ancoreTrovate([r], fattiDescrizioni('F171VS', testi)),
+  });
+  const celleOrdine = (testi: string[]) => leggiDescrizioni([r], 'F171VS', testi);
+
+  it('l\'ordine nomina PPE1 con un colore che non si legge: NON LETTO, non «manca»', () => {
+    const testi = ['VERNICIATURA PPE1 VIOLA METALLIZZATO'];
+    const righe = confronta([r], atteso([r], [opz('PPE1', 'NERO')]), celleOrdine(testi), ancore([opz('PPE1', 'NERO')], testi));
+    expect(righe[0]).toMatchObject({ esito: 'non_letto', atteso: ['NERO'], dichiarato: [] });
+    expect(righe[0]!.nota).toContain('L\'ordine');
+  });
+
+  it('se l\'ordine non nomina nemmeno la sigla resta «manca»', () => {
+    const testi = ['VERNICIATURA NORMALE'];
+    const righe = confronta([r], atteso([r], [opz('PPE1', 'NERO')]), celleOrdine(testi), ancore([opz('PPE1', 'NERO')], testi));
+    expect(righe[0]!.esito).toBe('manca');
+  });
+
+  it('la scheda nomina PPE1 senza un colore leggibile e l\'ordine lo dice: NON LETTO, non «in più»', () => {
+    const testi = ['PPE1 BIANCO'];
+    const righe = confronta([r], atteso([r], [opz('PPE1', 'SI')]), celleOrdine(testi), ancore([opz('PPE1', 'SI')], testi));
+    expect(righe[0]).toMatchObject({ esito: 'non_letto', atteso: [], dichiarato: ['BIANCO'] });
+    expect(righe[0]!.nota).toContain('La scheda');
+  });
+
+  it('nessuna delle due parti legge un valore ma una nomina la sigla: una riga NON LETTO per ogni componente impattato', () => {
+    const due = colore(['Paraurti', 'Spoiler']);
+    const testi = ['PPE1 VIOLA'];
+    const righe = confronta([due], {}, {}, { scheda: new Set(), ordine: ancoreTrovate([due], fattiDescrizioni('F171VS', testi)) });
+    expect(righe.map(x => [x.componente, x.esito])).toEqual([['Paraurti', 'non_letto'], ['Spoiler', 'non_letto']]);
+  });
+
+  it('se nessuno nomina la sigla non c\'e\' niente da dire', () => {
+    expect(confronta([r], {}, {}, { scheda: new Set(), ordine: new Set() })).toEqual([]);
+  });
+
+  it('«non letto» viene subito dopo «diverso» e il riepilogo lo conta', () => {
+    const a = colore(['A']), b = colore(['B']);
+    const nl = confronta([a, b], { A: atteso([a], [opz('PPE1', 'NERO')])['A']!, B: atteso([b], [opz('PPE1', 'NERO')])['B']! },
+      { B: leggiDescrizioni([b], 'F171VS', ['PPE1 ROSSO'])['B']! }, { scheda: new Set(), ordine: new Set([a.id]) });
+    expect(nl.map(x => x.esito)).toEqual(['diverso', 'non_letto']);
+    expect(riepilogo(nl)).toEqual({ ok: 0, diverso: 1, non_letto: 1, manca: 0, in_piu: 0 });
   });
 });
 
