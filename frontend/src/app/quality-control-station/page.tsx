@@ -16,14 +16,24 @@ import { ToggleCard } from './ToggleCard';
 type Job = {
   id: number; commessa: string | null; phase: string; source: string; status: string; attempts: number;
   capture_status: string | null; capture_errors: { camera: string; error: string }[]; error: string | null;
+  ia_status: IaStatus | null; ia_origin: 'auto' | 'manual' | null; ia_error: string | null; ia_done_at: string | null; ia_result?: IaResult | null;
   created_by: string | null; seriale: string | null; componente: string | null; versione: string | null; modello: string | null; linea: string | null; created_at: string; finished_at: string | null; station_name: string | null; photos: number;
 };
+type IaStatus = 'pending' | 'analyzing' | 'done' | 'error';
+// Risposta della PC IA (STR-AISystem, docs/VISION.md): una PROPOSTA, mai un dato confermato. Campi facoltativi: si mostra solo ciò che c'è.
+type IaResult = {
+  modelo_paraurti?: { modelo?: string | null; parte?: string | null; confianza?: number | null; seguro?: boolean | null } | null;
+  commessa?: { propuesta?: string | null; confianza?: number | null } | null;
+  commessa_indicada_por_vm?: string | null;
+  componentes?: unknown[]; versiones?: Record<string, unknown>; checklist?: unknown; estado_validacion?: string | null;
+};
+type IaConfig = { enabled: boolean; url_configured: boolean; secret_configured: boolean };
 type FileRow = { id: number; camera: string; bytes: number };
 type Phase = { key: string; label: string; iknow_fase: string | null; active: boolean };
 type Iknow = { configured: boolean; updated_at: string | null; last_call_at: string | null };
 type Mode = 'off' | 'db' | 'api';
 type Feed = { mode: Mode; ignored_api_calls: { count: number; last_at: string | null }; esiti_ok: string[]; enabled_since: string | null; esiti_visti: string[]; last_run: { at: string | null; created: number; error: string | null } };
-type Station = { id: number; name: string; phases: string[]; rules: Rule[]; last_seen_at: string | null; revoked_at: string | null; online: boolean };
+type Station = { id: number; name: string; phases: string[]; rules: Rule[]; ia_rules: Rule[]; last_seen_at: string | null; revoked_at: string | null; online: boolean };
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
   pending:   { label: 'In coda',     tone: 'neutral' },
@@ -34,6 +44,14 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   failed:    { label: 'Fallito',     tone: 'danger' },
   cancelled: { label: 'Annullato',   tone: 'neutral' },
 };
+
+const IA_STATUS: Record<IaStatus, { label: string; tone: Tone }> = {
+  pending:   { label: 'IA: in coda',      tone: 'neutral' },
+  analyzing: { label: 'IA: in analisi',   tone: 'info' },
+  done:      { label: 'IA: analizzato',   tone: 'success' },
+  error:     { label: 'IA: errore',       tone: 'danger' },
+};
+const pct = (n: number | null | undefined) => (typeof n === 'number' ? `${Math.round(n * 100)}%` : '—');
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:${window.location.protocol === 'https:' ? 3444 : 3001}`
@@ -54,6 +72,7 @@ export default function QualityControlStationPage() {
   const [newPhase, setNewPhase] = useState({ key: '', label: '', iknow_fase: '' });
   const [iknow, setIknow] = useState<Iknow | null>(null);
   const [feed, setFeed] = useState<Feed | null>(null);
+  const [iaCfg, setIaCfg] = useState<IaConfig | null>(null);
   const [iknowToken, setIknowToken] = useState('');
   const [esitiOk, setEsitiOk] = useState<string[] | null>(null);
   const [stationPhases, setStationPhases] = useState<string[]>([]);
@@ -66,14 +85,15 @@ export default function QualityControlStationPage() {
 
   const load = useCallback(async () => {
     try {
-      const [j, s, f, ik, fd] = await Promise.all([
+      const [j, s, f, ik, fd, ic] = await Promise.all([
         api.get<{ jobs: Job[]; pending_count: number; unrouted_count?: number }>('/api/quality-control-station/jobs?limit=50'),
         api.get<{ stations: Station[] }>('/api/quality-control-station/stations'),
         api.get<{ phases: Phase[] }>('/api/quality-control-station/phases'),
         api.get<Iknow>('/api/quality-control-station/iknow'),
         api.get<Feed>('/api/quality-control-station/feed'),
+        api.get<IaConfig>('/api/quality-control-station/ia-config'),
       ]);
-      setIknow(ik); setFeed(fd);
+      setIknow(ik); setFeed(fd); setIaCfg(ic);
       setJobs(j.jobs); setPendingCount(j.pending_count ?? 0); setUnrouted(j.unrouted_count ?? 0); setStations(s.stations); setPhases(f.phases);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore di caricamento'); }
   }, [toast]);
@@ -199,6 +219,13 @@ export default function QualityControlStationPage() {
                       <StatusBadge tone={j.capture_status === 'partial' && j.status === 'captured' ? 'warning' : st.tone}>
                         {j.capture_status === 'partial' && j.status === 'captured' ? 'Parziale' : st.label}
                       </StatusBadge>
+                      {j.ia_status && (
+                        <div className="mt-1">
+                          <StatusBadge tone={IA_STATUS[j.ia_status].tone}>{IA_STATUS[j.ia_status].label}</StatusBadge>
+                          {j.ia_origin === 'manual' && <span className="ml-1 text-xs text-muted">a mano</span>}
+                          {j.ia_error && <div className={`mt-1 max-w-xs text-xs ${j.ia_status === 'error' ? 'text-danger' : 'text-warning'}`}>{j.ia_error}</div>}
+                        </div>
+                      )}
                       {(j.error || j.capture_errors.length > 0) && (
                         <div className="mt-1 max-w-xs text-xs text-danger">
                           {j.error ?? j.capture_errors.map(e => `${e.camera}: ${e.error}`).join('; ')}
@@ -210,6 +237,10 @@ export default function QualityControlStationPage() {
                     <td className="px-4 py-3 whitespace-nowrap text-muted">{fmt(j.created_at)}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       {j.photos > 0 && <Button variant="ghost" onClick={() => show(j)}>Vedi foto</Button>}
+                      {manage && iaCfg?.enabled && j.status === 'captured' && j.photos > 0 && j.ia_status !== 'pending' && j.ia_status !== 'analyzing' &&
+                        <Button variant="ghost" disabled={busy} onClick={() => act(() => api.post(`/api/quality-control-station/jobs/${j.id}/send-ia`), 'Foto mandate all\u2019IA')}>
+                          {j.ia_status ? 'Rimanda all\u2019IA' : 'Manda all\u2019IA'}
+                        </Button>}
                       {manage && (j.status === 'pending' || j.status === 'claimed') &&
                         <Button variant="ghost" disabled={busy} onClick={() => act(() => api.post(`/api/quality-control-station/jobs/${j.id}/cancel`))}>Annulla</Button>}
                       {manage && (j.status === 'failed' || j.status === 'cancelled') &&
@@ -304,6 +335,28 @@ export default function QualityControlStationPage() {
 
       <IknowCalls />
 
+      <h2 className="mb-3 text-lg font-semibold text-ink-900">Invio all&apos;IA</h2>
+      <div className="card mb-6 p-5">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h3 className="font-medium text-ink-900">Foto verso la PC IA</h3>
+          <StatusBadge tone={iaCfg?.enabled ? 'success' : 'neutral'}>{iaCfg?.enabled ? 'Acceso' : 'Spento'}</StatusBadge>
+        </div>
+        <p className="text-sm text-muted">
+          Scattate le foto, la VM le manda alla PC IA se i filtri «Verso l&apos;IA» della stazione lo dicono, oppure col pulsante «Manda all&apos;IA» di un ordine.
+          Il risultato è una proposta dell&apos;IA: si mostra, non decide niente. Con l&apos;interruttore spento nessuna foto esce dalla VM.
+        </p>
+        {iaCfg && !iaCfg.url_configured && <p className="mt-2 text-sm text-warning">Manca l&apos;indirizzo della PC IA (lo stesso della pagina Ferrari → IA).</p>}
+        {iaCfg && !iaCfg.secret_configured && <p className="mt-2 text-sm text-warning">Manca il segreto condiviso con la PC IA (<code>IA_VM_SECRET</code> nel .env del server).</p>}
+        {manage && iaCfg && (
+          <div className="mt-3">
+            <Button variant={iaCfg.enabled ? 'ghost' : 'primary'} disabled={busy || (!iaCfg.enabled && !(iaCfg.url_configured && iaCfg.secret_configured))}
+                    onClick={() => act(() => api.put('/api/quality-control-station/ia-config', { enabled: !iaCfg.enabled }), iaCfg.enabled ? 'Invio all\u2019IA spento' : 'Invio all\u2019IA acceso')}>
+              {iaCfg.enabled ? 'Spegni invio all\u2019IA' : 'Accendi invio all\u2019IA'}
+            </Button>
+          </div>
+        )}
+      </div>
+
       <h2 className="mb-3 text-lg font-semibold text-ink-900">Stazioni</h2>
       <div className="card p-5">
         {newToken && (
@@ -339,6 +392,7 @@ export default function QualityControlStationPage() {
               </span>
              </div>
              {!s.revoked_at && <StationRules stationId={s.id} rules={s.rules ?? []} canEdit={manage && !busy} onSaved={load} />}
+             {!s.revoked_at && <StationRules kind="ia" stationId={s.id} rules={s.ia_rules ?? []} canEdit={manage && !busy} onSaved={load} />}
             </li>
           ))}
           {stations.length === 0 && <li className="py-2 text-sm text-muted">Nessuna stazione. Creane una per ottenere il token.</li>}
@@ -406,6 +460,7 @@ export default function QualityControlStationPage() {
               <h3 className="text-base font-semibold text-ink-900">{open.job.commessa ? `Commessa ${open.job.commessa}` : `Seriale ${open.job.seriale ?? open.job.id}`}</h3>
               <Button variant="ghost" onClick={() => setOpen(null)}>Chiudi</Button>
             </div>
+            {open.job.ia_status && <IaBlock job={open.job} />}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {open.files.map(f => (
                 <figure key={f.id}>
@@ -417,6 +472,39 @@ export default function QualityControlStationPage() {
             </div>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Risultato dell'IA per un ordine: sempre etichettato come proposta da confermare. */
+function IaBlock({ job }: { job: Job }) {
+  const st = IA_STATUS[job.ia_status!];
+  const r = job.ia_result;
+  const m = r?.modelo_paraurti;
+  const cm = r?.commessa;
+  return (
+    <div className="mb-4 rounded-ctl border border-line p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+        <span className="text-xs text-muted">Proposta dell&apos;IA: da controllare, non è un dato confermato.</span>
+      </div>
+      {job.ia_error && <p className={`mt-2 text-xs ${job.ia_status === 'error' ? 'text-danger' : 'text-warning'}`}>{job.ia_error}</p>}
+      {job.ia_status === 'done' && r && (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted">Modello</dt>
+          <dd className="text-ink-900">{m?.modelo ?? '—'}{m?.parte ? ` · ${m.parte}` : ''}{m ? ` (affidabilità ${pct(m.confianza)}${m.seguro === false ? ', incerto' : ''})` : ''}</dd>
+          <dt className="text-muted">Commessa letta</dt>
+          <dd className="text-ink-900">{cm?.propuesta ?? '—'}{cm ? ` (${pct(cm.confianza)})` : ''}{job.commessa && cm?.propuesta && cm.propuesta !== job.commessa ? <span className="ml-1 text-warning">≠ ordine {job.commessa}</span> : null}</dd>
+          <dt className="text-muted">Componenti</dt>
+          <dd className="text-ink-900">{Array.isArray(r.componentes) ? r.componentes.length : 0} trovati</dd>
+        </dl>
+      )}
+      {job.ia_status === 'done' && r && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs text-accent-ink">Dettagli completi (tecnico)</summary>
+          <pre className="mt-1 max-h-64 overflow-auto rounded-ctl bg-stone-100 p-2 text-xs">{JSON.stringify(r, null, 2)}</pre>
+        </details>
       )}
     </div>
   );

@@ -17,15 +17,13 @@ import { spmaInfo } from './spma-lookup.js';
 import { ignoredApiCalls } from './iknow.js';
 import { getLastRaw, listCalls } from './iknow-log.js';
 import { countUnrouted, RulesBody, stationAccepts } from './rules.js';
+import { accodaAutomatico, accodaManuale, iaAttiva } from './ia.js';
+import { logger } from '../../lib/logger.js';
+import { leggiConfigIa } from '../ferrari/ia/config.js';
 import {
-  CAMERA_RE, MAX_ATTEMPTS, MAX_PHOTO_BYTES, STALE_CLAIM_MINUTES,
+  CAMERA_RE, MAX_ATTEMPTS, MAX_PHOTO_BYTES, STALE_CLAIM_MINUTES, UPLOAD_DIR,
   isJpeg, newStationToken, normalizeCommessa, sha256Hex,
 } from './helpers.js';
-
-// La cartella delle foto mantiene il nome precedente ('photo-station'): rinominarla lascerebbe orfane le foto già salvate.
-const UPLOAD_DIR = process.env.UPLOAD_DIR
-  ? join(process.env.UPLOAD_DIR, 'photo-station')
-  : join(process.cwd(), 'uploads', 'photo-station');
 
 const ONLINE_SECONDS = 30;
 
@@ -40,6 +38,7 @@ export const qualityControlStationRoutes = new Hono<Env & StationEnv>();
 
 const JOB_COLS = db`
   j.id::int AS id, j.commessa, j.phase, j.seriale, j.componente, j.versione, j.event_at, j.source, j.status, j.attempts, j.capture_status, j.capture_errors, j.error,
+  j.ia_status, j.ia_origin, j.ia_error, j.ia_sent_at, j.ia_done_at,
   j.created_by, j.created_at, j.claimed_at, j.finished_at, s.name AS station_name,
   (SELECT count(*)::int FROM photo_job_files f WHERE f.job_id = j.id) AS photos,
   COALESCE(j.modello, NULLIF(sp.model_code, '-')) AS modello, sp.line_name AS linea
@@ -90,7 +89,8 @@ qualityControlStationRoutes.get('/jobs/:id', requireModule('photo_station'), asy
   `;
   if (!job) throw new HTTPException(404, { message: 'Ordine non trovato' });
   const files = await db`SELECT id, camera, bytes, sha256, created_at FROM photo_job_files WHERE job_id = ${id} ORDER BY camera`;
-  return c.json({ job, files });
+  const [ia] = await db`SELECT ia_result FROM photo_jobs WHERE id = ${id}`;   // solo nel dettaglio: nell'elenco pesa troppo
+  return c.json({ job: { ...job, ia_result: ia?.ia_result ?? null }, files });
 });
 
 const PHASE = z.string().regex(/^[a-z0-9_]{1,40}$/, 'fase non valida (minuscole, numeri, _)');
@@ -259,7 +259,9 @@ qualityControlStationRoutes.get('/stations', requireModule('photo_station'), asy
     SELECT id, name, phases, created_at, last_seen_at, revoked_at,
            (revoked_at IS NULL AND last_seen_at > now() - make_interval(secs => ${ONLINE_SECONDS})) AS online,
            COALESCE((SELECT json_agg(json_build_object('field', r.field, 'op', r.op, 'negate', r.negate, 'value', r.value) ORDER BY r.id)
-                     FROM photo_station_rules r WHERE r.station_id = photo_stations.id), '[]'::json) AS rules
+                     FROM photo_station_rules r WHERE r.station_id = photo_stations.id), '[]'::json) AS rules,
+           COALESCE((SELECT json_agg(json_build_object('field', r.field, 'op', r.op, 'negate', r.negate, 'value', r.value) ORDER BY r.id)
+                     FROM photo_station_ia_rules r WHERE r.station_id = photo_stations.id), '[]'::json) AS ia_rules
     FROM photo_stations ORDER BY id
   `;
   return c.json({ stations: rows });
@@ -304,6 +306,58 @@ qualityControlStationRoutes.put('/stations/:id/rules', requireManage('photo_stat
   });
   if (!ok) throw new HTTPException(404, { message: 'Stazione non trovata o revocata' });
   await auditLog({ userId: user.id, username: user.username, action: 'photo_station_rules', entity: 'photo_station', entityId: id, details: { rules } });
+  return c.json({ ok: true });
+});
+
+// Filtri «verso l'IA»: tra gli ordini che questo tavolo prende, quali vanno anche all'IA. Vuoto = niente in automatico.
+qualityControlStationRoutes.put('/stations/:id/ia-rules', requireManage('photo_station'), async (c) => {
+  const user = c.get('user');
+  const id = idParam(c.req.param('id'));
+  const { rules } = await parseBody(c, RulesBody);
+  const ok = await db.begin(async (tx) => {
+    const [st] = await tx`SELECT id FROM photo_stations WHERE id = ${id} AND revoked_at IS NULL FOR UPDATE`;
+    if (!st) return false;
+    await tx`DELETE FROM photo_station_ia_rules WHERE station_id = ${id}`;
+    for (const r of rules) {
+      await tx`INSERT INTO photo_station_ia_rules (station_id, field, op, negate, value) VALUES (${id}, ${r.field}, ${r.op}, ${r.negate}, ${r.value})`;
+    }
+    return true;
+  });
+  if (!ok) throw new HTTPException(404, { message: 'Stazione non trovata o revocata' });
+  await auditLog({ userId: user.id, username: user.username, action: 'photo_station_ia_rules', entity: 'photo_station', entityId: id, details: { rules } });
+  return c.json({ ok: true });
+});
+
+// Interruttore generale dell'invio all'IA (spento di default) + se la VM sa dove e come parlare con la PC IA.
+qualityControlStationRoutes.get('/ia-config', requireModule('photo_station'), async (c) => {
+  const cfg = await leggiConfigIa();
+  return c.json({ enabled: await iaAttiva(), url_configured: cfg.url !== '', secret_configured: (process.env.IA_VM_SECRET ?? '') !== '' });
+});
+
+qualityControlStationRoutes.put('/ia-config', requireManage('photo_station'), async (c) => {
+  const user = c.get('user');
+  const { enabled } = await parseBody(c, z.object({ enabled: z.boolean() }));
+  if (enabled) {
+    const cfg = await leggiConfigIa();
+    if (!cfg.url) throw new HTTPException(400, { message: 'Prima scrivi l\'indirizzo della PC IA (pagina Ferrari → IA)' });
+    if (!process.env.IA_VM_SECRET) throw new HTTPException(400, { message: 'Manca il segreto condiviso con la PC IA (IA_VM_SECRET) nel .env del server' });
+  }
+  await db`UPDATE photo_ia_config SET enabled = ${enabled}, updated_at = now() WHERE id = 1`;
+  await auditLog({ userId: user.id, username: user.username, action: 'photo_ia_config', entity: 'photo_ia_config', details: { enabled } });
+  return c.json({ ok: true, enabled });
+});
+
+// Pulsante «Manda all'IA»: manda (o rimanda) a mano le foto di un ordine già scattato.
+qualityControlStationRoutes.post('/jobs/:id/send-ia', requireManage('photo_station'), async (c) => {
+  const user = c.get('user');
+  const id = idParam(c.req.param('id'));
+  const esito = await accodaManuale(id);
+  const errori = {
+    spenta: [409, 'L\'invio all\'IA è spento'], non_trovato: [404, 'Ordine non trovato'],
+    non_pronto: [409, 'L\'ordine non ha ancora le foto scattate'], gia_in_corso: [409, 'L\'ordine è già in coda o in analisi'],
+  } as const;
+  if (esito !== 'accodato') throw new HTTPException(errori[esito][0], { message: errori[esito][1] });
+  await auditLog({ userId: user.id, username: user.username, action: 'photo_job_send_ia', entity: 'photo_job', entityId: id });
   return c.json({ ok: true });
 });
 
@@ -425,6 +479,8 @@ qualityControlStationDeviceRoutes.post('/jobs/:id/complete', async (c) => {
         finished_at = now(), updated_at = now()
     WHERE id = ${id}
   `;
+  // Mai far fallire la chiusura per colpa dell'IA: le foto sono già arrivate; al peggio l'ordine si manda a mano.
+  if (ok) await accodaAutomatico(id, st.id).catch(e => logger.error({ err: e, jobId: id }, '[qcs-ia] accodamento automatico fallito'));
   return c.json({ ok: true, status: ok ? 'captured' : 'failed' });
 });
 

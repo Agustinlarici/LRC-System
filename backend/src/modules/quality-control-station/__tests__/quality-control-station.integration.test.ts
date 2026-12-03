@@ -717,4 +717,171 @@ describe.skipIf(!URL)('Quality Control Station (integrazione)', () => {
     expect((await claimJob(tok)).seriale).toBe('W1');
     expect(await claimJob(tok)).toBeNull();
   });
+
+  // ─── Invio all'IA ────────────────────────────────────────────────────────────────
+  const iaCfg = (enabled: boolean) => db`UPDATE photo_ia_config SET enabled = ${enabled} WHERE id = 1`;
+  const setIaRules = async (name: string, rules: unknown[], cookie = admin) =>
+    user(`/stations/${await stId(name)}/ia-rules`, { method: 'PUT', body: JSON.stringify({ rules }) }, cookie);
+  const iaStato = async (id: number) => (await db`SELECT ia_status, ia_origin, ia_error, ia_result, ia_remote_id, ia_send_n, ia_attempts, status FROM photo_jobs WHERE id = ${id}`)[0]!;
+  // Un ordine vero: claim → foto → complete (è il complete che decide se va all'IA)
+  const scatta = async (commessa: string, token = tok) => {
+    const job = await newJob(commessa);
+    await station('/claim', { method: 'POST' }, token);
+    const up = await (await put(job.id, 'CAM01', JPEG, token)).json() as any;
+    await complete(job.id, { status: 'ok', photos: [{ camera: 'CAM01', sha256: up.sha256 }] }, token);
+    return job.id as number;
+  };
+  const sbloccaIa = () => db`UPDATE photo_jobs SET ia_next_at = now() - interval '1 second' WHERE ia_status IN ('pending', 'analyzing')`;
+  const FILTRO_A = { field: 'commessa', op: 'starts_with', value: 'A' };
+
+  it('IA: spenta di default: anche con filtri che direbbero sì, niente va in coda', async () => {
+    await iaCfg(false);
+    await setIaRules('Camere', [FILTRO_A]);
+    expect((await iaStato(await scatta('A1'))).ia_status).toBeNull();
+  });
+
+  it('IA: senza filtri niente va in automatico; con un filtro vanno solo gli ordini che coincidono', async () => {
+    await iaCfg(true);
+    expect((await iaStato(await scatta('A1'))).ia_status).toBeNull();                 // nessun filtro IA = niente (a differenza del tavolo)
+    expect((await setIaRules('Camere', [FILTRO_A])).status).toBe(200);
+    const si = await iaStato(await scatta('A2'));
+    expect(si).toMatchObject({ ia_status: 'pending', ia_origin: 'auto', ia_send_n: 1 });
+    expect((await iaStato(await scatta('B1'))).ia_status).toBeNull();
+    const lista = await (await user('/stations')).json() as any;
+    expect(lista.stations.find((s: any) => s.name === 'Camere').ia_rules).toHaveLength(1);
+  });
+
+  it('IA: i filtri IA non sono quelli del tavolo (il tavolo continua a prendere tutto)', async () => {
+    await setIaRules('Camere', [{ field: 'commessa', op: 'equals', value: 'MAI' }]);
+    await newJob('B7');
+    expect((await station('/claim', { method: 'POST' })).status).toBe(200);
+    expect((await (await station('/claim', { method: 'POST' })).json() as any).job.commessa).toBe('B7');
+  });
+
+  it('IA: filtri IA solo per chi gestisce; stazione inesistente 404; valore obbligatorio', async () => {
+    expect((await setIaRules('Camere', [FILTRO_A], guest)).status).toBe(403);
+    expect((await user('/stations/99999/ia-rules', { method: 'PUT', body: JSON.stringify({ rules: [] }) })).status).toBe(404);
+    expect((await setIaRules('Camere', [{ field: 'commessa', op: 'equals', value: '' }])).status).toBe(400);
+  });
+
+  it('IA: pulsante a mano: manda anche se i filtri dicono no; spenta 409; ordine non scattato 409; due volte 409; guest 403', async () => {
+    const id = await scatta('B1');
+    await iaCfg(false);
+    expect((await user(`/jobs/${id}/send-ia`, { method: 'POST' })).status).toBe(409);
+    await iaCfg(true);
+    expect((await user(`/jobs/${id}/send-ia`, { method: 'POST' }, guest)).status).toBe(403);
+    expect((await user(`/jobs/${(await newJob('B2')).id}/send-ia`, { method: 'POST' })).status).toBe(409);
+    expect((await user('/jobs/99999/send-ia', { method: 'POST' })).status).toBe(404);
+    expect((await user(`/jobs/${id}/send-ia`, { method: 'POST' })).status).toBe(200);
+    expect(await iaStato(id)).toMatchObject({ ia_status: 'pending', ia_origin: 'manual' });
+    expect((await user(`/jobs/${id}/send-ia`, { method: 'POST' })).status).toBe(409);
+  });
+
+  it('IA: interruttore: serve indirizzo e segreto per accenderlo; lo cambia solo chi gestisce', async () => {
+    await db`DELETE FROM ferrari_config WHERE key = 'ia_url'`;
+    const prima = process.env.IA_VM_SECRET;
+    process.env.IA_VM_SECRET = 'x';
+    expect((await user('/ia-config', { method: 'PUT', body: JSON.stringify({ enabled: true }) })).status).toBe(400);   // senza indirizzo
+    await db`INSERT INTO ferrari_config (key, value) VALUES ('ia_url', 'http://pcia:8000') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    delete process.env.IA_VM_SECRET;
+    expect((await user('/ia-config', { method: 'PUT', body: JSON.stringify({ enabled: true }) })).status).toBe(400);   // senza segreto
+    process.env.IA_VM_SECRET = 'x';
+    expect((await user('/ia-config', { method: 'PUT', body: JSON.stringify({ enabled: true }) }, guest)).status).toBe(403);
+    expect((await user('/ia-config', { method: 'PUT', body: JSON.stringify({ enabled: true }) })).status).toBe(200);
+    expect(await (await user('/ia-config')).json()).toMatchObject({ enabled: true, url_configured: true, secret_configured: true });
+    expect((await user('/ia-config', { method: 'PUT', body: JSON.stringify({ enabled: false }) })).status).toBe(200);
+    if (prima === undefined) delete process.env.IA_VM_SECRET; else process.env.IA_VM_SECRET = prima;
+  });
+
+  describe('IA: ciclo di invio (PC IA finta)', () => {
+    let ia: typeof import('../ia.js');
+    let errori: typeof import('../../ferrari/ia/client.js');
+    beforeAll(async () => { ia = await import('../ia.js'); errori = await import('../../ferrari/ia/client.js'); });
+    beforeEach(async () => {
+      await db`INSERT INTO ferrari_config (key, value) VALUES ('ia_url', 'http://pcia:8000') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+      await iaCfg(true);
+    });
+    const finta = (over: Partial<import('../ia-client.js').ClienteVisioneLike> = {}) => {
+      const chiamate = { avvia: [] as { foto: number; idem: string; commessa: string | null }[], stato: 0 };
+      const cliente: import('../ia-client.js').ClienteVisioneLike = {
+        avvia: async (foto, idem, commessa) => { chiamate.avvia.push({ foto: foto.length, idem, commessa }); return { id: 'rem-1', estado: 'en_cola' }; },
+        stato: async () => { chiamate.stato++; return chiamate.stato < 2 ? { id: 'rem-1', estado: 'procesando' } : { id: 'rem-1', estado: 'listo', resultado: { modelo_paraurti: { modelo: 'F8' } } }; },
+        ...over,
+      };
+      const servizio = new ia.ServizioIaQcs({ creaCliente: () => cliente, segreto: () => 's', adesso: () => new Date(), leggiFoto: async () => JPEG });
+      return { servizio, chiamate };
+    };
+
+    it('manda le foto, aspetta il risultato e lo salva; lo stato della cattura non cambia', async () => {
+      await setIaRules('Camere', [FILTRO_A]);
+      const id = await scatta('A100');
+      const { servizio, chiamate } = finta();
+      expect(await servizio.tick()).toEqual({ inviati: 1, seguiti: 0 });
+      expect(chiamate.avvia).toEqual([{ foto: 1, idem: `qcs-${id}-1`, commessa: 'A100' }]);
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'analyzing', ia_remote_id: 'rem-1' });
+      await sbloccaIa(); await servizio.tick();                                         // ancora in corso
+      expect((await iaStato(id)).ia_status).toBe('analyzing');
+      await sbloccaIa(); await servizio.tick();                                         // pronto
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'done', status: 'captured', ia_result: { modelo_paraurti: { modelo: 'F8' } } });
+      const det = await (await user(`/jobs/${id}`)).json() as any;
+      expect(det.job.ia_result.modelo_paraurti.modelo).toBe('F8');
+      const lista = await (await user('/jobs')).json() as any;
+      expect(lista.jobs[0].ia_status).toBe('done');
+      expect(lista.jobs[0].ia_result).toBeUndefined();                                  // nell'elenco il risultato pesante non c'è
+    });
+
+    it('PC IA irraggiungibile: l\'ordine resta in coda con attesa crescente; poi riprova e ce la fa (stesso id di idempotenza)', async () => {
+      const id = await scatta('B5'); await ia.accodaManuale(id);
+      let n = 0; const ids: string[] = [];
+      const { servizio } = finta({ avvia: async (_f, idem) => { ids.push(idem); if (++n === 1) throw new errori.ErroreRete('giù', 'rete'); return { id: 'rem-9', estado: 'en_cola' }; } });
+      await servizio.tick();
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'pending', ia_attempts: 1, ia_error: 'giù' });
+      expect(await servizio.tick()).toEqual({ inviati: 0, seguiti: 0 });               // attesa non finita: non ritenta subito
+      await sbloccaIa(); await servizio.tick();
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'analyzing', ia_attempts: 0, ia_remote_id: 'rem-9' });
+      expect(new Set(ids).size).toBe(1);
+    });
+
+    it('dopo troppi tentativi falliti → errore, e si può rimandare a mano con un nuovo id', async () => {
+      const id = await scatta('B6'); await ia.accodaManuale(id);
+      const ids: string[] = [];
+      const { servizio } = finta({ avvia: async (_f, idem) => { ids.push(idem); throw new errori.ErroreIa('occupata', 503, 'http_503'); } });
+      for (let i = 0; i < 6; i++) { await sbloccaIa(); await servizio.tick(); }
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'error' });
+      expect((await iaStato(id)).ia_error).toContain('occupata');
+      expect((await user(`/jobs/${id}/send-ia`, { method: 'POST' })).status).toBe(200);   // da errore si può rimandare
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'pending', ia_send_n: 2, ia_error: null });
+      await servizio.tick();
+      expect(ids.at(-1)).toBe(`qcs-${id}-2`);
+    });
+
+    it('richiesta rifiutata dalla PC IA (4xx) → errore subito, senza riprovare', async () => {
+      const id = await scatta('B8'); await ia.accodaManuale(id);
+      const { servizio } = finta({ avvia: async () => { throw new errori.ErroreIa('immagine non valida', 400, 'http_400'); } });
+      await servizio.tick();
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'error', ia_error: 'immagine non valida', status: 'captured' });
+    });
+
+    it('errore dell\'analisi sulla PC IA → errore con il motivo; interruttore spento o senza segreto → non parte niente', async () => {
+      const id = await scatta('B9'); await ia.accodaManuale(id);
+      const { servizio, chiamate } = finta({ stato: async () => ({ id: 'rem-1', estado: 'error', error: 'dependencias de visión no instaladas' }) });
+      await iaCfg(false);
+      expect(await servizio.tick()).toEqual({ inviati: 0, seguiti: 0 });
+      expect(chiamate.avvia).toHaveLength(0);
+      await iaCfg(true);
+      const senzaSegreto = new ia.ServizioIaQcs({ creaCliente: () => { throw new Error('non deve partire'); }, segreto: () => '', adesso: () => new Date(), leggiFoto: async () => JPEG });
+      expect(await senzaSegreto.tick()).toEqual({ inviati: 0, seguiti: 0 });
+      await servizio.tick(); await sbloccaIa(); await servizio.tick();
+      expect(await iaStato(id)).toMatchObject({ ia_status: 'error', ia_error: 'dependencias de visión no instaladas' });
+    });
+
+    it('più di 8 foto → errore chiaro, non si manda niente', async () => {
+      const id = await scatta('C1'); await ia.accodaManuale(id);
+      for (let i = 2; i <= 9; i++) await db`INSERT INTO photo_job_files (job_id, camera, filename, bytes, sha256) VALUES (${id}, ${'CAM0' + i}, ${'x' + i + '.jpg'}, 1, ${'a'.repeat(64)})`;
+      const { servizio, chiamate } = finta();
+      await servizio.tick();
+      expect((await iaStato(id)).ia_error).toMatch(/9 foto/);
+      expect(chiamate.avvia).toHaveLength(0);
+    });
+  });
 });
