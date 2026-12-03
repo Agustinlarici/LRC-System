@@ -545,4 +545,147 @@ describe.skipIf(!URL)('Quality Control Station (integrazione)', () => {
     const [row] = await db`SELECT details FROM audit_log WHERE action = 'photo_job_cancel_pending' ORDER BY id DESC LIMIT 1`;
     expect(row.details).toMatchObject({ count: 2, phase: null });
   });
+
+  // ─── Più stazioni sulla stessa fase: filtri per stazione + commessa opzionale ──────────────
+  const stId = async (name: string) => (await db`SELECT id::int AS id FROM photo_stations WHERE name = ${name}`)[0].id as number;
+  const setRules = async (name: string, rules: unknown[], cookie = admin) =>
+    user(`/stations/${await stId(name)}/rules`, { method: 'PUT', body: JSON.stringify({ rules }) }, cookie);
+  // Prende un ordine e lo chiude subito: senza chiuderlo la stessa stazione riceverebbe sempre lo stesso (riavvio a metà)
+  const claimJob = async (token: string) => {
+    const job = (await (await station('/claim', { method: 'POST' }, token)).json() as any).job;
+    if (job) await db`UPDATE photo_jobs SET status = 'captured' WHERE id = ${job.id}`;
+    return job;
+  };
+  const F = { field: 'modello', op: 'starts_with', value: 'F' };
+
+  it('iKnow: senza commessa → 200, ordine identificato dal seriale; riprovata = doppione', async () => {
+    await setToken();
+    const p = body({ commessa: undefined, seriale: 'SER-77', modello: 'F8' });
+    expect((await (await iknow(p)).json() as any).result).toBe('created');
+    expect((await (await iknow(p)).json() as any).result).toBe('duplicate');
+    // stesso seriale+componente+fase ancora aperto, anche con altra data_ora: nemmeno così si duplica
+    expect((await (await iknow({ ...p, data_ora: '2026-10-27 11:00:00+01:00' })).json() as any).result).toBe('duplicate');
+    const rows = await db`SELECT commessa, seriale, modello FROM photo_jobs`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ commessa: null, seriale: 'SER-77', modello: 'F8' });
+    expect((await claimJob(tok)).commessa).toBeNull();
+  });
+
+  it('iKnow: commessa vuota = senza commessa; senza commessa né seriale → 400', async () => {
+    await setToken();
+    expect((await iknow(body({ commessa: '', seriale: 'SER-78' }))).status).toBe(200);
+    expect((await db`SELECT commessa FROM photo_jobs WHERE seriale = 'SER-78'`)[0].commessa).toBeNull();
+    expect((await iknow(body({ commessa: null, seriale: undefined }))).status).toBe(400);
+  });
+
+  it('iKnow: il modello arriva sull\'ordine e al claim; ha la precedenza su SPMA', async () => {
+    await setToken();
+    await iknow(body({ modello: 'F8 TRIBUTO' }));
+    expect((await claimJob(tok)).modello).toBe('F8 TRIBUTO');
+    const list = await (await user('/jobs')).json() as any;
+    expect(list.jobs[0].modello).toBe('F8 TRIBUTO');
+  });
+
+  it('filtri: «modello comincia con F» e «NON comincia con F» dividono gli ordini tra due tavoli', async () => {
+    await setToken();
+    expect((await setRules('Camere', [F])).status).toBe(200);
+    expect((await setRules('Altra', [{ ...F, negate: true }])).status).toBe(200);
+    await iknow(body({ seriale: 'S1', commessa: 'C1', modello: 'F8' }));
+    await iknow(body({ seriale: 'S2', commessa: 'C2', modello: 'SF90' }));
+    await iknow(body({ seriale: 'S3', commessa: 'C3' }));                       // modello non ancora mandato
+    // «Altra» (esclude F) prende SF90 e quello senza modello, mai F8
+    const altra = [await claimJob(tok2), await claimJob(tok2)];
+    expect(altra.map(j => j.seriale).sort()).toEqual(['S2', 'S3']);
+    expect(await claimJob(tok2)).toBeNull();
+    expect((await claimJob(tok)).seriale).toBe('S1');                            // «Camere» solo F8
+    expect(await claimJob(tok)).toBeNull();
+  });
+
+  it('filtri: senza maiuscole, e campi diversi si sommano (E) mentre lo stesso campo è alternativo (O)', async () => {
+    await setToken();
+    await setRules('Camere', [{ field: 'modello', op: 'starts_with', value: 'f' }, { field: 'modello', op: 'equals', value: 'sf90' },
+                              { field: 'componente', op: 'equals', value: 'COMP-001' }]);
+    await iknow(body({ seriale: 'A1', modello: 'F12' }));                        // F + COMP-001: sì
+    await iknow(body({ seriale: 'A2', modello: 'SF90' }));                       // uguale a sf90 + COMP-001: sì
+    await iknow(body({ seriale: 'A3', modello: 'ROMA' }));                       // modello no
+    await iknow(body({ seriale: 'A4', modello: 'F12', componente: 'COMP-002' })); // componente no
+    const got = [await claimJob(tok), await claimJob(tok)];
+    expect(got.map(j => j.seriale).sort()).toEqual(['A1', 'A2']);
+    expect(await claimJob(tok)).toBeNull();
+  });
+
+  it('filtri: sulla commessa, sul seriale e sul componente; una stazione senza filtri prende tutto delle sue fasi', async () => {
+    await setToken();
+    await setRules('Camere', [{ field: 'commessa', op: 'starts_with', value: '99' }]);
+    await iknow(body({ seriale: 'B1', commessa: '9901' }));
+    await iknow(body({ seriale: 'B2', commessa: '1234' }));
+    await iknow(body({ seriale: 'B3', commessa: undefined }));                   // senza commessa: il filtro positivo non coincide
+    expect((await claimJob(tok)).seriale).toBe('B1');
+    expect(await claimJob(tok)).toBeNull();
+    expect((await claimJob(tok2)).seriale).toBe('B2');                           // «Altra» non ha filtri
+    expect((await claimJob(tok2)).seriale).toBe('B3');
+    await setRules('Camere', [{ field: 'seriale', op: 'equals', value: 'B4' }]);
+    await iknow(body({ seriale: 'B4', commessa: 'X' }));
+    expect((await claimJob(tok)).seriale).toBe('B4');
+  });
+
+  it('filtri: tolti i filtri la stazione torna a prendere tutto', async () => {
+    await setToken();
+    await setRules('Camere', [{ field: 'modello', op: 'equals', value: 'NESSUNO' }]);
+    await iknow(body({ modello: 'F8' }));
+    expect(await claimJob(tok)).toBeNull();
+    await setRules('Camere', []);
+    expect((await claimJob(tok)).modello).toBe('F8');
+  });
+
+  it('filtri: ordini che nessuna stazione accetta → unrouted_count; spariscono cambiando il filtro', async () => {
+    await setToken();
+    await setRules('Camere', [{ field: 'modello', op: 'equals', value: 'ZZ' }]);
+    await setRules('Altra', [{ field: 'modello', op: 'equals', value: 'YY' }]);
+    await iknow(body({ seriale: 'U1', modello: 'F8' }));
+    await iknow(body({ seriale: 'U2', modello: 'ZZ' }));
+    expect((await (await user('/jobs')).json() as any).unrouted_count).toBe(1);   // solo F8; ZZ lo prende «Camere»
+    await setRules('Altra', []);
+    expect((await (await user('/jobs')).json() as any).unrouted_count).toBe(0);
+  });
+
+  it('filtri: una stazione revocata non conta per gli ordini senza stazione', async () => {
+    await setToken();
+    await iknow(body({ seriale: 'R1' }));
+    expect((await (await user('/jobs')).json() as any).unrouted_count).toBe(0);
+    await db`UPDATE photo_stations SET revoked_at = now() WHERE phases && ARRAY['delibera_finale']`;
+    expect((await (await user('/jobs')).json() as any).unrouted_count).toBe(1);
+  });
+
+  it('filtri: solo chi gestisce li cambia; valori non validi → 400; il registro ricorda il cambio', async () => {
+    expect((await setRules('Camere', [F], guest)).status).toBe(403);
+    expect((await station(`/stations/1/rules`, { method: 'PUT', body: '{}' })).status).toBeGreaterThanOrEqual(401);
+    expect((await setRules('Camere', [{ field: 'nome', op: 'equals', value: 'x' }])).status).toBe(400);
+    expect((await setRules('Camere', [{ field: 'modello', op: 'regex', value: '.*' }])).status).toBe(400);
+    expect((await setRules('Camere', [{ field: 'modello', op: 'equals', value: '   ' }])).status).toBe(400);
+    expect((await setRules('Camere', Array.from({ length: 21 }, () => F))).status).toBe(400);
+    expect((await user('/stations/99999/rules', { method: 'PUT', body: JSON.stringify({ rules: [F] }) })).status).toBe(404);
+    expect((await setRules('Camere', [F])).status).toBe(200);
+    const st = (await (await user('/stations')).json() as any).stations.find((s: any) => s.name === 'Camere');
+    expect(st.rules).toEqual([{ field: 'modello', op: 'starts_with', negate: false, value: 'F' }]);
+    const [row] = await db`SELECT details FROM audit_log WHERE action = 'photo_station_rules' ORDER BY id DESC LIMIT 1`;
+    expect(row.details.rules).toHaveLength(1);
+  });
+
+  it('filtri: l\'ordine manuale (senza modello) segue gli stessi filtri; il 409 per commessa doppia non cambia', async () => {
+    await setRules('Camere', [F]);
+    const job = await newJob('MAN-1');
+    expect((await user('/jobs', { method: 'POST', body: JSON.stringify({ commessa: 'MAN-1', phase: 'delibera_finale' }) })).status).toBe(409);
+    expect(await claimJob(tok)).toBeNull();
+    expect((await claimJob(tok2)).id).toBe(job.id);
+  });
+
+  it('riprova: un ordine senza commessa si rilancia, ma non se ne esiste già uno aperto con lo stesso seriale', async () => {
+    await setToken();
+    await iknow(body({ commessa: undefined, seriale: 'RT-1' }));
+    const [j] = await db`SELECT id::int AS id FROM photo_jobs`;
+    await user(`/jobs/${j.id}/cancel`, { method: 'POST' });
+    await iknow(body({ commessa: undefined, seriale: 'RT-1', data_ora: '2026-10-27 12:00:00+01:00' }));   // nuovo ordine aperto
+    expect((await user(`/jobs/${j.id}/retry`, { method: 'POST' })).status).toBe(409);
+  });
 });
