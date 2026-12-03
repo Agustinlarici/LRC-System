@@ -10,6 +10,7 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { IknowCalls } from './IknowCalls';
+import { ToggleCard } from './ToggleCard';
 
 type Job = {
   id: number; commessa: string; phase: string; source: string; status: string; attempts: number;
@@ -59,6 +60,7 @@ export default function QualityControlStationPage() {
   const [newToken, setNewToken] = useState<string | null>(null);
   const [open, setOpen] = useState<{ job: Job; files: FileRow[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ordiniAperti, setOrdiniAperti] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -158,7 +160,12 @@ export default function QualityControlStationPage() {
         </div>
       )}
 
-      <div className="card mb-6 overflow-x-auto">
+      <div className="card mb-6">
+        <div className="flex items-center justify-between gap-2 p-4">
+          <h3 id="ordini-title" className="font-medium text-ink-900">Ordini{jobs ? ` (${jobs.length})` : ''}</h3>
+          <ToggleCard open={ordiniAperti} onToggle={() => setOrdiniAperti(o => !o)} label="gli ordini" controls="ordini-body" />
+        </div>
+        {ordiniAperti && <div id="ordini-body" className="overflow-x-auto">
         {jobs === null ? <SkeletonTable rows={5} cols={7} /> : jobs.length === 0 ? (
           <EmptyState title="Nessun ordine" hint="Inserisci una commessa: la PC Camere la prende e scatta le foto." />
         ) : (
@@ -205,6 +212,7 @@ export default function QualityControlStationPage() {
             </tbody>
           </table>
         )}
+        </div>}
       </div>
 
       <h2 className="mb-3 text-lg font-semibold text-ink-900">Collegamento iKnow</h2>

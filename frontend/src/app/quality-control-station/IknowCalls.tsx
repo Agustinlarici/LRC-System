@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import { ToggleCard } from './ToggleCard';
 
 type Call = {
   id: number; received_at: string; ip: string | null; http_status: number; esito: string; dettaglio: string | null;
@@ -33,6 +34,7 @@ export function IknowCalls() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [raw, setRaw] = useState<Raw | null>(null);
+  const [aperto, setAperto] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -62,9 +64,11 @@ export function IknowCalls() {
           {summary.length === 0
             ? <span className="text-xs text-muted">nessuna chiamata</span>
             : summary.map(([k, n]) => <StatusBadge key={k} tone={ESITO[k]?.tone ?? 'neutral'}>{ESITO[k]?.label ?? k}: {n}</StatusBadge>)}
+          <ToggleCard open={aperto} onToggle={() => setAperto(a => !a)} label="le chiamate di iKnow" controls="iknow-calls-body" />
         </div>
       </div>
       {error && <p className="px-5 pb-3 text-sm text-danger" role="alert">{error}</p>}
+      {aperto && <div id="iknow-calls-body">
       <details className="mx-5 mb-3 text-xs">
         <summary className="cursor-pointer font-medium text-ink-900">Ultima chiamata così com’è arrivata</summary>
         {raw === null ? <p className="mt-2 text-muted">Ancora nessuna chiamata dall’ultimo riavvio del backend.</p> : (
@@ -105,6 +109,7 @@ export function IknowCalls() {
           </table>
         )}
       </div>
+      </div>}
     </section>
   );
 }
