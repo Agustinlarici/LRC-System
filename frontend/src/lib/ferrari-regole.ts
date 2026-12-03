@@ -2,16 +2,22 @@
 import { api } from '@/lib/api';
 import { inviaFile } from '@/lib/ferrari';
 
+/** Un passo di una sequenza: una o piu' parole alternative e quanti caratteri al massimo dopo il passo precedente (null = ovunque). */
+export interface PassoSequenza { cerca: string[]; finestra: number | null }
+export const MAX_PASSI = 5;
+
 export type Condizione =
   | { tipo: 'presente'; sigla: string }
   | { tipo: 'assente'; sigla: string }
   | { tipo: 'valore'; sigla: string; testo: string }
-  | { tipo: 'testo'; sigla?: string; testo: string };
+  | { tipo: 'testo'; sigla?: string; testo: string }
+  | { tipo: 'sequenza'; sigla?: string; passi: PassoSequenza[] };
 
 export type ValoreAzione =
   | { tipo: 'sigla'; sigla: string }
   | { tipo: 'fisso'; testo: string }
-  | { tipo: 'testo'; sigla: string };
+  | { tipo: 'testo'; sigla: string }
+  | { tipo: 'cattura'; passo?: number };                 // la parola letta da una «sequenza» della regola (default: l'ultimo passo)
 export interface Azione { componente: string; valore: ValoreAzione }
 
 export interface RegolaComp {
@@ -69,11 +75,18 @@ export function descriviCondizione(c: Condizione): string {
     case 'assente': return `la scheda non ha ${c.sigla || '…'}`;
     case 'valore': return `${c.sigla || '…'} vale «${c.testo}»`;
     case 'testo': return c.sigla?.trim() ? `il testo di ${c.sigla} contiene «${c.testo}»` : `il testo della scheda contiene «${c.testo}»`;
+    case 'sequenza': return `si legge ${descriviPassi(c.passi)}`;
   }
+}
+export function descriviPassi(passi: PassoSequenza[]): string {
+  return passi.map((p, i) => {
+    const parole = p.cerca.length > 0 ? p.cerca.map(x => `«${x}»`).join(' o ') : '…';
+    return i === 0 ? parole : `poi ${p.finestra == null ? '' : `entro ${p.finestra} car. `}${parole}`;
+  }).join(', ');
 }
 export function descriviAzione(a: Azione): string {
   const v = a.valore;
-  const cosa = v.tipo === 'sigla' ? v.sigla : v.tipo === 'fisso' ? `«${v.testo}»` : `il testo di ${v.sigla}`;
+  const cosa = v.tipo === 'sigla' ? v.sigla : v.tipo === 'fisso' ? `«${v.testo}»` : v.tipo === 'cattura' ? 'la parola letta' : `il testo di ${v.sigla}`;
   return `${a.componente || '…'}: ${cosa || '…'}`;
 }
 
