@@ -15,7 +15,7 @@ import { activePhaseRules, matchPhase } from './events.js';
 import { lastRun } from './feed.js';
 import { spmaInfo } from './spma-lookup.js';
 import { ignoredApiCalls } from './iknow.js';
-import { listCalls } from './iknow-log.js';
+import { getLastRaw, listCalls } from './iknow-log.js';
 import {
   CAMERA_RE, MAX_ATTEMPTS, MAX_PHOTO_BYTES, STALE_CLAIM_MINUTES,
   isJpeg, newStationToken, normalizeCommessa, sha256Hex,
@@ -106,6 +106,9 @@ qualityControlStationRoutes.get('/iknow/calls', requireModule('photo_station'), 
   const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), 200);
   return c.json(await listCalls(limit));
 });
+
+// L'ultima chiamata di iKnow così com'è arrivata (una sola, in memoria, senza token)
+qualityControlStationRoutes.get('/iknow/last-raw', requireModule('photo_station'), (c) => c.json({ last: getLastRaw() }));
 
 qualityControlStationRoutes.put('/iknow-token', requireManage('photo_station'), async (c) => {
   const user = c.get('user');

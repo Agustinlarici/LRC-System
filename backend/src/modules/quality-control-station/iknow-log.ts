@@ -71,3 +71,20 @@ export async function listCalls(limit: number) {
   `;
   return { calls, summary_24h: Object.fromEntries(summary.map(r => [r.esito as string, r.n as number])) };
 }
+
+// Ultima chiamata ricevuta, così com'è arrivata (solo in memoria, una sola, si sovrascrive).
+// Serve a vedere UNA volta il formato reale. Mai l'header Authorization né altri segreti.
+const RAW_BODY_MAX = 4096;
+const HEADERS_HIDDEN = new Set(['authorization', 'cookie', 'proxy-authorization']);
+export type LastRawCall = { received_at: string; method: string; path: string; headers: Record<string, string>; body: string; body_truncated: boolean };
+let lastRaw: LastRawCall | null = null;
+
+export function captureRaw(method: string, path: string, headers: Headers, bodyText: string): void {
+  const h: Record<string, string> = {};
+  headers.forEach((v, k) => { if (!HEADERS_HIDDEN.has(k.toLowerCase())) h[k] = v.slice(0, 300); });
+  lastRaw = {
+    received_at: new Date().toISOString(), method, path, headers: h,
+    body: bodyText.slice(0, RAW_BODY_MAX), body_truncated: bodyText.length > RAW_BODY_MAX,
+  };
+}
+export const getLastRaw = (): LastRawCall | null => lastRaw;
