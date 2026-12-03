@@ -137,6 +137,7 @@ function comeRiga(r: RegolaCompInput): { riga: string[] } | { motivo: string } {
   let presenti = 0;
   for (const c of r.condizioni) {
     if (c.tipo === 'testo') return { motivo: 'usa «il testo contiene»' };
+    if (c.tipo === 'sequenza') return { motivo: 'usa una «sequenza»' };
     const sig = norm(c.sigla).trim();
     if (!SIGLA.test(sig)) return { motivo: `la sigla «${c.sigla}» non e' leggibile in Excel` };
     if (c.tipo === 'presente') { ha.push(sig); presenti++; }
@@ -152,6 +153,7 @@ function comeRiga(r: RegolaCompInput): { riga: string[] } | { motivo: string } {
     if (/[,;\n]/.test(a.componente)) return { motivo: `il componente «${a.componente}» contiene una virgola` };
     let valore: string;
     if (a.valore.tipo === 'testo') return { motivo: 'aggiunge «il testo della sigla»' };
+    if (a.valore.tipo === 'cattura') return { motivo: 'aggiunge la parola letta da una «sequenza»' };
     if (a.valore.tipo === 'sigla') {
       valore = norm(a.valore.sigla).trim();
       if (!sigleHa.has(valore)) return { motivo: `aggiunge la sigla ${a.valore.sigla}, che non e' tra quelle di «Se ha»` };

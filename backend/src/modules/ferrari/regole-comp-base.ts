@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import { cellaOpzione, sottosigleAccettate, testoLibero, type CtxSigle } from './matrice.js';
+import { descriviSequenza, MAX_PASSI_SEQUENZA, PassoSequenzaSchema, trovaSequenza, type Cattura } from './sequenza.js';
 import { collapse, norm, phraseRegex } from './text.js';
 import type { Canonico, Opzione } from './types.js';
 
@@ -17,6 +18,9 @@ export const CondizioneSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('assente'), sigla: Sigla }),                           // la scheda NON ha la sigla
   z.object({ tipo: z.literal('valore'), sigla: Sigla, testo: Testo }),              // il valore della sigla e' questo (es. MRKT = CINA)
   z.object({ tipo: z.literal('testo'), sigla: z.string().trim().max(60).optional(), testo: Testo }),   // il testo (della sigla, o di tutta la scheda) contiene
+  // una sequenza di parole, es. «PPE1, poi entro 10 caratteri un colore». Si legge sul testo di ogni voce (sigla + valore + nota + testo libero),
+  // mai a cavallo di due voci; con `sigla` solo su quella voce.
+  z.object({ tipo: z.literal('sequenza'), sigla: z.string().trim().max(60).optional(), passi: z.array(PassoSequenzaSchema).min(1).max(MAX_PASSI_SEQUENZA) }),
 ]);
 export type Condizione = z.infer<typeof CondizioneSchema>;
 
@@ -26,6 +30,7 @@ export const AzioneSchema = z.object({
     z.object({ tipo: z.literal('sigla'), sigla: Sigla }),                           // la sigla (con la sua descrizione e il dettaglio della scheda)
     z.object({ tipo: z.literal('fisso'), testo: Testo }),                           // un testo fisso (es. EXAT)
     z.object({ tipo: z.literal('testo'), sigla: Sigla }),                           // il testo scritto nella scheda per quella sigla
+    z.object({ tipo: z.literal('cattura'), passo: z.number().int().min(1).max(MAX_PASSI_SEQUENZA).optional() }),   // la parola letta da una «sequenza» della regola (default: l'ultimo passo)
   ]),
 });
 export type Azione = z.infer<typeof AzioneSchema>;
@@ -52,6 +57,7 @@ export interface Fatti {
   sigle: ReadonlySet<string>;                    // codici delle voci (alias risolti) + sotto-sigle trovate nei testi
   valori: ReadonlyMap<string, string>;           // codice -> valore (spazi compressi, maiuscolo)
   testi: ReadonlyMap<string, string>;            // codice -> testo (valore, nota, testo libero) normalizzato
+  sequenze: ReadonlyMap<string, string>;         // codice -> testo in cui cercare le sequenze: il codice stesso + valore, nota, testo libero
   voci: ReadonlyMap<string, Opzione>;            // codice -> voce della scheda (la prima con quel codice)
   dettagli: Readonly<Record<string, string>>;    // riassunti della IA per codice (se ci sono)
 }
@@ -63,6 +69,7 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
   const sigle = new Set<string>();
   const valori = new Map<string, string>();
   const testi = new Map<string, string>();
+  const sequenze = new Map<string, string>();
   const voci = new Map<string, Opzione>();
   const propri = new Set(c.opzioni.map(o => o.codice));
   for (const o of c.opzioni) {
@@ -72,15 +79,26 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
       voci.set(cod, o);
       valori.set(cod, collapse(o.valore));
       testi.set(cod, norm([o.valore, o.nota, testoLibero(o)].join(' ')));
+      sequenze.set(cod, collapse([cod, o.valore, o.nota, testoLibero(o)].join(' ')));
     }
     if (opts.subOk && opts.subOk.size > 0) {
       for (const s of sottosigleAccettate(o, opts.subOk, ctx, propri)) if (opts.subOk.has(s.codice)) sigle.add(sigla(s.codice));
     }
   }
-  return { modello: (c.header.tipo_matricola.modello ?? '').toUpperCase(), sigle, valori, testi, voci, dettagli: opts.dettagli ?? {} };
+  return { modello: (c.header.tipo_matricola.modello ?? '').toUpperCase(), sigle, valori, testi, sequenze, voci, dettagli: opts.dettagli ?? {} };
 }
 
 // ─── Valutazione ───
+
+/** Le catture della prima voce in cui la sequenza compare (null se non compare). */
+function leggiSequenza(c: Extract<Condizione, { tipo: 'sequenza' }>, f: Fatti): Cattura[] | null {
+  const dove = c.sigla?.trim() ? [f.sequenze.get(sigla(c.sigla)) ?? ''] : [...f.sequenze.values()];
+  for (const t of dove) {
+    const cat = trovaSequenza(t, c.passi);
+    if (cat) return cat;
+  }
+  return null;
+}
 
 export function condizioneVera(c: Condizione, f: Fatti): boolean {
   switch (c.tipo) {
@@ -92,6 +110,7 @@ export function condizioneVera(c: Condizione, f: Fatti): boolean {
       const dove = c.sigla?.trim() ? [f.testi.get(sigla(c.sigla)) ?? ''] : [...f.testi.values()];
       return dove.some(t => rx.test(t));
     }
+    case 'sequenza': return leggiSequenza(c, f) !== null;
   }
 }
 
@@ -101,6 +120,7 @@ export function descrivi(c: Condizione): string {
     case 'assente': return `la scheda non ha ${c.sigla}`;
     case 'valore': return `${c.sigla} vale «${c.testo}»`;
     case 'testo': return c.sigla?.trim() ? `il testo di ${c.sigla} contiene «${c.testo}»` : `il testo della scheda contiene «${c.testo}»`;
+    case 'sequenza': return `${c.sigla?.trim() ? `in ${c.sigla}` : 'nella scheda'} si legge ${descriviSequenza(c.passi)}`;
   }
 }
 
@@ -114,7 +134,7 @@ export interface SpiegazioneRegola {
 export interface RisultatoScheda { celle: Record<string, VoceComp[]>; regole: SpiegazioneRegola[] }
 
 /** Cosa si aggiunge per una azione, dato quello che c'e' nella scheda. null = niente da aggiungere. */
-function valoreAzione(a: Azione, f: Fatti): { chiave: string; testo: string; descrizione?: string } | null {
+function valoreAzione(a: Azione, f: Fatti, cat: Cattura[] | null): { chiave: string; testo: string; descrizione?: string } | null {
   const s = sigla('sigla' in a.valore ? a.valore.sigla : '');
   const voce = f.voci.get(s);
   switch (a.valore.tipo) {
@@ -127,6 +147,10 @@ function valoreAzione(a: Azione, f: Fatti): { chiave: string; testo: string; des
       if (!voce) return null;
       const t = (f.dettagli[voce.codice] || testoLibero(voce) || '').trim();
       return t ? { chiave: `t:${s}:${collapse(t)}`, testo: t } : null;
+    }
+    case 'cattura': {
+      const c = cat ? cat[a.valore.passo ? a.valore.passo - 1 : cat.length - 1] : undefined;      // nessuna sequenza letta, o passo che non esiste: niente
+      return c ? { chiave: `c:${collapse(c.testo)}`, testo: c.testo } : null;
     }
   }
 }
@@ -145,11 +169,12 @@ export function applicaRegole(regole: readonly RegolaComp[], f: Fatti): Risultat
     if (!r.attiva) { spieg('disattivata'); continue; }
     if (r.modello !== '*' && r.modello !== f.modello) { spieg('altro_modello'); continue; }
     if (fermata) { spieg('fermata'); continue; }
+    const catture = r.condizioni.flatMap(c => (c.tipo === 'sequenza' ? [leggiSequenza(c, f)] : [])).find(x => x !== null) ?? null;   // la prima sequenza che si legge
     const ok = cond.length === 0 || (r.logica === 'tutte' ? cond.every(c => c.vera) : cond.some(c => c.vera));
     if (!ok) { spieg('non_scattata'); continue; }
     if (ecc.some(c => c.vera)) { spieg('eccezione'); continue; }
     for (const a of r.azioni) {
-      const v = valoreAzione(a, f);
+      const v = valoreAzione(a, f, catture);
       if (!v) continue;
       const comp = a.componente.trim();
       const viste = (chiavi[comp] ??= new Set());
@@ -172,7 +197,10 @@ export function sigleCitate(regole: readonly RegolaComp[]): Set<string> {
   const out = new Set<string>();
   for (const r of regole) {
     if (!r.attiva) continue;
-    for (const c of [...r.condizioni, ...r.eccezioni]) if ('sigla' in c && c.sigla) out.add(sigla(c.sigla));
+    for (const c of [...r.condizioni, ...r.eccezioni]) {
+      if ('sigla' in c && c.sigla) out.add(sigla(c.sigla));
+      if (c.tipo === 'sequenza') for (const x of c.passi[0]!.cerca) out.add(sigla(x));     // la prima parola di una sequenza e' di solito la sigla
+    }
     for (const a of r.azioni) if ('sigla' in a.valore) out.add(sigla(a.valore.sigla));
   }
   return out;
