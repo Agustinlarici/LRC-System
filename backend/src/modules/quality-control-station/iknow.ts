@@ -20,7 +20,8 @@ export const ignoredApiCalls: { count: number; last_at: Date | null } = { count:
 
 const Body = z.object({
   seriale:    z.string().trim().min(1).max(64),
-  commessa:   z.string().min(1).max(64),
+  commessa:   z.string().max(64).nullish(),   // può mancare: allora l'ordine si identifica col seriale
+  modello:    z.string().trim().max(80).nullish(),
   fase:       z.string().min(1).max(80),
   componente: z.string().trim().min(1).max(80),
   versione:   z.string().trim().min(1).max(40),
@@ -72,9 +73,8 @@ iknowRoutes.post('/accettate', async (c) => {
       fail(400, 'corpo_non_valido', raw === null ? 'Invalid JSON body' : parsed.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', '));
     }
     const b = parsed.data!;
-    const commessa = normalizeCommessa(b.commessa);       // resta stringa: "000000" non perde gli zeri
+    const commessa = b.commessa ? normalizeCommessa(b.commessa) || null : null;   // resta stringa: "000000" non perde gli zeri
     const eventAt = parseDataOra(b.data_ora);
-    if (!commessa) fail(400, 'corpo_non_valido', 'commessa non valida');
     if (!eventAt) fail(400, 'corpo_non_valido', 'data_ora non valida');
 
     // Fase: nome esatto di iKnow o codice normalizzato. Se non è nel catalogo l'ordine si salva comunque
@@ -84,7 +84,7 @@ iknowRoutes.post('/accettate', async (c) => {
     const phase = matched ?? normalizePhase(b.fase);
     if (!phase) fail(400, 'corpo_non_valido', 'fase non valida');
 
-    const ev = { seriale: b.seriale, commessa, fase: b.fase, componente: b.componente, versione: b.versione, eventAt };
+    const ev = { seriale: b.seriale, commessa, modello: b.modello || null, fase: b.fase, componente: b.componente, versione: b.versione, eventAt };
     const r = await registerEvent(ev, phase, matched !== null, 'iknow', 'iKnow');
     if (r.result === 'phase_unknown') logger.warn({ phase, jobId: r.jobId }, 'iknow: fase sconosciuta, ordine messo da parte');
     call.httpStatus = 200; call.jobId = r.jobId ?? null;

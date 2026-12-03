@@ -4,7 +4,8 @@ import { db } from '../../db/client.js';
 import { normalizePhase, sha256Hex } from './helpers.js';
 
 export type IknowEvent = {
-  seriale: string; commessa: string; fase: string; componente: string; versione: string | null; eventAt: Date;
+  seriale: string; commessa: string | null; fase: string; componente: string; versione: string | null; eventAt: Date;
+  modello?: string | null;   // dalla chiamata API (la copia del DB non lo ha)
 };
 export type PhaseRule = { key: string; iknow_fase: string | null };
 
@@ -24,7 +25,7 @@ export async function activePhaseRules(): Promise<PhaseRule[]> {
 
 /** Chiave di idempotenza: non include la versione (può arrivare dopo nella copia) né l'origine. */
 export function eventRef(e: Pick<IknowEvent, 'seriale' | 'commessa' | 'componente' | 'eventAt'>, phase: string): string {
-  return sha256Hex([e.seriale, e.commessa, phase, e.componente, Math.floor(e.eventAt.getTime() / 1000)].join('|'));
+  return sha256Hex([e.seriale, e.commessa ?? '', phase, e.componente, Math.floor(e.eventAt.getTime() / 1000)].join('|'));
 }
 
 export type RegisterResult = { result: 'created' | 'duplicate' | 'phase_unknown'; jobId?: number };
@@ -33,9 +34,9 @@ export async function registerEvent(
   e: IknowEvent, phase: string, known: boolean, source: 'iknow' | 'iknow_db', createdBy: string,
 ): Promise<RegisterResult> {
   const [job] = await db`
-    INSERT INTO photo_jobs (commessa, phase, source, external_ref, seriale, componente, versione, event_at,
+    INSERT INTO photo_jobs (commessa, modello, phase, source, external_ref, seriale, componente, versione, event_at,
                             status, error, finished_at, created_by)
-    VALUES (${e.commessa}, ${phase}, ${source}, ${eventRef(e, phase)}, ${e.seriale}, ${e.componente}, ${e.versione}, ${e.eventAt},
+    VALUES (${e.commessa}, ${e.modello ?? null}, ${phase}, ${source}, ${eventRef(e, phase)}, ${e.seriale}, ${e.componente}, ${e.versione}, ${e.eventAt},
             ${known ? 'pending' : 'cancelled'},
             ${known ? null : `Fase '${phase}' non configurata: creala e premi Riprova`},
             ${known ? null : new Date()}, ${createdBy})

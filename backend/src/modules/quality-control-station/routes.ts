@@ -16,6 +16,7 @@ import { lastRun } from './feed.js';
 import { spmaInfo } from './spma-lookup.js';
 import { ignoredApiCalls } from './iknow.js';
 import { getLastRaw, listCalls } from './iknow-log.js';
+import { countUnrouted, RulesBody, stationAccepts } from './rules.js';
 import {
   CAMERA_RE, MAX_ATTEMPTS, MAX_PHOTO_BYTES, STALE_CLAIM_MINUTES,
   isJpeg, newStationToken, normalizeCommessa, sha256Hex,
@@ -41,7 +42,7 @@ const JOB_COLS = db`
   j.id::int AS id, j.commessa, j.phase, j.seriale, j.componente, j.versione, j.event_at, j.source, j.status, j.attempts, j.capture_status, j.capture_errors, j.error,
   j.created_by, j.created_at, j.claimed_at, j.finished_at, s.name AS station_name,
   (SELECT count(*)::int FROM photo_job_files f WHERE f.job_id = j.id) AS photos,
-  NULLIF(sp.model_code, '-') AS modello, sp.line_name AS linea
+  COALESCE(j.modello, NULLIF(sp.model_code, '-')) AS modello, sp.line_name AS linea
 `;
 
 // Modello e linea dalla tabella SPMA (stessa regola di spma-lookup.ts: codice esatto, altrimenti senza zeri iniziali)
@@ -61,7 +62,8 @@ qualityControlStationRoutes.get('/jobs', requireModule('photo_station'), async (
   `;
   // Total de pedidos en cola (la lista de arriba esta limitada): lo usa el boton "Annulla tutti i pendenti"
   const [{ n }] = await db`SELECT count(*)::int AS n FROM photo_jobs WHERE status = 'pending'`;
-  return c.json({ jobs, pending_count: n });
+  // Ordini in coda che nessuna stazione accetta (filtri troppo stretti): restano fermi in silenzio
+  return c.json({ jobs, pending_count: n, unrouted_count: await countUnrouted() });
 });
 
 // Anula DE UNA VEZ todos los pedidos en cola (status 'pending'): por ejemplo cuando la PC de cámaras estuvo apagada y
@@ -223,7 +225,7 @@ qualityControlStationRoutes.post('/jobs/:id/retry', requireManage('photo_station
     UPDATE photo_jobs SET status = 'pending', attempts = 0, error = NULL, station_id = NULL, claimed_at = NULL,
            finished_at = NULL, updated_at = now()
     WHERE id = ${id} AND status IN ('failed', 'cancelled')
-      AND NOT EXISTS (SELECT 1 FROM photo_jobs o WHERE o.commessa = photo_jobs.commessa AND o.phase = photo_jobs.phase AND COALESCE(o.seriale, '') = COALESCE(photo_jobs.seriale, '') AND COALESCE(o.componente, '') = COALESCE(photo_jobs.componente, '') AND o.status IN ('pending', 'claimed'))
+      AND NOT EXISTS (SELECT 1 FROM photo_jobs o WHERE o.commessa IS NOT DISTINCT FROM photo_jobs.commessa AND o.phase = photo_jobs.phase AND COALESCE(o.seriale, '') = COALESCE(photo_jobs.seriale, '') AND COALESCE(o.componente, '') = COALESCE(photo_jobs.componente, '') AND o.status IN ('pending', 'claimed'))
     RETURNING id
   `;
   if (!job) throw new HTTPException(409, { message: 'Ordine non rilanciabile (non fallito/annullato, o esiste già un ordine aperto per la commessa)' });
@@ -255,7 +257,9 @@ async function assertPhasesExist(phases: string[]) {
 qualityControlStationRoutes.get('/stations', requireModule('photo_station'), async (c) => {
   const rows = await db`
     SELECT id, name, phases, created_at, last_seen_at, revoked_at,
-           (revoked_at IS NULL AND last_seen_at > now() - make_interval(secs => ${ONLINE_SECONDS})) AS online
+           (revoked_at IS NULL AND last_seen_at > now() - make_interval(secs => ${ONLINE_SECONDS})) AS online,
+           COALESCE((SELECT json_agg(json_build_object('field', r.field, 'op', r.op, 'negate', r.negate, 'value', r.value) ORDER BY r.id)
+                     FROM photo_station_rules r WHERE r.station_id = photo_stations.id), '[]'::json) AS rules
     FROM photo_stations ORDER BY id
   `;
   return c.json({ stations: rows });
@@ -281,6 +285,25 @@ qualityControlStationRoutes.put('/stations/:id/phases', requireManage('photo_sta
   const [st] = await db`UPDATE photo_stations SET phases = ${phases} WHERE id = ${id} AND revoked_at IS NULL RETURNING id`;
   if (!st) throw new HTTPException(404, { message: 'Stazione non trovata o revocata' });
   await auditLog({ userId: user.id, username: user.username, action: 'photo_station_phases', entity: 'photo_station', entityId: id, details: { phases } });
+  return c.json({ ok: true });
+});
+
+// Filtri della stazione: sostituisce l'elenco intero (vuoto = la stazione prende tutto delle sue fasi)
+qualityControlStationRoutes.put('/stations/:id/rules', requireManage('photo_station'), async (c) => {
+  const user = c.get('user');
+  const id = idParam(c.req.param('id'));
+  const { rules } = await parseBody(c, RulesBody);
+  const ok = await db.begin(async (tx) => {
+    const [st] = await tx`SELECT id FROM photo_stations WHERE id = ${id} AND revoked_at IS NULL FOR UPDATE`;
+    if (!st) return false;
+    await tx`DELETE FROM photo_station_rules WHERE station_id = ${id}`;
+    for (const r of rules) {
+      await tx`INSERT INTO photo_station_rules (station_id, field, op, negate, value) VALUES (${id}, ${r.field}, ${r.op}, ${r.negate}, ${r.value})`;
+    }
+    return true;
+  });
+  if (!ok) throw new HTTPException(404, { message: 'Stazione non trovata o revocata' });
+  await auditLog({ userId: user.id, username: user.username, action: 'photo_station_rules', entity: 'photo_station', entityId: id, details: { rules } });
   return c.json({ ok: true });
 });
 
@@ -316,18 +339,22 @@ qualityControlStationDeviceRoutes.post('/claim', async (c) => {
   await releaseStaleClaims();
   // Un ordine già suo (l'app si è riavviata a metà): lo riconsegna invece di prenderne un altro.
   let [job] = await db`
-    SELECT id::int AS id, commessa, phase, seriale, componente, versione FROM photo_jobs WHERE status = 'claimed' AND station_id = ${st.id} ORDER BY id LIMIT 1
+    SELECT id::int AS id, commessa, modello, phase, seriale, componente, versione FROM photo_jobs WHERE status = 'claimed' AND station_id = ${st.id} ORDER BY id LIMIT 1
   `;
   if (!job) {
     [job] = await db`
       UPDATE photo_jobs SET status = 'claimed', station_id = ${st.id}, claimed_at = now(),
              attempts = attempts + 1, updated_at = now()
-      WHERE id = (SELECT id FROM photo_jobs WHERE status = 'pending' AND phase = ANY(${st.phases}::text[]) ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id::int AS id, commessa, phase, seriale, componente, versione
+      WHERE id = (SELECT j.id FROM photo_jobs j WHERE j.status = 'pending' AND j.phase = ANY(${st.phases}::text[]) AND ${stationAccepts(db`${st.id}::int`)}
+                  ORDER BY j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED)
+      RETURNING id::int AS id, commessa, modello, phase, seriale, componente, versione
     `;
   }
   // Modello e linea della commessa dalla tabella SPMA, cercati ora (l'import può essere arrivato dopo l'ordine)
-  return c.json({ job: job ? { ...job, ...(await spmaInfo(job.commessa as string)) } : null });
+  // Senza commessa non c'è niente da cercare in SPMA; il modello mandato da iKnow ha la precedenza
+  if (!job) return c.json({ job: null });
+  const info = job.commessa ? await spmaInfo(job.commessa as string) : { modello: null, linea: null };
+  return c.json({ job: { ...job, modello: (job.modello as string | null) ?? info.modello, linea: info.linea } });
 });
 
 async function ownJob(jobId: number, stationId: number) {
