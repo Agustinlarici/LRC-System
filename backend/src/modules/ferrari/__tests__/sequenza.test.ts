@@ -85,3 +85,16 @@ describe('gruppi di valori: «@COLORI» = tutti i modi di scrivere, con il valor
   });
 });
 
+describe('con gruppi grandi resta veloce', () => {
+  it('500 modi di scrivere su 300 testi in meno di un secondo', () => {
+    const alias = new Map(Array.from({ length: 500 }, (_, i) => [`COLORE ${i} SPECIALE`, `VALORE ${i % 50}`] as [string, string]));
+    const gruppi: Gruppi = new Map([['COLORI', alias]]);
+    const passi = [passo(['PPE1']), passo(['@COLORI'], 30)];
+    const t0 = Date.now();
+    let trovati = 0;
+    for (let i = 0; i < 300; i++) if (trovaSequenza(`VERNICIATURA PPE1 COLORE ${i} SPECIALE E ALTRO TESTO`, passi, gruppi)) trovati++;
+    expect(trovati).toBe(300);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+});
+

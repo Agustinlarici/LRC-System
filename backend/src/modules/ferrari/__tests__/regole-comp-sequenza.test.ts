@@ -82,6 +82,16 @@ describe('schema della regola con sequenza', () => {
   it('accetta una sequenza valida', () => {
     expect(RegolaCompSchema.safeParse({ ...base, condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PPE1'], finestra: null }, { cerca: ['NERO'], finestra: 10 }] }] }).success).toBe(true);
   });
+  it('«la parola letta» senza una sequenza che la alimenti si rifiuta (non aggiungerebbe mai niente)', () => {
+    const cattura = (passo?: number) => ({ componente: 'Paraurti', valore: { tipo: 'cattura', ...(passo ? { passo } : {}) } });
+    const seq = { tipo: 'sequenza', passi: [{ cerca: ['PPE1'], finestra: null }, { cerca: ['NERO'], finestra: 10 }] };
+    const ok = (r: object) => RegolaCompSchema.safeParse({ ...base, ...r }).success;
+    expect(ok({ condizioni: [{ tipo: 'presente', sigla: 'PPE1' }], azioni: [cattura()] })).toBe(false);                    // nessuna sequenza
+    expect(ok({ condizioni: [], eccezioni: [seq], azioni: [cattura()] })).toBe(false);                                      // la sequenza e' un'eccezione
+    expect(ok({ condizioni: [seq], azioni: [cattura(3)] })).toBe(false);                                                    // passo 3 di 2
+    expect(ok({ condizioni: [seq], azioni: [cattura(2)] })).toBe(true);
+    expect(ok({ condizioni: [seq], azioni: [cattura()] })).toBe(true);
+  });
   it('rifiuta una sequenza senza passi, con troppi passi o con finestra 0', () => {
     const sc = (passi: unknown) => RegolaCompSchema.safeParse({ ...base, condizioni: [{ tipo: 'sequenza', passi }] }).success;
     expect(sc([])).toBe(false);

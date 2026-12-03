@@ -44,11 +44,25 @@ function paroleDelPasso(passo: PassoSequenza, gruppi: Gruppi): Map<string, strin
   return out;
 }
 
+// Una regex per parola, costruita una volta sola: con un gruppo di centinaia di modi di scrivere e centinaia di schede, ricostruirla
+// a ogni testo costerebbe secondi. Si riusa solo dentro la stessa chiamata sincrona (lastIndex si imposta prima di ogni uso).
+const REGEX = new Map<string, RegExp>();
+const regexDi = (parola: string): RegExp => {
+  let rx = REGEX.get(parola);
+  if (!rx) {
+    if (REGEX.size > 20_000) REGEX.clear();
+    rx = phraseRegex(parola, 'g');
+    REGEX.set(parola, rx);
+  }
+  return rx;
+};
+
 /** Le parole di un passo che compaiono in `testo` tra `da` e `limite`, dalla posizione piu' vicina; a parita' di posizione la piu' lunga. */
 function candidate(testo: string, passo: PassoSequenza, da: number, limite: number, gruppi: Gruppi): Candidata[] {
   const trovate: Candidata[] = [];
   for (const [alt, valore] of paroleDelPasso(passo, gruppi)) {
-    const rx = phraseRegex(alt, 'g');
+    if (!testo.includes(alt)) continue;                                // il testo e' gia' normalizzato: scarto subito senza regex
+    const rx = regexDi(alt);
     rx.lastIndex = da;
     for (let m = rx.exec(testo); m; m = rx.exec(testo)) {
       if (m.index + m[0].length > limite) break;                       // le occorrenze sono in ordine: le seguenti escono ancora di piu'

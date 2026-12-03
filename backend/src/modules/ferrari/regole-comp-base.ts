@@ -44,6 +44,14 @@ export const RegolaCompSchema = z.object({
   eccezioni: z.array(CondizioneSchema).max(20),
   azioni: z.array(AzioneSchema).min(1).max(20),
   ferma: z.boolean(),
+}).superRefine((r, ctx) => {
+  // «la parola letta» ha senso solo se una condizione (non un'eccezione) legge una sequenza con quel passo: altrimenti non aggiunge mai niente.
+  const passi = Math.max(0, ...r.condizioni.flatMap(c => (c.tipo === 'sequenza' ? [c.passi.length] : [])));
+  r.azioni.forEach((a, i) => {
+    if (a.valore.tipo === 'cattura' && (passi === 0 || (a.valore.passo ?? 1) > passi)) {
+      ctx.addIssue({ code: 'custom', path: ['azioni', i], message: '«la parola letta» richiede una condizione «si legge (sequenza)» con quel passo' });
+    }
+  });
 });
 export type RegolaCompInput = z.infer<typeof RegolaCompSchema>;
 export type RegolaComp = RegolaCompInput & { id: number };
