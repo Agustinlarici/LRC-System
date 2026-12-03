@@ -111,6 +111,17 @@ fi
 # Percorsi fuori dal progetto → files-extra.tar.gz assoluti (ripristino in /).
 rel_paths=(); ext_paths=()
 root="$(realpath "$LRC_DIR")"
+# Il backup pre-deploy salta le foto della Quality Control Station (photo-station/): il deploy non le
+# tocca, si accumulano senza limite (GB) e l'originale resta sul PC Camere/OneDrive. Comprimerle a ogni
+# update rendeva il deploy lentissimo. I backup giornalieri e manuali le includono come prima.
+tar_excl_rel=(); tar_excl_ext=()
+photo_note="incluse"
+if [ "$KIND" = pre-deploy ]; then
+  photo_abs="$(realpath -m "$TICKETS_HOST")/photo-station"
+  if [[ "$photo_abs" == "$root"/* ]]; then tar_excl_rel=(--exclude="${photo_abs#"$root"/}"); else tar_excl_ext=(--exclude="${photo_abs#/}"); fi
+  photo_note="ESCLUSE (backup pre-deploy)"
+  log "  - $photo_abs (escluso dal backup pre-deploy)"
+fi
 for p in "${paths[@]}"; do
   p="$(echo "$p" | sed 's/^ *//;s/ *$//')"
   [ -z "$p" ] && continue
@@ -124,7 +135,7 @@ for p in "${paths[@]}"; do
   fi
 done
 if [ "${#rel_paths[@]}" -gt 0 ]; then
-  tar -czf "$WORK/files.tar.gz" -C "$root" "${rel_paths[@]}"
+  tar -czf "$WORK/files.tar.gz" "${tar_excl_rel[@]}" -C "$root" "${rel_paths[@]}"
 else
   tar -czf "$WORK/files.tar.gz" -T /dev/null
 fi
@@ -132,7 +143,7 @@ tar -tzf "$WORK/files.tar.gz" > /dev/null
 log "  ✓ files.tar.gz $(du -h "$WORK/files.tar.gz" | cut -f1)"
 sums=(db.dump files.tar.gz manifest.txt db.toc)
 if [ "${#ext_paths[@]}" -gt 0 ]; then
-  tar -czf "$WORK/files-extra.tar.gz" -C / "${ext_paths[@]}"
+  tar -czf "$WORK/files-extra.tar.gz" "${tar_excl_ext[@]}" -C / "${ext_paths[@]}"
   tar -tzf "$WORK/files-extra.tar.gz" > /dev/null
   sums+=(files-extra.tar.gz)
   log "  ✓ files-extra.tar.gz $(du -h "$WORK/files-extra.tar.gz" | cut -f1)"
@@ -152,6 +163,7 @@ db_tables=$tables
 db_dump_bytes=$(stat -c %s "$WORK/db.dump")
 files_bytes=$(stat -c %s "$WORK/files.tar.gz")
 files_layout=relative
+photo_station=$photo_note
 EOF
 (cd "$WORK" && sha256sum "${sums[@]}" > SHA256SUMS)
 chmod -R go-rwx "$WORK"
