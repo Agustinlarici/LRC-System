@@ -1,0 +1,76 @@
+'use client';
+
+import { useState } from 'react';
+import { api } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
+
+export type Rule = { field: 'modello' | 'componente' | 'commessa' | 'seriale'; op: 'equals' | 'starts_with'; negate: boolean; value: string };
+
+const FIELD: Record<Rule['field'], string> = { modello: 'Modello', componente: 'Componente', commessa: 'Commessa', seriale: 'Seriale' };
+const OP: Record<Rule['op'], string> = { equals: 'è uguale a', starts_with: 'comincia con' };
+const MAX_RULES = 20;
+
+export const ruleText = (r: Rule) => `${FIELD[r.field]} ${r.negate ? 'NON ' : ''}${OP[r.op]} «${r.value}»`;
+
+/** Filtri di una stazione: riassunto sempre visibile, modifica a richiesta. Senza filtri la stazione prende tutto delle sue fasi. */
+export function StationRules({ stationId, rules, canEdit, onSaved }: { stationId: number; rules: Rule[]; canEdit: boolean; onSaved: () => void }) {
+  const toast = useToast();
+  const [draft, setDraft] = useState<Rule[] | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!draft) return;
+    const clean = draft.map(r => ({ ...r, value: r.value.trim() })).filter(r => r.value);
+    setSaving(true);
+    try {
+      await api.put(`/api/quality-control-station/stations/${stationId}/rules`, { rules: clean });
+      toast.success(clean.length ? 'Filtri salvati' : 'Filtri tolti: la stazione prende tutto');
+      setDraft(null); onSaved();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Errore nel salvataggio'); }
+    finally { setSaving(false); }
+  };
+  const set = (i: number, patch: Partial<Rule>) => setDraft(d => d && d.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+
+  if (draft === null) {
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+        {rules.length === 0
+          ? <span className="text-muted">Nessun filtro: prende tutti gli ordini delle sue fasi</span>
+          : rules.map((r, i) => <span key={i} className={`rounded-full px-2 py-0.5 ${r.negate ? 'bg-warning/10 text-warning' : 'bg-stone-100 text-ink-900'}`}>{ruleText(r)}</span>)}
+        {canEdit && <button type="button" className="text-accent-ink underline" onClick={() => setDraft(rules.map(r => ({ ...r })))}>{rules.length ? 'Modifica filtri' : 'Aggiungi filtri'}</button>}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2 rounded-ctl border border-line p-3 text-sm">
+      <p className="mb-2 text-xs text-muted">
+        Stesso campo: basta uno (O). Campi diversi: devono valere tutti (E). Maiuscole ignorate. Se l’ordine non ha ancora quel campo
+        (es. modello non ancora mandato da iKnow), «è/comincia con» non coincide e «NON» sì.
+      </p>
+      {draft.length === 0 && <p className="mb-2 text-xs text-muted">Nessun filtro: la stazione prende tutto delle sue fasi.</p>}
+      <ul className="space-y-2">
+        {draft.map((r, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2">
+            <select className="input !w-auto" aria-label="Campo" value={r.field} onChange={e => set(i, { field: e.target.value as Rule['field'] })}>
+              {Object.entries(FIELD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select className="input !w-auto" aria-label="Negazione" value={r.negate ? 'no' : 'si'} onChange={e => set(i, { negate: e.target.value === 'no' })}>
+              <option value="si">deve</option><option value="no">NON deve</option>
+            </select>
+            <select className="input !w-auto" aria-label="Operatore" value={r.op} onChange={e => set(i, { op: e.target.value as Rule['op'] })}>
+              {Object.entries(OP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <input className="input !w-40" aria-label="Valore" maxLength={64} value={r.value} placeholder="es. F" onChange={e => set(i, { value: e.target.value })} />
+            <Button variant="ghost" onClick={() => setDraft(d => d && d.filter((_, k) => k !== i))}>Togli</Button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="ghost" disabled={draft.length >= MAX_RULES} onClick={() => setDraft(d => d && [...d, { field: 'modello', op: 'starts_with', negate: false, value: '' }])}>Aggiungi filtro</Button>
+        <Button disabled={saving} onClick={save}>Salva</Button>
+        <Button variant="ghost" disabled={saving} onClick={() => setDraft(null)}>Annulla</Button>
+      </div>
+    </div>
+  );
+}
