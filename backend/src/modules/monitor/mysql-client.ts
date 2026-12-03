@@ -208,6 +208,7 @@ export interface WebthronEvent {
   operatore?:        string | null;   // campo 21
   colore?:           string | null;   // campo 28
   protocollo_cesta?: string | null;   // campo 554
+  lastup?:           Date | null;     // ultima modifica della scheda in iKnow (serve a scegliere la commessa più recente)
 }
 
 export type Combo = { modello: string; componente: string };
@@ -288,7 +289,8 @@ export async function queryWebthronEvents(
       ikExtra44Tab.stringa  AS versione,
       Extra21.stringa       AS operatore,
       ikExtra28Tab.stringa  AS colore,
-      Extra554.stringa      AS protocollo_cesta
+      Extra554.stringa      AS protocollo_cesta,
+      ubi.lastup            AS lastup
     FROM ubidocum ubi
     LEFT JOIN ikExtra    Extra62    ON ubi.iddocu = Extra62.iddocu    AND Extra62.idcampo  = 62  AND Extra62.idcomm = 0 AND Extra62.seq = 0
     LEFT JOIN ikExtra    Extra43    ON ubi.iddocu = Extra43.iddocu    AND Extra43.idcampo  = 43  AND Extra43.idcomm = 0 AND Extra43.seq = 0
@@ -346,6 +348,7 @@ export async function queryWebthronEvents(
       operatore:        (r.operatore        as string | null) ?? null,
       colore:           (r.colore           as string | null) ?? null,
       protocollo_cesta: (r.protocollo_cesta as string | null) ?? null,
+      lastup:           (r.lastup           as Date   | null) ?? null,
     }));
   };
 

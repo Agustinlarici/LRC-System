@@ -115,23 +115,38 @@ export async function getActiveLineeWithCombos(): Promise<LineaCombo[]> {
 
 /**
  * Sostituisce nello storico la commessa delle schede modificate in iKnow (lastup): è l'unico dato che si sovrascrive.
- * La riga si trova con `cod_seriale` + `data_inserimento` (datain); se non c'è (scheda fuori dal periodo
- * che abbiamo) non si inserisce nulla, ma si conta: `nonTrovate` si vede nel log.
+ * La commessa trovata nella scheda modificata si applica a TUTTE le righe dello storico con lo stesso
+ * `cod_seriale` (tutte le fasi del pezzo). Se per lo stesso seriale ci sono più schede modificate, vince
+ * quella con `lastup` più recente. Una commessa vuota (null) non cancella le altre righe del seriale:
+ * si azzera solo la riga con `cod_seriale` + `data_inserimento` (datain) della scheda.
+ * Se il seriale non c'è (scheda fuori dal periodo che abbiamo) non si inserisce nulla, ma si conta:
+ * `nonTrovate` si vede nel log.
  * `sostituite` = righe davvero cambiate; una scheda trovata ma identica non conta né come cambiata né come non trovata.
  */
 async function sostituisciModificate(rows: WebthronEvent[]): Promise<{ sostituite: number; nonTrovate: number }> {
   let sostituite = 0;
   let nonTrovate = 0;
-  for (const r of dedupeByKey(rows.map(x => ({ ...x, data_cache: '' })))) {
+  // Una sola scheda per seriale: l'ultima modificata (`lastup`), preferendo quelle con commessa
+  const perSeriale = new Map<string, WebthronEvent>();
+  for (const r of rows) {
+    const prev = perSeriale.get(r.cod_seriale);
+    const meglio = !prev
+      || (r.commessa != null && prev.commessa == null)
+      || ((r.commessa != null) === (prev.commessa != null) && (r.lastup?.getTime() ?? 0) >= (prev.lastup?.getTime() ?? 0));
+    if (meglio) perSeriale.set(r.cod_seriale, r);
+  }
+  for (const r of perSeriale.values()) {
+    const commessa = r.commessa ?? null;
     const [esito] = await db`
       WITH esiste AS (
         SELECT 1 FROM webthron_events_history
-        WHERE cod_seriale = ${r.cod_seriale} AND data_inserimento = ${r.data_inserimento}
+        WHERE cod_seriale = ${r.cod_seriale}
         LIMIT 1
       ), cambiate AS (
-        UPDATE webthron_events_history SET commessa = ${r.commessa ?? null}
-        WHERE cod_seriale = ${r.cod_seriale} AND data_inserimento = ${r.data_inserimento}
-          AND commessa IS DISTINCT FROM ${r.commessa ?? null}
+        UPDATE webthron_events_history SET commessa = ${commessa}
+        WHERE cod_seriale = ${r.cod_seriale}
+          AND (${commessa}::text IS NOT NULL OR data_inserimento = ${r.data_inserimento})
+          AND commessa IS DISTINCT FROM ${commessa}
         RETURNING 1
       )
       SELECT (SELECT count(*) FROM esiste)::int AS trovate, (SELECT count(*) FROM cambiate)::int AS cambiate
