@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import {
   chiaveRegola, descriviAzione, descriviCondizione, descriviPassi, ESITO, MAX_PASSI, perApi, regoleApi, scaricaModelloRegole,
@@ -100,7 +101,7 @@ function PassiEditor({ passi, onChange }: { passi: PassoSequenza[]; onChange: (p
               <span className="text-xs text-muted">caratteri</span>
             </>
           )}
-          <input className="input !w-64 !py-1 font-mono" placeholder="parole, separate da virgola" aria-label="Parole da cercare"
+          <input className="input !w-64 !py-1 font-mono" placeholder="parole o @GRUPPO, separati da virgola" aria-label="Parole da cercare"
             defaultValue={p.cerca.join(', ')} key={`${i}-${passi.length}`}
             onChange={e => cambia(i, { ...p, cerca: e.target.value.split(',').map(x => x.trim().toUpperCase()).filter(Boolean) })} />
           {passi.length > 1 && <button type="button" className="px-1 text-muted hover:text-danger" onClick={() => onChange(passi.filter((_, j) => j !== i))} aria-label="Togli il passo">×</button>}
@@ -308,7 +309,8 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
   return (
     <div>
       <PageHeader back={{ label: 'Per componente', href: '/ferrari/componenti' }} title="Regole dei componenti"
-        description={msg && !sporca ? msg : 'Si applicano dall\'alto in basso.'} actions={azioniPagina} />
+        description={msg && !sporca ? msg : 'Si applicano dall\'alto in basso.'}
+        actions={<><Link href="/ferrari/valori" className="btn-secondary">Valori</Link>{azioniPagina}</>} />
       <datalist id="componenti-regole">{nomiComp.map(n => <option key={n} value={n} />)}</datalist>
       <datalist id="sigle-regole">{(prova?.sigle ?? []).map(s => <option key={s} value={s} />)}</datalist>
       <Errore messaggio={errore} />

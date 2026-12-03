@@ -69,6 +69,13 @@ export const regoleApi = {
   prova: (commessa: string, regole?: RegolaComp[]) => api.post<ProvaRegole>(`${B}/prova`, { commessa, regole: regole?.map(perApi) }),
 };
 
+// Valori: «come si scrive» → «valore unico», per gruppo (es. COLORI). Nelle sequenze delle regole si cerca con «@COLORI».
+export interface VoceValore { gruppo: string; alias: string; valore: string }
+export const valoriApi = {
+  elenco: () => api.get<{ valori: VoceValore[] }>('/api/ferrari/valori'),
+  salva: (valori: VoceValore[]) => api.put<{ valori: VoceValore[] }>('/api/ferrari/valori', { valori }),
+};
+
 // Controllo scheda ↔ ordine: le stesse regole leggono la scheda e la descrizione degli ordini; qui il risultato del confronto.
 export type EsitoControllo = 'ok' | 'diverso' | 'manca' | 'in_piu';
 export interface RigaControllo {
