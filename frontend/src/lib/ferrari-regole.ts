@@ -69,6 +69,19 @@ export const regoleApi = {
   prova: (commessa: string, regole?: RegolaComp[]) => api.post<ProvaRegole>(`${B}/prova`, { commessa, regole: regole?.map(perApi) }),
 };
 
+// Controllo scheda ↔ ordine: le stesse regole leggono la scheda e la descrizione degli ordini; qui il risultato del confronto.
+export type EsitoControllo = 'ok' | 'diverso' | 'manca' | 'in_piu';
+export interface RigaControllo {
+  regola: { id: number; nome: string }; componente: string; atteso: string[]; dichiarato: string[]; esito: EsitoControllo;
+}
+export interface EsitoCommessa {
+  commessa: string; modello: string; ordini: { righe: number; con_testo: number }; regole_confrontate: number;
+  controllo: RigaControllo[]; riepilogo: Record<EsitoControllo, number>; avvisi: string[];
+}
+export const controlloApi = {
+  commessa: (commessa: string) => api.get<EsitoCommessa>(`/api/ferrari/controllo?commessa=${encodeURIComponent(commessa)}`),
+};
+
 export function descriviCondizione(c: Condizione): string {
   switch (c.tipo) {
     case 'presente': return `la scheda ha ${c.sigla || '…'}`;
