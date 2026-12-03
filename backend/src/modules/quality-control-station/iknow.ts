@@ -11,7 +11,7 @@ import { db } from '../../db/client.js';
 import { logger } from '../../lib/logger.js';
 import { bearerTokenAny, normalizeCommessa, normalizePhase, sha256Hex } from './helpers.js';
 import { activePhaseRules, matchPhase, registerEvent } from './events.js';
-import { cleanIp, peekFields, recordCall, type CallLog, type Esito } from './iknow-log.js';
+import { captureRaw, cleanIp, peekFields, recordCall, type CallLog, type Esito } from './iknow-log.js';
 
 export const iknowRoutes = new Hono();
 
@@ -41,6 +41,8 @@ iknowRoutes.post('/accettate', async (c) => {
     throw new HTTPException(status, { message });
   }
   try {
+    // Copia grezza dell'ultima chiamata (anche se il token è errato), senza Authorization. Mai bloccante.
+    await c.req.raw.clone().text().then(t => captureRaw(c.req.method, c.req.path, c.req.raw.headers, t)).catch(() => {});
     const [cfg] = await db`SELECT token_hash FROM photo_iknow_config WHERE id = 1`;
     if (!cfg) fail(503, 'token_non_configurato', 'Integrazione iKnow non configurata');
     const token = bearerTokenAny(c.req.header('Authorization'));

@@ -11,6 +11,7 @@ type Call = {
   seriale: string | null; commessa: string | null; fase: string | null; componente: string | null; versione: string | null;
   data_ora: string | null; job_id: number | null;
 };
+type Raw = { received_at: string; method: string; path: string; headers: Record<string, string>; body: string; body_truncated: boolean };
 type Data = { calls: Call[]; summary_24h: Record<string, number> };
 
 // Esiti: etichetta e, dove serve, cosa controllare. Tono «danger» = iKnow non riesce a consegnare.
@@ -31,10 +32,12 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('it-IT', { day: '2-dig
 export function IknowCalls() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [raw, setRaw] = useState<Raw | null>(null);
 
   const load = useCallback(async () => {
     try {
       setData(await api.get<Data>('/api/quality-control-station/iknow/calls?limit=30'));
+      setRaw((await api.get<{ last: Raw | null }>('/api/quality-control-station/iknow/last-raw')).last);
       setError(null);
     } catch (e) { setError(e instanceof Error ? e.message : 'Errore di caricamento'); }
   }, []);
@@ -62,6 +65,14 @@ export function IknowCalls() {
         </div>
       </div>
       {error && <p className="px-5 pb-3 text-sm text-danger" role="alert">{error}</p>}
+      <details className="mx-5 mb-3 text-xs">
+        <summary className="cursor-pointer font-medium text-ink-900">Ultima chiamata così com’è arrivata</summary>
+        {raw === null ? <p className="mt-2 text-muted">Ancora nessuna chiamata dall’ultimo riavvio del backend.</p> : (
+          <pre className="mt-2 max-h-80 overflow-auto rounded bg-black/5 p-3 whitespace-pre-wrap break-all">
+{`${raw.method} ${raw.path}  (${fmt(raw.received_at)})\n\n${Object.entries(raw.headers).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${raw.body || '(corpo vuoto)'}${raw.body_truncated ? '\n… (troncato)' : ''}`}
+          </pre>
+        )}
+      </details>
       <div className="overflow-x-auto">
         {data === null ? <SkeletonTable rows={4} cols={6} /> : data.calls.length === 0 ? (
           <EmptyState title="Nessuna chiamata ricevuta" hint="Se iKnow dice di aver chiamato, la richiesta non è arrivata fin qui: controlla indirizzo, porta e rete." />
