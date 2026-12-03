@@ -35,13 +35,24 @@ const ruleMatches = (r: string) => db`COALESCE(
     ELSE left(upper(btrim(${ruleValue(r)})), length(btrim(${db.unsafe(r)}.value))) = upper(btrim(${db.unsafe(r)}.value))
   END, FALSE)`;
 
-/** Condizione SQL: la stazione `stationId` accetta l'ordine `j`. Va usata in una query con l'alias `j` su photo_jobs. */
-export const stationAccepts = (stationId: ReturnType<typeof db>) => db`(
+type TabellaFiltri = 'photo_station_rules' | 'photo_station_ia_rules';
+
+// `tabella` è sempre una delle due costanti sopra, mai dati dell'utente.
+const accepts = (tabella: TabellaFiltri, stationId: ReturnType<typeof db>) => db`(
   NOT EXISTS (
-    SELECT 1 FROM photo_station_rules p WHERE p.station_id = ${stationId} AND NOT p.negate
-      AND NOT EXISTS (SELECT 1 FROM photo_station_rules q WHERE q.station_id = ${stationId} AND NOT q.negate AND q.field = p.field AND ${ruleMatches('q')})
+    SELECT 1 FROM ${db(tabella)} p WHERE p.station_id = ${stationId} AND NOT p.negate
+      AND NOT EXISTS (SELECT 1 FROM ${db(tabella)} q WHERE q.station_id = ${stationId} AND NOT q.negate AND q.field = p.field AND ${ruleMatches('q')})
   )
-  AND NOT EXISTS (SELECT 1 FROM photo_station_rules n WHERE n.station_id = ${stationId} AND n.negate AND ${ruleMatches('n')})
+  AND NOT EXISTS (SELECT 1 FROM ${db(tabella)} n WHERE n.station_id = ${stationId} AND n.negate AND ${ruleMatches('n')})
+)`;
+
+/** Condizione SQL: la stazione `stationId` accetta l'ordine `j`. Va usata in una query con l'alias `j` su photo_jobs. */
+export const stationAccepts = (stationId: ReturnType<typeof db>) => accepts('photo_station_rules', stationId);
+
+/** Condizione SQL: l'ordine `j`, preso dalla stazione `stationId`, va anche all'IA. A differenza del tavolo, SENZA filtri
+ *  non va niente all'IA (decisione prudente: l'invio si accende solo scrivendo un filtro, o col pulsante a mano). */
+export const stationSendsToIa = (stationId: ReturnType<typeof db>) => db`(
+  EXISTS (SELECT 1 FROM photo_station_ia_rules e WHERE e.station_id = ${stationId}) AND ${accepts('photo_station_ia_rules', stationId)}
 )`;
 
 /** Ordini in coda che nessuna stazione attiva (non revocata) accetterebbe: restano fermi finché non si cambia un filtro. */

@@ -1,10 +1,16 @@
 // Quality Control Station: funzioni pure (senza DB) per commessa, foto e token delle stazioni.
 import { createHash, randomBytes } from 'node:crypto';
+import { join } from 'node:path';
 
 export const MAX_PHOTO_BYTES = 25 * 1024 * 1024;   // un JPEG da 16 MP a qualità 100 pesa ~4 MB
 export const CAMERA_RE = /^[A-Za-z0-9_-]{1,20}$/;  // "CAM01": finisce nel nome del file, mai altro
 export const STALE_CLAIM_MINUTES = 5;              // ordine preso da una stazione che poi sparisce
 export const MAX_ATTEMPTS = 3;
+
+// La cartella delle foto mantiene il nome precedente ('photo-station'): rinominarla lascerebbe orfane le foto già salvate.
+export const UPLOAD_DIR = process.env.UPLOAD_DIR
+  ? join(process.env.UPLOAD_DIR, 'photo-station')
+  : join(process.cwd(), 'uploads', 'photo-station');
 
 /** Come CommessaService di Quality Control Station: niente caratteri di controllo, spazi tagliati. */
 export function normalizeCommessa(raw: string): string {
