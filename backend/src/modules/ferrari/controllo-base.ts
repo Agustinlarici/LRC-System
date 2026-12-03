@@ -1,0 +1,92 @@
+// Controllo scheda ↔ ordine, parte pura (nessun database): le STESSE regole leggono la scheda («atteso») e la descrizione
+// aggiuntiva degli ordini («dichiarato»), poi si confronta il risultato regola per regola e componente per componente.
+//
+// Si confrontano solo le regole che LEGGONO UN TESTO (hanno una condizione «sequenza»): una regola come «se la scheda ha AS06»
+// ha senso solo sulla scheda, e in una descrizione libera darebbe sempre «manca». Un flag esplicito «vale per scheda/ordine»
+// arrivera' con una migrazione; per ora questa e' la regola, ed e' scritta qui.
+
+import { applicaRegole, type Fatti, type RegolaComp, type VoceComp } from './regole-comp-base.js';
+import { collapse, norm } from './text.js';
+
+export type Celle = Record<string, VoceComp[]>;
+export type EsitoControllo = 'ok' | 'diverso' | 'manca' | 'in_piu';
+
+export interface RigaControllo {
+  regola: { id: number; nome: string };
+  componente: string;
+  atteso: string[];          // cosa dice la scheda
+  dichiarato: string[];      // cosa dice l'ordine
+  esito: EsitoControllo;
+}
+
+export const regolaConfrontabile = (r: RegolaComp): boolean => r.condizioni.some(c => c.tipo === 'sequenza');
+
+// Una sigla di 4 caratteri con almeno una lettera (un numero come «2026» non e' una sigla).
+const SIGLA_NEL_TESTO = /(?<![A-Z0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4}(?![A-Z0-9])/g;
+
+/**
+ * I «fatti» di una descrizione libera, nella stessa forma di quelli di una scheda, cosi' le stesse regole la leggono.
+ * `sigleNote`: le sigle vere del modello; se c'e', solo quelle contano come sigle trovate nel testo.
+ * Il testo vale come testo di ogni sigla trovata e come testo «generale»: una regola con «sequenza» legata a una sigla funziona anche qui.
+ */
+export function fattiDaTesto(modello: string, testo: string, sigleNote?: ReadonlySet<string>): Fatti {
+  const n = norm(testo);
+  const piatto = collapse(testo);
+  const sigle = new Set<string>();
+  for (const m of n.matchAll(SIGLA_NEL_TESTO)) if (!sigleNote || sigleNote.has(m[0])) sigle.add(m[0]);
+  const sequenze = new Map<string, string>([['', piatto]]);
+  for (const s of sigle) sequenze.set(s, piatto);
+  return { modello: modello.toUpperCase(), sigle, valori: new Map(), testi: new Map([['', n]]), sequenze, voci: new Map(), dettagli: {} };
+}
+
+/** Applica le regole che leggono testo a ogni descrizione e unisce i risultati (lo stesso valore da due ordini si conta una volta). */
+export function leggiDescrizioni(regole: readonly RegolaComp[], modello: string, testi: readonly string[], sigleNote?: ReadonlySet<string>): Celle {
+  const vive = regole.filter(regolaConfrontabile);
+  const out: Celle = {};
+  for (const t of testi) {
+    if (!t.trim()) continue;
+    for (const [comp, voci] of Object.entries(applicaRegole(vive, fattiDaTesto(modello, t, sigleNote)).celle)) {
+      const lista = (out[comp] ??= []);
+      for (const v of voci) {
+        const gia = lista.find(x => collapse(x.testo) === collapse(v.testo));
+        if (!gia) lista.push({ ...v, regole: [...v.regole] });
+        else for (const r of v.regole) if (!gia.regole.some(y => y.id === r.id)) gia.regole.push(r);
+      }
+    }
+  }
+  return out;
+}
+
+const GRAVITA: Record<EsitoControllo, number> = { diverso: 0, manca: 1, in_piu: 2, ok: 3 };
+
+/** Confronta atteso e dichiarato per ogni (regola, componente) che ha prodotto qualcosa da almeno una parte. */
+export function confronta(regole: readonly RegolaComp[], atteso: Celle, dichiarato: Celle): RigaControllo[] {
+  const ammesse = new Set(regole.filter(regolaConfrontabile).map(r => r.id));
+  const mappa = new Map<string, { regola: { id: number; nome: string }; componente: string; a: Map<string, string>; d: Map<string, string> }>();
+  const raccogli = (celle: Celle, lato: 'a' | 'd') => {
+    for (const [componente, voci] of Object.entries(celle)) {
+      for (const v of voci) {
+        for (const r of v.regole) {
+          if (!ammesse.has(r.id)) continue;
+          const k = `${r.id}\u0000${componente}`;
+          const e = mappa.get(k) ?? mappa.set(k, { regola: r, componente, a: new Map(), d: new Map() }).get(k)!;
+          e[lato].set(collapse(v.testo), v.testo);
+        }
+      }
+    }
+  };
+  raccogli(atteso, 'a');
+  raccogli(dichiarato, 'd');
+  const righe = [...mappa.values()].map((e): RigaControllo => {
+    const stessi = e.a.size === e.d.size && [...e.a.keys()].every(k => e.d.has(k));
+    const esito: EsitoControllo = e.a.size === 0 ? 'in_piu' : e.d.size === 0 ? 'manca' : stessi ? 'ok' : 'diverso';
+    return { regola: e.regola, componente: e.componente, atteso: [...e.a.values()], dichiarato: [...e.d.values()], esito };
+  });
+  return righe.sort((x, y) => GRAVITA[x.esito] - GRAVITA[y.esito] || x.componente.localeCompare(y.componente) || x.regola.id - y.regola.id);
+}
+
+export function riepilogo(righe: readonly RigaControllo[]): Record<EsitoControllo, number> {
+  const r: Record<EsitoControllo, number> = { ok: 0, diverso: 0, manca: 0, in_piu: 0 };
+  for (const x of righe) r[x.esito]++;
+  return r;
+}

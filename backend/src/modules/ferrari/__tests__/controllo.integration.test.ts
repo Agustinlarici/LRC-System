@@ -1,0 +1,102 @@
+// Controllo scheda ↔ ordine con PostgreSQL vero. Dati inventati.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import jwt from 'jsonwebtoken';
+import { schedaSemplice, toXlsBuffer } from './fixtures.js';
+
+const URL = process.env.FERRARI_TEST_DATABASE_URL;
+
+// «PNCC» e' nella scheda di prova con valore «ROSSO TEST»: la regola legge PNCC e, entro 10 caratteri, un colore.
+const regolaColore = {
+  nome: 'Colore', attiva: true, modello: '*', logica: 'tutte', eccezioni: [], ferma: false,
+  condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['ROSSO', 'NERO', 'BIANCO'], finestra: 10 }] }],
+  azioni: [{ componente: 'Paraurti', valore: { tipo: 'cattura' } }],
+};
+
+interface Esito {
+  commessa: string; ordini: { righe: number; con_testo: number }; regole_confrontate: number; avvisi: string[];
+  controllo: { componente: string; atteso: string[]; dichiarato: string[]; esito: string }[];
+  riepilogo: Record<string, number>;
+}
+
+describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', () => {
+  let app: Hono;
+  let db: typeof import('../../../db/client.js').db;
+  let admin: string;
+  let senzaPermessi: string;
+  const chiama = (metodo: string, percorso: string, o: { token?: string; corpo?: unknown; form?: FormData } = {}) =>
+    app.request(`/api/ferrari${percorso}`, {
+      method: metodo,
+      headers: { ...(o.token ? { Cookie: `lrc_session=${o.token}` } : {}), ...(o.corpo ? { 'Content-Type': 'application/json' } : {}) },
+      body: o.form ?? (o.corpo ? JSON.stringify(o.corpo) : undefined),
+    });
+  const controllo = async (commessa: string) => (await chiama('GET', `/controllo?commessa=${commessa}`, { token: admin }));
+  const ordine = (commessa: string, descrizione: string, articolo = 'ART-TEST') => db`
+    INSERT INTO prod_order (codice_articolo, commessa, description_extension, row_sig)
+    VALUES (${articolo}, ${commessa}, ${descrizione}, md5(${commessa + articolo + descrizione}))`;
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = URL!;
+    process.env.JWT_SECRET = 'test-secret-per-il-controllo';
+    const { ferrariRoutes } = await import('../routes.js');
+    db = (await import('../../../db/client.js')).db;
+    app = new Hono().route('/api/ferrari', ferrariRoutes);
+    const firma = (p: object) => jwt.sign(p, process.env.JWT_SECRET!, { expiresIn: '1h' });
+    admin = firma({ id: 900001, username: 'admin-test', display_name: 'Admin', role: 'admin' });
+    senzaPermessi = firma({ id: 900002, username: 'utente-test', display_name: 'Utente', role: 'user' });
+  });
+  afterAll(async () => { await db?.end(); });
+  beforeEach(async () => {
+    await db`TRUNCATE ferrari_regola_comp, ferrari_sigla_proposta, ferrari_sigla, ferrari_termine, ferrari_decisione, ferrari_confronto, ferrari_analisi, ferrari_codice, ferrari_componente, ferrari_audit, ferrari_file RESTART IDENTITY CASCADE`;
+    await db`DELETE FROM prod_order WHERE codice_articolo = 'ART-TEST'`;
+    for (const commessa of [307206, 307207, 307208]) {
+      const f = new FormData();
+      f.append('files', new Blob([toXlsBuffer(schedaSemplice({ commessa }))]), `${commessa}.xls`);
+      expect((await chiama('POST', '/files', { token: admin, form: f })).status).toBe(200);
+    }
+    expect((await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [regolaColore] } })).status).toBe(200);
+  });
+
+  it('senza accesso: 401 senza sessione, 403 senza permesso', async () => {
+    expect((await chiama('GET', '/controllo?commessa=307206')).status).toBe(401);
+    expect((await chiama('GET', '/controllo?commessa=307206', { token: senzaPermessi })).status).toBe(403);
+  });
+
+  it('commessa mancante o senza scheda: 400 / 404', async () => {
+    expect((await controllo('')).status).toBe(400);
+    expect((await controllo('999999')).status).toBe(404);
+  });
+
+  it('stesso colore nella scheda e nell\'ordine: OK; colore diverso: DIVERSO; senza ordine: avviso', async () => {
+    await ordine('307206', 'VERNICIATURA SPECIALE PNCC ROSSO CORSA');
+    await ordine('307207', 'VERNICIATURA SPECIALE PNCC NERO OPACO');
+    const ok = (await (await controllo('307206')).json()) as Esito;
+    expect(ok.controllo).toEqual([expect.objectContaining({ componente: 'Paraurti', atteso: ['ROSSO'], dichiarato: ['ROSSO'], esito: 'ok' })]);
+    expect(ok.riepilogo).toEqual({ ok: 1, diverso: 0, manca: 0, in_piu: 0 });
+    const diverso = (await (await controllo('307207')).json()) as Esito;
+    expect(diverso.controllo[0]).toMatchObject({ atteso: ['ROSSO'], dichiarato: ['NERO'], esito: 'diverso' });
+    const senza = (await (await controllo('307208')).json()) as Esito;
+    expect(senza.ordini.righe).toBe(0);
+    expect(senza.avvisi.join(' ')).toContain('Nessun ordine');
+    expect(senza.controllo[0]).toMatchObject({ esito: 'manca', dichiarato: [] });
+  });
+
+  it('gli zeri iniziali della commessa non contano', async () => {
+    await ordine('0307206', 'PNCC ROSSO');
+    const r = (await (await controllo('307206')).json()) as Esito;
+    expect(r.ordini.righe).toBe(1);
+    expect(r.controllo[0]!.esito).toBe('ok');
+  });
+
+  it('non restituisce il testo grezzo dell\'ordine', async () => {
+    await ordine('307206', 'TESTO SEGRETO PNCC ROSSO DEL CLIENTE');
+    expect(await (await controllo('307206')).text()).not.toContain('SEGRETO');
+  });
+
+  it('senza regole che leggono un testo: niente da confrontare, con avviso', async () => {
+    await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [] } });
+    const r = (await (await controllo('307206')).json()) as Esito;
+    expect(r.controllo).toEqual([]);
+    expect(r.avvisi.join(' ')).toContain('Nessuna regola');
+  });
+});

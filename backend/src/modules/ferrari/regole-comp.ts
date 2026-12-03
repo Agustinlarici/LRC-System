@@ -40,7 +40,7 @@ export async function salvaRegoleComp(user: Utente, regole: RegolaCompInput[]): 
 
 // ─── Contesto delle sigle di un modello (stesse decisioni della matrice: alias e sotto-sigle) ───
 
-async function contestoSigle(modello: string): Promise<{ ctx: CtxSigle; subOk: Set<string>; decise: Set<string> }> {
+export async function contestoSigle(modello: string): Promise<{ ctx: CtxSigle; subOk: Set<string>; decise: Set<string> }> {
   const righe = await db<{ modello: string; codice: string; va: boolean; sub: boolean; alias: string | null }[]>`
     SELECT modello, codice, va, sub, alias FROM ferrari_sigla WHERE modello IN ('*', ${modello})`;
   const stato = new Map<string, { va: boolean; sub: boolean; alias: string | null }>();
