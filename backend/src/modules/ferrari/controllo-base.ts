@@ -5,7 +5,7 @@
 // ha senso solo sulla scheda, e in una descrizione libera darebbe sempre «manca». Un flag esplicito «vale per scheda/ordine»
 // arrivera' con una migrazione; per ora questa e' la regola, ed e' scritta qui.
 
-import { applicaRegole, type Fatti, type RegolaComp, type VoceComp } from './regole-comp-base.js';
+import { applicaRegole, type Fatti, type RegolaComp, type VoceComp, type VoceSeq } from './regole-comp-base.js';
 import { trovaSequenza, type Gruppi } from './sequenza.js';
 import { collapse, norm } from './text.js';
 
@@ -39,8 +39,9 @@ export function fattiDaTesto(modello: string, testo: string, sigleNote?: Readonl
   const piatto = collapse(testo);
   const sigle = new Set<string>();
   for (const m of n.matchAll(SIGLA_NEL_TESTO)) if (!sigleNote || sigleNote.has(m[0])) sigle.add(m[0]);
-  const sequenze = new Map<string, string>([['', piatto]]);
-  for (const s of sigle) sequenze.set(s, piatto);
+  // Una descrizione non ha righe con celle: si legge solo come testo, con le distanze.
+  const sequenze = new Map<string, VoceSeq>([['', { codice: '', celle: [], testo: piatto }]]);
+  for (const s of sigle) sequenze.set(s, { codice: s, celle: [], testo: piatto });
   return { modello: modello.toUpperCase(), sigle, valori: new Map(), testi: new Map([['', n]]), sequenze, voci: new Map(), dettagli: {}, gruppi };
 }
 
@@ -57,7 +58,7 @@ export function ancoreTrovate(regole: readonly RegolaComp[], fatti: readonly Fat
       if (c.tipo !== 'sequenza') continue;
       const primo = c.passi.slice(0, 1);
       for (const f of fatti) {
-        const dove = c.sigla?.trim() ? [f.sequenze.get(norm(c.sigla).trim()) ?? ''] : [...f.sequenze.values()];
+        const dove = c.sigla?.trim() ? [f.sequenze.get(norm(c.sigla).trim())?.testo ?? ''] : [...f.sequenze.values()].map(v => v.testo);
         if (dove.some(t => trovaSequenza(t, primo, f.gruppi))) out.add(r.id);
       }
     }

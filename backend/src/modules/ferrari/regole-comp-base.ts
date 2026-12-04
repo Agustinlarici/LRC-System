@@ -60,12 +60,20 @@ export const MAX_REGOLE = 500;
 
 // ─── Fatti: cosa c'e' nella scheda (quello che ha trovato la VM, con alias e sotto-sigle) ───
 
+/**
+ * Dove si cerca una sequenza, per voce:
+ *  - `celle`: le celle della RIGA della scheda (valore, nota, descrizione), una per una. Se la prima parola della sequenza e' la sigla della riga,
+ *    il resto si cerca li', in ogni cella intera, senza distanza («PPE1 | descrizione | NERO»: il valore e' la cella accanto).
+ *  - `testo`: il codice + valore + nota + testo libero in un solo testo, dove la distanza in caratteri conta (testo scritto a mano, descrizioni).
+ */
+export interface VoceSeq { codice: string; celle: string[]; testo: string }
+
 export interface Fatti {
   modello: string;
   sigle: ReadonlySet<string>;                    // codici delle voci (alias risolti) + sotto-sigle trovate nei testi
   valori: ReadonlyMap<string, string>;           // codice -> valore (spazi compressi, maiuscolo)
   testi: ReadonlyMap<string, string>;            // codice -> testo (valore, nota, testo libero) normalizzato
-  sequenze: ReadonlyMap<string, string>;         // codice -> testo in cui cercare le sequenze: il codice stesso + valore, nota, testo libero
+  sequenze: ReadonlyMap<string, VoceSeq>;        // codice -> dove cercare le sequenze (vedi VoceSeq)
   voci: ReadonlyMap<string, Opzione>;            // codice -> voce della scheda (la prima con quel codice)
   dettagli: Readonly<Record<string, string>>;    // riassunti della IA per codice (se ci sono)
   gruppi: Gruppi;                                // valori di Ferrari: «@COLORI» in una sequenza e il valore unico di ogni parola
@@ -78,7 +86,7 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
   const sigle = new Set<string>();
   const valori = new Map<string, string>();
   const testi = new Map<string, string>();
-  const sequenze = new Map<string, string>();
+  const sequenze = new Map<string, VoceSeq>();
   const voci = new Map<string, Opzione>();
   const propri = new Set(c.opzioni.map(o => o.codice));
   for (const o of c.opzioni) {
@@ -88,7 +96,7 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
       voci.set(cod, o);
       valori.set(cod, collapse(o.valore));
       testi.set(cod, norm([o.valore, o.nota, testoLibero(o)].join(' ')));
-      sequenze.set(cod, collapse([cod, o.valore, o.nota, testoLibero(o)].join(' ')));
+      sequenze.set(cod, { codice: cod, celle: [o.valore, o.nota, o.descrizione].map(collapse).filter(Boolean), testo: collapse([cod, o.valore, o.nota, testoLibero(o)].join(' ')) });
     }
     if (opts.subOk && opts.subOk.size > 0) {
       for (const s of sottosigleAccettate(o, opts.subOk, ctx, propri)) if (opts.subOk.has(s.codice)) sigle.add(sigla(s.codice));
@@ -99,11 +107,27 @@ export function fattiDaScheda(c: Canonico, opts: { ctx?: CtxSigle; subOk?: Reado
 
 // ─── Valutazione ───
 
+/** Una sequenza su una voce: prima le celle della riga (se la prima parola e' la sigla della riga), poi il testo con le distanze. */
+export function leggiVoce(passi: Extract<Condizione, { tipo: 'sequenza' }>['passi'], v: VoceSeq, gruppi: Gruppi): Cattura[] | null {
+  const [primo, ...resto] = passi;
+  if (primo && resto.length > 0 && v.celle.length > 0 && v.codice) {
+    const ancora = trovaSequenza(v.codice, [{ cerca: primo.cerca, finestra: null }], gruppi);
+    if (ancora) {
+      const senzaDistanza = [{ ...resto[0]!, finestra: null }, ...resto.slice(1)];      // la cella accanto si legge intera
+      for (const cella of v.celle) {
+        const cat = trovaSequenza(cella, senzaDistanza, gruppi);
+        if (cat) return [{ ...ancora[0]!, passo: 0 }, ...cat.map(x => ({ ...x, passo: x.passo + 1 }))];
+      }
+    }
+  }
+  return trovaSequenza(v.testo, passi, gruppi);
+}
+
 /** Le catture della prima voce in cui la sequenza compare (null se non compare). */
 function leggiSequenza(c: Extract<Condizione, { tipo: 'sequenza' }>, f: Fatti): Cattura[] | null {
-  const dove = c.sigla?.trim() ? [f.sequenze.get(sigla(c.sigla)) ?? ''] : [...f.sequenze.values()];
-  for (const t of dove) {
-    const cat = trovaSequenza(t, c.passi, f.gruppi);
+  const dove = c.sigla?.trim() ? [f.sequenze.get(sigla(c.sigla))].filter((v): v is VoceSeq => !!v) : [...f.sequenze.values()];
+  for (const v of dove) {
+    const cat = leggiVoce(c.passi, v, f.gruppi);
     if (cat) return cat;
   }
   return null;

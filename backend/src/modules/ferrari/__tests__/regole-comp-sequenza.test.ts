@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applicaRegole, fattiDaScheda, RegolaCompSchema, sigleCitate, type RegolaComp } from '../regole-comp-base.js';
+import type { Gruppi } from '../sequenza.js';
 import type { Canonico, Opzione } from '../types.js';
 
 // Dati inventati: nessuna scheda o commessa reale.
-const opz = (codice: string, valore = 'SI', testi: string[] = [], nota = ''): Opzione => ({
-  riga: 1, sezione: null, codice, descrizione: `DESCRIZIONE ${codice}`, valore, nota, blocchi_testo: testi.map((testo, n) => ({ n, righe: [n], testo })),
+const opz = (codice: string, valore = 'SI', testi: string[] = [], nota = '', descrizione = `DESCRIZIONE ${codice}`): Opzione => ({
+  riga: 1, sezione: null, codice, descrizione, valore, nota, blocchi_testo: testi.map((testo, n) => ({ n, righe: [n], testo })),
 });
 const scheda = (opzioni: Opzione[]): Canonico => ({
   schema_version: 1, source: { filename: 'x', sha256: 'x', format: 'xlsx', sheet: 'x' },
@@ -74,6 +75,48 @@ describe('regola con sequenza: «se leggo PPE1 e poi un colore, aggiungi il colo
 
   it('la prima parola della sequenza conta come sigla citata dalla regola', () => {
     expect([...sigleCitate([regolaColore()])]).toEqual(['PPE1']);
+  });
+});
+
+describe('nella scheda il valore e\' la cella accanto: si legge intera, senza distanza', () => {
+  const gruppi: Gruppi = new Map([['COLORI', new Map([['NERO DS 1250', 'NERO OPACO'], ['NERO OPACO', 'NERO OPACO'], ['ROSSO', 'ROSSO']])]]);
+  const r = regolaColore({ condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PPE1'], finestra: null }, { cerca: ['@COLORI'], finestra: 10 }] }] });
+  const leggi = (opzioni: Opzione[]) =>
+    Object.fromEntries(Object.entries(applicaRegole([r], fattiDaScheda(scheda(opzioni), { gruppi })).celle).map(([k, v]) => [k, v.map(x => x.testo)]));
+
+  it('un valore lungo, oltre la distanza di 10 caratteri, si legge lo stesso', () => {
+    expect(leggi([opz('PPE1', 'NERO DS 1250 LUCIDO ESTERNO')])).toEqual({ Paraurti: ['NERO OPACO'], Spoiler: ['NERO OPACO'] });
+  });
+
+  it('il colore puo\' stare nella nota o nella descrizione della riga; il valore ha la precedenza', () => {
+    expect(leggi([opz('PPE1', 'SI', [], 'ROSSO')])).toEqual({ Paraurti: ['ROSSO'], Spoiler: ['ROSSO'] });
+    expect(leggi([opz('PPE1', 'SI', [], '', 'PARAURTI NERO OPACO')])).toEqual({ Paraurti: ['NERO OPACO'], Spoiler: ['NERO OPACO'] });
+    expect(leggi([opz('PPE1', 'ROSSO', [], 'NERO OPACO', 'NERO OPACO')])).toEqual({ Paraurti: ['ROSSO'], Spoiler: ['ROSSO'] });
+  });
+
+  it('la cella e\' quella della STESSA riga: il colore di un\'altra riga non vale', () => {
+    expect(leggi([opz('PPE1', 'SI'), opz('XXXX', 'ROSSO')])).toEqual({});
+  });
+
+  it('se la sigla e\' scritta dentro un testo (non e\' la sigla di una riga) vale la distanza in caratteri', () => {
+    expect(leggi([opz('XXXX', 'SI', ['VERNICIATURA PPE1 ROSSO'])])).toEqual({ Paraurti: ['ROSSO'], Spoiler: ['ROSSO'] });
+    expect(leggi([opz('XXXX', 'SI', ['VERNICIATURA PPE1 CON FINITURA SPECIALE ROSSO'])])).toEqual({});
+  });
+
+  it('i passi dopo il secondo mantengono la loro distanza dentro la cella', () => {
+    const r3 = regolaColore({
+      condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PPE1'], finestra: null }, { cerca: ['NERO'], finestra: null }, { cerca: ['OPACO'], finestra: 7 }] }],
+      azioni: [{ componente: 'Paraurti', valore: { tipo: 'cattura', passo: 3 } }],
+    });
+    const leggi3 = (v: string) => applicaRegole([r3], fattiDaScheda(scheda([opz('PPE1', v)]))).celle['Paraurti']?.map(x => x.testo);
+    expect(leggi3('NERO OPACO')).toEqual(['OPACO']);
+    expect(leggi3('NERO VERNICIATO MOLTO OPACO')).toBeUndefined();
+  });
+
+  it('«la parola letta» dal passo 1 e\' la sigla, dal passo 2 il valore', () => {
+    const r2 = regolaColore({ azioni: [{ componente: 'A', valore: { tipo: 'cattura', passo: 1 } }, { componente: 'B', valore: { tipo: 'cattura', passo: 2 } }] });
+    const celle = applicaRegole([r2], fattiDaScheda(scheda([opz('PPE1', 'NERO')]))).celle;
+    expect([celle['A']![0]!.testo, celle['B']![0]!.testo]).toEqual(['PPE1', 'NERO']);
   });
 });
 
