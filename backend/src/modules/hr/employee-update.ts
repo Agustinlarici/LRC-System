@@ -4,6 +4,13 @@ import { logger } from '../../lib/logger.js';
 // Scrittura di una modifica alla scheda dipendente, con gli eventi automatici della timeline.
 // La usano sia la rotta PATCH /employees/:id sia la sync automatica con Osti.
 
+// Data (Date del DB o stringa) → YYYY-MM-DD; vuoto → null
+const giorno = (v: unknown): string | null => {
+  if (!v) return null;
+  return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
+};
+const dmy = (d: string | null): string | null => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : null);
+
 export interface UpdateActor { id: number | null; display_name: string }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,7 +22,7 @@ export async function applyEmployeeUpdate(
 ): Promise<void> {
   // Traccia nella timeline i cambi strutturali rilevanti prima di applicarli — con
   // nomi leggibili (non gli id grezzi) così la timeline ha senso per chi la legge.
-  const events: { event_type: string; from_value: string | null; to_value: string | null }[] = [];
+  const events: { event_type: string; from_value: string | null; to_value: string | null; note?: string }[] = [];
   if (updates.reparto_id !== undefined && updates.reparto_id !== existing.reparto_id) {
     const ids = [existing.reparto_id, updates.reparto_id].filter((v): v is number => v != null);
     const names = ids.length
@@ -64,6 +71,18 @@ export async function applyEmployeeUpdate(
     events.push({ event_type: 'cessazione', from_value: existing.stato, to_value: 'cessato' });
   }
 
+  // Cambio della sola data di cessazione (scadenza spostata, impostata o tolta): evento in timeline.
+  // Non si duplica quando c'è già l'evento «cessazione» (che porta la data) né alla riattivazione,
+  // dove la data si toglie da sola.
+  const riattivato = updates.stato !== undefined && updates.stato !== 'cessato' && existing.stato === 'cessato';
+  if (updates.data_cessazione !== undefined && !riattivato && !events.some(e => e.event_type === 'cessazione')) {
+    const prima = giorno(existing.data_cessazione);
+    const dopo = giorno(updates.data_cessazione);
+    if (prima !== dopo) {
+      events.push({ event_type: 'altro', from_value: dmy(prima), to_value: dmy(dopo), note: 'Data di cessazione modificata' });
+    }
+  }
+
   updates.updated_at = new Date();
   await db`UPDATE hr_employee SET ${db(updates)} WHERE id = ${id}`;
 
@@ -79,6 +98,7 @@ export async function applyEmployeeUpdate(
         event_date: eventDate,
         from_value: ev.from_value,
         to_value: ev.to_value,
+        note: ev.note ?? null,
         created_by_user_id: opts.actor.id,
         created_by_name: opts.actor.display_name,
       })}

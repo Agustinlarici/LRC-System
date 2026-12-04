@@ -37,14 +37,34 @@ describe('data di cessazione trascorsa → cessato', () => {
     expect(eventi()).toEqual([expect.objectContaining({ event_type: 'cessazione', event_date: PASSATA, from_value: 'attivo', to_value: 'cessato' })]);
   });
 
-  it('data futura (scadenza del contratto): resta attivo e nessun evento', async () => {
+  it('data futura (scadenza del contratto): resta attivo, un evento di cambio data', async () => {
     await applyEmployeeUpdate(1, { stato: 'attivo' }, { data_cessazione: FUTURA }, { silent: false, actor });
     expect(updateSet().stato).toBeUndefined();
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: null, to_value: '31/01/2999', note: 'Data di cessazione modificata' })]);
+  });
+
+  it('scadenza spostata (data del DB come Date): evento con vecchia e nuova data', async () => {
+    await applyEmployeeUpdate(1, { stato: 'attivo', data_cessazione: new Date('2998-12-31') }, { data_cessazione: FUTURA }, { silent: false, actor });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: '31/12/2998', to_value: '31/01/2999' })]);
+  });
+
+  it('stessa data salvata di nuovo: nessun evento', async () => {
+    await applyEmployeeUpdate(1, { stato: 'attivo', data_cessazione: FUTURA }, { data_cessazione: FUTURA }, { silent: false, actor });
+    expect(eventi()).toEqual([]);
+  });
+
+  it('data tolta: evento con la data precedente', async () => {
+    await applyEmployeeUpdate(1, { stato: 'attivo', data_cessazione: FUTURA }, { data_cessazione: null }, { silent: false, actor });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: '31/01/2999', to_value: null })]);
+  });
+
+  it('modifica silenziosa (import «sostituisci tutto»): nessun evento', async () => {
+    await applyEmployeeUpdate(1, { stato: 'attivo' }, { data_cessazione: FUTURA }, { silent: true, actor });
     expect(eventi()).toEqual([]);
   });
 
   it('già cessato che riceve una data passata: nessun secondo evento di cessazione', async () => {
-    await applyEmployeeUpdate(1, { stato: 'cessato' }, { data_cessazione: PASSATA }, { silent: false, actor });
+    await applyEmployeeUpdate(1, { stato: 'cessato', data_cessazione: PASSATA }, { data_cessazione: PASSATA }, { silent: false, actor });
     expect(eventi()).toEqual([]);
   });
 
