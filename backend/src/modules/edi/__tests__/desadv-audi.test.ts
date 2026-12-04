@@ -84,3 +84,17 @@ describe('DESADV_AUDI — caratteri (UNOC = ISO 8859-1, file in UTF-8)', () => {
     expect([...out].every(ch => ch.charCodeAt(0) < 128)).toBe(true);
   });
 });
+
+describe('DESADV_AUDI — LIN 7140 (numero di parte VW)', () => {
+  it('toglie i "_" e tiene un solo spazio iniziale', () => {
+    const out = segs(generate(shipment('000006'), client, 13));
+    const lin = out.filter(l => l.startsWith('LIN'));
+    expect(lin).toEqual(["LIN+++ 4M8827933J:IN'", "LIN+++ 4M8827933J:IN'"]);
+  });
+  it('anche con spazi nel codice non ci sono separatori', () => {
+    const sh = { document_date: '2026-11-19', lines: [{ article_code: '4M8 827 933 J', description: 'X', quantity: 1, unit_of_measure: 'PCE', contract_number: '000006' }] };
+    const out = segs(generate(sh, client, 13));
+    expect(out.find(l => l.startsWith('LIN'))).toBe("LIN+++ 4M8827933J:IN'");
+  });
+});
+

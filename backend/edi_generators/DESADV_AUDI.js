@@ -95,6 +95,12 @@ function kg(v) {
   return Number.isFinite(n) && n > 0 ? String(Math.round(n * 1000) / 1000) : null;
 }
 
+// Numero di parte VW (LIN 7140): senza separatori. Nel gestionale i blocchi sono divisi da "_"
+// (es. 4M8_827_933_J), VW vuole 4M8827933J preceduto da un solo spazio.
+function sachnummer(raw) {
+  return txt(String(raw ?? '').replace(/[\s_]+/g, ''), 22);
+}
+
 // RFF+ON (1154): max 12 caratteri, senza spazi. Se il numero contratto contiene più parti
 // separate da spazi (es. "000006  J01E2") si usa la prima.
 function orderNo(raw) {
@@ -240,7 +246,7 @@ export function generate(shipment, client, sequence) {
     }
 
     // LIN senza numero di riga; il codice cliente inizia con uno spazio (VW), mai fare trim
-    segs.push(`LIN+++ ${txt(line.article_code, 22)}:IN'`);
+    segs.push(`LIN+++ ${sachnummer(line.article_code)}:IN'`);
     // IMD: 11 = produzione di serie, descrizione nel 7008
     segs.push(`IMD+++11::272:${desc}'`);
     segs.push(`QTY+12:${qty}:${unit}'`);
