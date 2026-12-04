@@ -11,6 +11,7 @@ import { hrOstiRoutes } from './osti.js';
 import { hrContractRoutes } from './contracts.js';
 import { hrVestiarioRoutes } from './vestiario-routes.js';
 import { applyEmployeeUpdate, cessaScaduti } from './employee-update.js';
+import { ricostruisciEventi } from './ricostruzione-eventi.js';
 import { runOstiSync, isOstiSyncRunning } from './osti-sync.js';
 import { logger } from '../../lib/logger.js';
 
@@ -23,6 +24,18 @@ hrRoutes.route('/vestiario', hrVestiarioRoutes);
 
 // «Esegui ora»: lo stesso giro orario dello scheduler (sync automatica con Osti, poi cessazione di chi ha la data
 // trascorsa), lanciato a mano da HR senza aspettare il minuto 50/55. Sola lettura su Osti.
+// Crea gli eventi che mancano nello storico (contratti, date della scheda, malattie/infortuni approvati).
+// Senza ?esegui=1 è solo una simulazione: conta e non scrive. Solo aggiunte, mai cancellazioni.
+hrRoutes.post('/events/ricostruisci', requireManage('hr'), async (c) => {
+  const user = c.get('user');
+  const esegui = c.req.query('esegui') === '1';
+  const esito = await ricostruisciEventi(esegui);
+  if (esegui) {
+    await auditLog({ userId: user.id, username: user.username, action: 'hr.eventi.ricostruisci', entity: 'hr_employee_event', details: { totale: esito.totale, per_tipo: esito.per_tipo } });
+  }
+  return c.json(esito);
+});
+
 hrRoutes.post('/osti/sync-ora', requireManage('hr'), async (c) => {
   const user = c.get('user');
   if (isOstiSyncRunning()) throw new HTTPException(409, { message: 'Sync Osti già in corso: riprova tra qualche minuto' });
