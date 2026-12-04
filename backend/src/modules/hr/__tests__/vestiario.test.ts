@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { parseCapoHeader, parseTaglia, parseSiNo, isGiletHeader, buildImportPlan, dataConsegnaValida, type EmpLite } from '../vestiario.js';
+import { parseCapoHeader, parseTaglia, parseSiNo, isGiletHeader, buildImportPlan, dataConsegnaValida, modificaTagliaSchema, type EmpLite } from '../vestiario.js';
+
+describe('modificaTagliaSchema (cambio manuale della taglia)', () => {
+  it('accetta una taglia valida e null (toglie la taglia)', () => {
+    expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2, taglia: 'XL' }).success).toBe(true);
+    expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2, taglia: null }).success).toBe(true);
+  });
+  it('rifiuta taglie inventate, vuote o id non validi', () => {
+    expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2, taglia: '6XL' }).success).toBe(false);
+    expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2, taglia: '' }).success).toBe(false);
+    expect(modificaTagliaSchema.safeParse({ employee_id: 0, capo_id: 2, taglia: 'M' }).success).toBe(false);
+    expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2 }).success).toBe(false);
+  });
+});
 
 describe('parseCapoHeader', () => {
   it('separa nome e colore tra parentesi', () => {

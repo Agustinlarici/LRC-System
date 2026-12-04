@@ -1,8 +1,17 @@
 // Vestiario per capo: parser dell'Excel di import (intestazioni «CAPO (COLORE)», celle con la taglia).
 // Funzioni pure, senza accesso al DB, così si possono provare con i test.
 
+import { z } from 'zod';
+
 export const TAGLIE = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL'] as const;
 export type Taglia = typeof TAGLIE[number];
+
+// Cambio manuale della taglia di una persona per un capo (null = nessuna taglia)
+export const modificaTagliaSchema = z.object({
+  employee_id: z.number().int().positive(),
+  capo_id:     z.number().int().positive(),
+  taglia:      z.enum(TAGLIE).nullable(),
+});
 
 const ALIAS: Record<string, Taglia> = { '2XL': 'XXL', 'XXXL': '3XL' };
 

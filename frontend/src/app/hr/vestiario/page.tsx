@@ -17,7 +17,7 @@ const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
   : (process.env.INTERNAL_API_URL ?? 'http://backend:3001');
 
-const TABS = ['capi', 'elenco', 'consegne'] as const;
+const TABS = ['capi', 'persone'] as const;
 type Tab = typeof TABS[number];
 
 type Dividi = '' | 'funzione' | 'responsabile';
@@ -25,7 +25,7 @@ const SENZA_FUNZIONE = 'Senza funzione';
 const SENZA_RESP = 'Senza responsabile';
 type Consegna = { employee_id: number; consegnato_il: string; giorni: number };
 type StatoConsegna = '' | 'consegnato' | 'da_consegnare';
-type OrdineConsegne = 'vecchie' | 'recenti' | 'nome';
+type OrdinePersone = 'nome' | 'funzione' | 'vecchie' | 'recenti';
 
 // Data di oggi «YYYY-MM-DD» nel fuso del browser
 function oggi() {
@@ -33,6 +33,8 @@ function oggi() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 const fmtData = (iso: string) => iso.split('-').reverse().join('/');
+// Minuscolo e senza accenti, per cercare «mario rossi» o «rossi mario» allo stesso modo
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 const LETTER_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL'];
 
@@ -59,7 +61,8 @@ export default function VestiarioPage() {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [dataSel, setDataSel] = useState(oggi);
   const [statoSel, setStatoSel] = useState<StatoConsegna>('');
-  const [ordine, setOrdine] = useState<OrdineConsegne>('vecchie');
+  const [ordine, setOrdine] = useState<OrdinePersone>('nome');
+  const [cerca, setCerca] = useState('');
   const [minGiorni, setMinGiorni] = useState('');
   const [saving, setSaving] = useState(false);
   const [errore, setErrore] = useState('');
@@ -150,42 +153,49 @@ export default function VestiarioPage() {
   const tagliaOf = useMemo(() => new Map(taglie.map(t => [`${t.employee_id}:${t.capo_id}`, t.taglia])), [taglie]);
   const nSenzaTaglie = useMemo(() => rows.filter(e => !capi.some(k => tagliaOf.has(`${e.id}:${k.id}`))).length, [rows, capi, tagliaOf]);
 
-  const elenco = useMemo(
-    () => [...rows].sort((a, b) => funzioneOf(a).localeCompare(funzioneOf(b)) || a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome)),
-    [rows],
-  );
-
   // Consegna del vestiario: una data per dipendente
   const consegnaOf = useMemo(() => new Map(consegne.map(c => [c.employee_id, c])), [consegne]);
   const minG = minGiorni.trim() === '' ? null : Math.max(0, parseInt(minGiorni, 10) || 0);
 
-  const righeConsegne = useMemo(() => {
+  const perNome = (a: HrEmployee, b: HrEmployee) => a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome);
+  const elenco = useMemo(
+    () => [...rows].sort((a, b) => funzioneOf(a).localeCompare(funzioneOf(b)) || perNome(a, b)),
+    [rows],
+  );
+
+  // Elenco unico: persone, taglie e consegna, con i filtri (nome, stato, giorni) e l'ordine scelto
+  const righePersone = useMemo(() => {
+    const parole = norm(cerca).split(/\s+/).filter(Boolean);
     const list = rows.filter(e => {
       const c = consegnaOf.get(e.id);
+      if (parole.length) {
+        const nomeCompleto = norm(`${e.cognome} ${e.nome}`);
+        if (!parole.every(p => nomeCompleto.includes(p))) return false;
+      }
       if (statoSel === 'consegnato' && !c) return false;
       if (statoSel === 'da_consegnare' && c) return false;
       if (minG != null && (!c || c.giorni < minG)) return false;
       return true;
     });
-    const nome = (a: HrEmployee, b: HrEmployee) => a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome);
     return list.sort((a, b) => {
-      if (ordine === 'nome') return nome(a, b);
+      if (ordine === 'nome') return perNome(a, b);
+      if (ordine === 'funzione') return funzioneOf(a).localeCompare(funzioneOf(b)) || perNome(a, b);
       const ga = consegnaOf.get(a.id)?.giorni, gb = consegnaOf.get(b.id)?.giorni;
       // chi non ha ancora ricevuto nulla va in fondo, in entrambi gli ordini
-      if (ga == null || gb == null) return ga == null && gb == null ? nome(a, b) : ga == null ? 1 : -1;
-      return (ordine === 'vecchie' ? gb - ga : ga - gb) || nome(a, b);
+      if (ga == null || gb == null) return ga == null && gb == null ? perNome(a, b) : ga == null ? 1 : -1;
+      return (ordine === 'vecchie' ? gb - ga : ga - gb) || perNome(a, b);
     });
-  }, [rows, consegnaOf, statoSel, minG, ordine]);
+  }, [rows, consegnaOf, cerca, statoSel, minG, ordine]);
 
-  const nConsegnati = useMemo(() => rows.filter(e => consegnaOf.has(e.id)).length, [rows, consegnaOf]);
-  const selVisibili = righeConsegne.filter(e => sel.has(e.id));
-  const tuttiSel = righeConsegne.length > 0 && selVisibili.length === righeConsegne.length;
+  const nConsegnati = useMemo(() => righePersone.filter(e => consegnaOf.has(e.id)).length, [righePersone, consegnaOf]);
+  const selVisibili = righePersone.filter(e => sel.has(e.id));
+  const tuttiSel = righePersone.length > 0 && selVisibili.length === righePersone.length;
 
   function toggleSel(id: number) {
     setSel(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
   function toggleTutti() {
-    setSel(tuttiSel ? new Set() : new Set(righeConsegne.map(e => e.id)));
+    setSel(tuttiSel ? new Set() : new Set(righePersone.map(e => e.id)));
   }
 
   async function azioneConsegna(annulla: boolean) {
@@ -200,6 +210,23 @@ export default function VestiarioPage() {
     } catch (e) {
       setErrore(e instanceof Error ? e.message : 'Operazione non riuscita');
     } finally { setSaving(false); }
+  }
+
+  // Cambio manuale della taglia (vuoto = nessuna taglia): si vede subito, si rimette a posto se il salvataggio fallisce
+  async function salvaTaglia(employeeId: number, capoId: number, valore: string) {
+    const taglia = valore || null;
+    const prima = taglie;
+    setErrore('');
+    setTaglie(prev => {
+      const resto = prev.filter(t => !(t.employee_id === employeeId && t.capo_id === capoId));
+      return taglia ? [...resto, { employee_id: employeeId, capo_id: capoId, taglia }] : resto;
+    });
+    try {
+      await api.put('/api/hr/vestiario/taglie', { employee_id: employeeId, capo_id: capoId, taglia });
+    } catch (e) {
+      setTaglie(prima);
+      setErrore(e instanceof Error ? e.message : 'Taglia non salvata');
+    }
   }
 
   function exportExcel() {
@@ -220,6 +247,9 @@ export default function VestiarioPage() {
       const r: Record<string, string> = { Cognome: e.cognome, Nome: e.nome, Matricola: e.matricola ?? '', Funzione: e.funzione_aziendale ?? '', Responsabile: respOf(e) === SENZA_RESP ? '' : respOf(e) };
       r.Gilet = gilet.has(e.id) ? 'SI' : '';
       for (const k of capi) r[k.colore ? `${k.nome} (${k.colore})` : k.nome] = tagliaOf.get(`${e.id}:${k.id}`) ?? '';
+      const c = consegnaOf.get(e.id);
+      r['Consegnato il'] = c ? fmtData(c.consegnato_il) : '';
+      r.Giorni = c ? String(c.giorni) : '';
       return r;
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(persone), 'Elenco');
@@ -259,9 +289,13 @@ export default function VestiarioPage() {
             <label className="label">Responsabile</label>
             <MultiSelectDropdown options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
           </div>
-          {tab === 'consegne' && (<>
-            <div className="w-48">
-              <label className="label">Stato</label>
+          {tab === 'persone' && (<>
+            <div className="w-56">
+              <label className="label">Nome o cognome</label>
+              <input type="search" className="input" value={cerca} onChange={e => setCerca(e.target.value)} placeholder="es. rossi mario" />
+            </div>
+            <div className="w-44">
+              <label className="label">Stato consegna</label>
               <select className="input" value={statoSel} onChange={e => setStatoSel(e.target.value as StatoConsegna)}>
                 <option value="">Tutti</option>
                 <option value="consegnato">Consegnato</option>
@@ -274,10 +308,11 @@ export default function VestiarioPage() {
             </div>
             <div className="w-52">
               <label className="label">Ordina per</label>
-              <select className="input" value={ordine} onChange={e => setOrdine(e.target.value as OrdineConsegne)}>
+              <select className="input" value={ordine} onChange={e => setOrdine(e.target.value as OrdinePersone)}>
+                <option value="nome">Cognome</option>
+                <option value="funzione">Funzione</option>
                 <option value="vecchie">Consegna più vecchia</option>
                 <option value="recenti">Consegna più recente</option>
-                <option value="nome">Cognome</option>
               </select>
             </div>
           </>)}
@@ -293,13 +328,13 @@ export default function VestiarioPage() {
           )}
         </div>
         <p className="text-sm text-muted">
-          {rows.length} {rows.length === 1 ? 'persona' : 'persone'}
-          {tab === 'consegne' && <> · {nConsegnati} con vestiario consegnato · {rows.length - nConsegnati} da consegnare</>}
+          {tab === 'persone' ? righePersone.length : rows.length} {(tab === 'persone' ? righePersone.length : rows.length) === 1 ? 'persona' : 'persone'}
+          {tab === 'persone' && <> · {nConsegnati} con vestiario consegnato · {righePersone.length - nConsegnati} da consegnare</>}
           {capi.length > 0 && nSenzaTaglie > 0 && <> · <span className="text-warning">{nSenzaTaglie} senza nessuna taglia</span></>}
         </p>
       </div>
 
-      <Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ capi: 'Da ordinare', elenco: 'Elenco persone', consegne: 'Vestiario consegnato' }} />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ capi: 'Da ordinare', persone: 'Persone e consegne' }} />
 
       {loading ? (
         <SkeletonTable rows={6} cols={5} />
@@ -351,7 +386,7 @@ export default function VestiarioPage() {
             ))}
           </div>
         )
-      ) : tab === 'consegne' ? (
+      ) : (
         <div className="card overflow-x-auto !p-0">
           {manage && (
             <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
@@ -368,7 +403,7 @@ export default function VestiarioPage() {
               {errore && <span className="text-sm text-danger">{errore}</span>}
             </div>
           )}
-          {righeConsegne.length === 0 ? (
+          {righePersone.length === 0 ? (
             <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone." />
           ) : (
             <table className="w-full text-sm">
@@ -382,12 +417,14 @@ export default function VestiarioPage() {
                   <th className="px-4 py-2 font-medium">Dipendente</th>
                   <th className="px-3 py-2 font-medium">Funzione</th>
                   <th className="px-3 py-2 font-medium">Responsabile</th>
+                  <th className="px-3 py-2 font-medium">Gilet</th>
+                  {capi.map(k => <th key={k.id} className="px-3 py-2 font-medium">{k.nome}{k.colore && <span className="block text-[10px] normal-case tracking-normal">{k.colore}</span>}</th>)}
                   <th className="px-3 py-2 font-medium">Consegnato il</th>
                   <th className="px-3 py-2 text-right font-medium">Giorni</th>
                 </tr>
               </thead>
               <tbody>
-                {righeConsegne.map(e => {
+                {righePersone.map(e => {
                   const c = consegnaOf.get(e.id);
                   return (
                     <tr key={e.id} className="border-b border-line last:border-0 hover:bg-stone-50">
@@ -401,6 +438,24 @@ export default function VestiarioPage() {
                       </td>
                       <td className="px-3 py-2">{e.funzione_aziendale ?? '—'}</td>
                       <td className="px-3 py-2">{respOf(e) === SENZA_RESP ? '—' : respOf(e)}</td>
+                      <td className="px-3 py-2">{gilet.has(e.id) ? 'SI' : <span className="text-stone-300">·</span>}</td>
+                      {capi.map(k => {
+                        const taglia = tagliaOf.get(`${e.id}:${k.id}`) ?? '';
+                        return (
+                          <td key={k.id} className="px-3 py-2">
+                            {manage ? (
+                              <select
+                                className="input !w-20 !px-2 !py-1 text-sm" value={taglia}
+                                aria-label={`Taglia ${k.nome} ${k.colore} di ${e.cognome} ${e.nome}`}
+                                onChange={ev => void salvaTaglia(e.id, k.id, ev.target.value)}
+                              >
+                                <option value="">—</option>
+                                {LETTER_ORDER.map(t => <option key={t} value={t}>{t}</option>)}
+                              </select>
+                            ) : (taglia || <span className="text-stone-300">·</span>)}
+                          </td>
+                        );
+                      })}
                       <td className="px-3 py-2">{c ? fmtData(c.consegnato_il) : <span className="text-warning">Da consegnare</span>}</td>
                       <td className="px-3 py-2 text-right font-semibold tabular-nums text-ink-900">{c ? c.giorni : <span className="text-stone-300">·</span>}</td>
                     </tr>
@@ -409,35 +464,6 @@ export default function VestiarioPage() {
               </tbody>
             </table>
           )}
-        </div>
-      ) : (
-        <div className="card overflow-x-auto !p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
-                <th className="px-4 py-2 font-medium">Dipendente</th>
-                <th className="px-3 py-2 font-medium">Funzione</th>
-                <th className="px-3 py-2 font-medium">Responsabile</th>
-                <th className="px-3 py-2 font-medium">Gilet</th>
-                {capi.map(k => <th key={k.id} className="px-3 py-2 font-medium">{k.nome}{k.colore && <span className="block text-[10px] normal-case tracking-normal">{k.colore}</span>}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {elenco.map(e => (
-                <tr key={e.id} className="border-b border-line last:border-0 hover:bg-stone-50">
-                  <td className="px-4 py-2">
-                    <Link href={`/hr/dipendenti/${e.id}`} className="font-medium text-ink-900 hover:text-accent-ink">{e.cognome} {e.nome}</Link>
-                  </td>
-                  <td className="px-3 py-2">{e.funzione_aziendale ?? '—'}</td>
-                  <td className="px-3 py-2">{respOf(e) === SENZA_RESP ? '—' : respOf(e)}</td>
-                  <td className="px-3 py-2">{gilet.has(e.id) ? 'SI' : <span className="text-stone-300">·</span>}</td>
-                  {capi.map(k => (
-                    <td key={k.id} className="px-3 py-2">{tagliaOf.get(`${e.id}:${k.id}`) ?? <span className="text-stone-300">·</span>}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       )}
       {modal === 'import' && <ImportCapiModal onClose={() => setModal(null)} onDone={() => { setModal(null); void loadCapi(); }} />}
