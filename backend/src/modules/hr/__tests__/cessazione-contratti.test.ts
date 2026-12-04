@@ -211,12 +211,13 @@ describe('sync Osti: contratti', () => {
 
 describe('registraContratto', () => {
   // tx simulato: risponde per tipo di query
-  const mkTx = (r: { update?: unknown[]; insert?: unknown[] }) => {
+  const mkTx = (r: { update?: unknown[]; insert?: unknown[]; corretto?: unknown[] }) => {
     const log: string[] = [];
     const tx: any = (a: any) => {
       const text = a.join('?');
       log.push(text);
       if (text.includes('UPDATE hr_employee_contract SET data_fine')) return Promise.resolve(r.update ?? []);
+      if (text.includes('WITH vecchio')) return Promise.resolve(r.corretto ?? []);
       if (text.includes('INSERT INTO hr_employee_contract')) return Promise.resolve(r.insert ?? []);
       return Promise.resolve([]);
     };
@@ -239,6 +240,22 @@ describe('registraContratto', () => {
     expect(r).toBe(true);
     expect(has(log, 'UPDATE hr_employee_event SET end_date')).toBe(true);
     expect(has(log, 'DELETE FROM hr_employee_contract')).toBe(true);   // tolto l'eventuale doppione aperto
+  });
+
+  it('stesso inizio, fine corretta in Osti (A→B diventa A→C): si aggiorna la riga, la cessazione vecchia si sposta', async () => {
+    const { tx, log } = mkTx({ corretto: [{ prima: '2024-06-30' }], insert: [] });   // l'INSERT va in conflitto con la riga appena aggiornata
+    const r = await registraContratto(tx, 1, { matricola: null, qualifica: null, tipo: 'STR', inizio: '2024-01-01', fine: '2024-12-31' }, user, oggi, 'Contratto Osti');
+    expect(r).toBe(true);
+    expect(has(log, 'WITH vecchio')).toBe(true);
+    expect(has(log, 'UPDATE hr_employee_event SET end_date')).toBe(true);                // assunzione: fine aggiornata
+    expect(has(log, "DELETE FROM hr_employee_event")).toBe(true);                        // cessazione alla vecchia fine tolta
+    expect(log.filter(t => t.includes('INSERT INTO hr_employee_event') && t.includes('NOT EXISTS'))).toHaveLength(2);   // assunzione (già c'è) e cessazione alla nuova fine
+  });
+
+  it('nessun contratto con lo stesso inizio e fine diversa: nessuna correzione, nessun DELETE di eventi', async () => {
+    const { tx, log } = mkTx({ insert: [{ id: 1 }] });
+    await registraContratto(tx, 1, { matricola: null, qualifica: null, tipo: 'STR', inizio: '2024-01-01', fine: '2024-12-31' }, user, oggi, 'Contratto Osti');
+    expect(has(log, 'DELETE FROM hr_employee_event')).toBe(false);
   });
 
   it('contratto già presente e invariato: false, nessun evento', async () => {

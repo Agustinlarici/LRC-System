@@ -64,6 +64,24 @@ export async function registraContratto(
         AND EXISTS (SELECT 1 FROM hr_employee_contract x
                     WHERE x.employee_id = ${employeeId} AND x.data_inizio = ${r.inizio}::date AND x.data_fine = ${r.fine}::date)`;
   }
+  // Stesso inizio ma fine diversa (Osti ha corretto la data di fine: A→B diventa A→C): è lo stesso contratto,
+  // si aggiorna la riga esistente invece di aggiungerne una seconda (i giorni si conterebbero due volte).
+  let fineVecchia: string | null = null;
+  if (r.fine && !chiuso) {
+    const [corr] = await tx<{ prima: string }[]>`
+      WITH vecchio AS (
+        SELECT id, data_fine FROM hr_employee_contract
+        WHERE employee_id = ${employeeId} AND data_inizio = ${r.inizio}::date
+          AND data_fine IS NOT NULL AND data_fine <> ${r.fine}::date
+          AND NOT EXISTS (SELECT 1 FROM hr_employee_contract x
+                          WHERE x.employee_id = ${employeeId} AND x.data_inizio = ${r.inizio}::date AND x.data_fine = ${r.fine}::date)
+        ORDER BY id LIMIT 1 FOR UPDATE
+      )
+      UPDATE hr_employee_contract k SET data_fine = ${r.fine}::date, tipo = COALESCE(k.tipo, ${r.tipo})
+      FROM vecchio WHERE k.id = vecchio.id
+      RETURNING vecchio.data_fine::text AS prima`;
+    if (corr) { chiuso = true; fineVecchia = corr.prima; }
+  }
   const [ins] = await tx<{ id: number }[]>`
     INSERT INTO hr_employee_contract (employee_id, matricola, qualifica, data_inizio, data_fine, tipo)
     VALUES (${employeeId}, ${r.matricola}, ${r.qualifica}, ${r.inizio}, ${r.fine}, ${r.tipo})
@@ -84,7 +102,15 @@ export async function registraContratto(
     // L'assunzione registrata prima senza fine (contratto aperto) ora ha la sua data di fine
     await tx`
       UPDATE hr_employee_event SET end_date = ${r.fine}::date
-      WHERE employee_id = ${employeeId} AND event_type = 'assunzione' AND event_date = ${r.inizio}::date AND end_date IS NULL`;
+      WHERE employee_id = ${employeeId} AND event_type = 'assunzione' AND event_date = ${r.inizio}::date
+        AND (end_date IS NULL OR end_date = ${fineVecchia}::date)`;
+  }
+  if (fineVecchia) {
+    // La cessazione che questo contratto aveva generato alla vecchia fine non vale più (quella giusta si crea sotto, se già trascorsa)
+    await tx`
+      DELETE FROM hr_employee_event
+      WHERE employee_id = ${employeeId} AND event_type = 'cessazione' AND event_date = ${fineVecchia}::date
+        AND note LIKE 'Fine contratto%'`;
   }
   await tx`
     INSERT INTO hr_employee_event (employee_id, event_type, event_date, end_date, to_value, note, created_by_user_id, created_by_name)
