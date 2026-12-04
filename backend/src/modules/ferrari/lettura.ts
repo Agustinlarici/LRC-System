@@ -7,7 +7,7 @@ import { MAX_REGOLE_LETTURA, type RegolaLettura, type RegolaLetturaInput } from 
 
 export async function leggiRegoleLettura(): Promise<RegolaLettura[]> {
   const righe = await db<(Omit<RegolaLettura, 'id'> & { id: string })[]>`
-    SELECT id, nome, attiva, modello, passi, legge, componenti, su_scheda, su_ordine FROM ferrari_lettura_regola ORDER BY ordine, id`;
+    SELECT id, nome, attiva, modello, passi, allora, altrimenti, su_scheda, su_ordine FROM ferrari_lettura_regola ORDER BY ordine, id`;
   return righe.map(r => ({ ...r, id: Number(r.id) }));
 }
 
@@ -19,8 +19,8 @@ export async function salvaRegoleLettura(user: Utente, regole: RegolaLetturaInpu
     await tx`DELETE FROM ferrari_lettura_regola`;
     for (const [i, r] of regole.entries()) {
       await tx`
-        INSERT INTO ferrari_lettura_regola (ordine, nome, attiva, modello, passi, legge, componenti, su_scheda, su_ordine, creato_da)
-        VALUES (${i}, ${r.nome}, ${r.attiva}, ${r.modello}, ${tx.json(r.passi as never)}, ${r.legge}, ${tx.json(r.componenti as never)},
+        INSERT INTO ferrari_lettura_regola (ordine, nome, attiva, modello, passi, allora, altrimenti, su_scheda, su_ordine, creato_da)
+        VALUES (${i}, ${r.nome}, ${r.attiva}, ${r.modello}, ${tx.json(r.passi as never)}, ${tx.json(r.allora as never)}, ${r.altrimenti ? tx.json(r.altrimenti as never) : null},
                 ${r.su_scheda}, ${r.su_ordine}, ${user.username})`;
     }
     await audit(tx, user, 'lettura.salvate', 'lettura', null, { regole: regole.length });

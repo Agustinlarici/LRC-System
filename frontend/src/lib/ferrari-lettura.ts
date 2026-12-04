@@ -6,12 +6,17 @@ export interface Passo { cerca: string[]; finestra: number | null }
 
 export interface RegolaLettura {
   id?: number; nome: string; attiva: boolean; modello: string;
-  passi: Passo[]; legge: number | null; componenti: string[]; su_scheda: boolean; su_ordine: boolean;
+  passi: Passo[];
+  /** Se la sequenza si trova: aggiungi ai componenti la parola letta (passo 1-3, null = l'ultima) oppure un testo fisso. */
+  allora: { componenti: string[]; valore: { tipo: 'letta'; passo: number | null } | { tipo: 'fisso'; testo: string } };
+  /** Se la PRIMA parola non c'e': aggiungi ai componenti un testo fisso (null = non fare niente). */
+  altrimenti: { componenti: string[]; testo: string } | null;
+  su_scheda: boolean; su_ordine: boolean;
 }
 
 export const letturaApi = {
   elenco: () => api.get<{ regole: RegolaLettura[] }>('/api/ferrari/lettura/regole'),
-  salva: (regole: RegolaLettura[]) => api.put<{ regole: RegolaLettura[] }>('/api/ferrari/lettura/regole', { regole: regole.map(r => ({ nome: r.nome, attiva: r.attiva, modello: r.modello, passi: r.passi, legge: r.legge, componenti: r.componenti, su_scheda: r.su_scheda, su_ordine: r.su_ordine })) }),
+  salva: (regole: RegolaLettura[]) => api.put<{ regole: RegolaLettura[] }>('/api/ferrari/lettura/regole', { regole: regole.map(r => ({ nome: r.nome, attiva: r.attiva, modello: r.modello, passi: r.passi, allora: r.allora, altrimenti: r.altrimenti, su_scheda: r.su_scheda, su_ordine: r.su_ordine })) }),
 };
 
 // Valori: «come si scrive» → «valore unico», per gruppo (es. COLORI). Nelle regole si cerca con «@COLORI».

@@ -6,13 +6,19 @@ import { letturaApi, MAX_PASSI, type Passo, type RegolaLettura } from '@/lib/fer
 import { Errore } from '@/components/ferrari/Comuni';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 
-// Regole di lettura: una riga = una regola, come in fatturazione. Fino a 3 parole da cercare una dopo l'altra (ognuna con la sua
-// distanza), quale parola si legge e a quali componenti si aggiunge. Le stesse regole leggono la scheda e la descrizione degli ordini:
+// Regole di lettura: una riga = una regola. CERCA: fino a 3 parole una dopo l'altra, ognuna con la sua distanza (come in fatturazione).
+// ALLORA (se si trova): aggiungi ai componenti la parola letta o un testo fisso. ALTRIMENTI (se non c'e' la prima parola): un testo fisso.
+// Le stesse regole leggono la scheda e la descrizione degli ordini:
 // «Scheda» e «Ordine» dicono dove vale ognuna. Nella scheda, se la prima parola e' la sigla di una riga, il resto si legge nelle celle
 // di quella riga (senza distanza); la distanza vale per il testo libero e per la descrizione degli ordini.
 
-interface Forma { nome: string; modello: string; c: string[]; d: string[]; legge: string; componenti: string; su_scheda: boolean; su_ordine: boolean }
-const VUOTA: Forma = { nome: '', modello: '*', c: ['', '', ''], d: ['', '', ''], legge: '', componenti: '', su_scheda: true, su_ordine: true };
+interface Forma {
+  nome: string; modello: string; c: string[]; d: string[];
+  aComp: string; cosa: string; testo: string;              // cosa: 'ultima' | '1' | '2' | '3' | 'fisso'
+  elseComp: string; elseTesto: string;
+  su_scheda: boolean; su_ordine: boolean;
+}
+const VUOTA: Forma = { nome: '', modello: '*', c: ['', '', ''], d: ['', '', ''], aComp: '', cosa: 'ultima', testo: '', elseComp: '', elseTesto: '', su_scheda: true, su_ordine: true };
 type Riga = RegolaLettura & { k: number };
 let contatore = 0;
 
@@ -23,27 +29,49 @@ const impronta = (rs: Riga[]) => JSON.stringify(rs.map(r => ({ ...r, k: undefine
 function formaDa(r: RegolaLettura): Forma {
   const c = (i: number) => r.passi[i]?.cerca.join(', ') ?? '';
   const d = (i: number) => (r.passi[i]?.finestra != null ? String(r.passi[i]!.finestra) : '');
-  return { nome: r.nome, modello: r.modello, c: [c(0), c(1), c(2)], d: [d(0), d(1), d(2)], legge: r.legge ? String(r.legge) : '', componenti: r.componenti.join(', '), su_scheda: r.su_scheda, su_ordine: r.su_ordine };
+  const v = r.allora.valore;
+  return {
+    nome: r.nome, modello: r.modello, c: [c(0), c(1), c(2)], d: [d(0), d(1), d(2)],
+    aComp: r.allora.componenti.join(', '), cosa: v.tipo === 'fisso' ? 'fisso' : v.passo ? String(v.passo) : 'ultima', testo: v.tipo === 'fisso' ? v.testo : '',
+    elseComp: r.altrimenti?.componenti.join(', ') ?? '', elseTesto: r.altrimenti?.testo ?? '', su_scheda: r.su_scheda, su_ordine: r.su_ordine,
+  };
 }
+
+const elenco = (t: string) => [...new Set(t.split(',').map(x => x.trim()).filter(Boolean))];
 
 /** La regola da salvare, o un messaggio d'errore. Le colonne vuote si compattano: ogni parola porta con se' la sua distanza. */
 function regolaDa(f: Forma, attiva: boolean): { regola: RegolaLettura } | { errore: string } {
   const colonne = Array.from({ length: MAX_PASSI }, (_, i) => i).filter(i => parole(f.c[i]!).length > 0);
   if (colonne.length === 0) return { errore: 'Indica almeno una parola da cercare' };
   if (!f.nome.trim()) return { errore: 'Dai un nome alla regola' };
-  const componenti = [...new Set(f.componenti.split(',').map(s => s.trim()).filter(Boolean))];
-  if (componenti.length === 0) return { errore: 'Indica almeno un componente' };
+  const aComp = elenco(f.aComp);
+  if (aComp.length === 0) return { errore: 'ALLORA: indica almeno un componente' };
   if (!f.su_scheda && !f.su_ordine) return { errore: 'La regola deve valere per la scheda o per l\'ordine' };
-  const passi: Passo[] = colonne.map(i => ({ cerca: parole(f.c[i]!), finestra: distanza(f.d[i]!) }));
-  let legge: number | null = null;
-  if (f.legge) {
-    const pos = colonne.indexOf(parseInt(f.legge, 10) - 1);
+  let valore: RegolaLettura['allora']['valore'];
+  if (f.cosa === 'fisso') {
+    if (!f.testo.trim()) return { errore: 'ALLORA: scrivi il testo da aggiungere' };
+    valore = { tipo: 'fisso', testo: f.testo.trim() };
+  } else if (f.cosa === 'ultima') valore = { tipo: 'letta', passo: null };
+  else {
+    const pos = colonne.indexOf(parseInt(f.cosa, 10) - 1);
     if (pos < 0) return { errore: 'La parola da leggere deve essere una colonna compilata' };
-    legge = pos + 1;
+    valore = { tipo: 'letta', passo: pos + 1 };
   }
-  return { regola: { nome: f.nome.trim(), attiva, modello: f.modello || '*', passi, legge, componenti, su_scheda: f.su_scheda, su_ordine: f.su_ordine } };
+  const eComp = elenco(f.elseComp);
+  if ((eComp.length > 0) !== (f.elseTesto.trim() !== '')) return { errore: 'ALTRIMENTI: servono il componente e il testo (o lasciali vuoti)' };
+  const passi: Passo[] = colonne.map(i => ({ cerca: parole(f.c[i]!), finestra: distanza(f.d[i]!) }));
+  return {
+    regola: {
+      nome: f.nome.trim(), attiva, modello: f.modello || '*', passi, allora: { componenti: aComp, valore },
+      altrimenti: eComp.length > 0 ? { componenti: eComp, testo: f.elseTesto.trim() } : null, su_scheda: f.su_scheda, su_ordine: f.su_ordine,
+    },
+  };
 }
 
+const descriviValore = (r: RegolaLettura) => {
+  const v = r.allora.valore;
+  return v.tipo === 'fisso' ? `«${v.testo}»` : v.passo ? `la parola di Cerca ${v.passo}` : 'la parola letta (l\'ultima)';
+};
 const testoPasso = (p?: Passo) => (p ? `${p.finestra != null ? `≤${p.finestra} · ` : ''}${p.cerca.join(', ')}` : '');
 
 export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
@@ -70,10 +98,10 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
   }, [imposta]);
 
   const sporca = righe !== null && impronta(righe) !== salvate;
-  const nomiComp = useMemo(() => [...new Set([...componenti, ...(righe ?? []).flatMap(r => r.componenti)])], [componenti, righe]);
+  const nomiComp = useMemo(() => [...new Set([...componenti, ...(righe ?? []).flatMap(r => [...r.allora.componenti, ...(r.altrimenti?.componenti ?? [])])])], [componenti, righe]);
   const visibili = useMemo(() => {
     const t = fTesto.trim().toLowerCase();
-    return (righe ?? []).filter(r => !t || `${r.nome} ${r.passi.flatMap(p => p.cerca).join(' ')} ${r.componenti.join(' ')}`.toLowerCase().includes(t));
+    return (righe ?? []).filter(r => !t || `${r.nome} ${r.passi.flatMap(p => p.cerca).join(' ')} ${r.allora.componenti.join(' ')} ${r.altrimenti?.componenti.join(' ') ?? ''}`.toLowerCase().includes(t));
   }, [righe, fTesto]);
 
   const set = (p: Partial<Forma>) => setNuova(f => ({ ...f, ...p }));
@@ -105,10 +133,11 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
   const cell = 'input !px-1.5 !py-1 !text-xs';
   const nd = <span className="text-stone-300">–</span>;
   const colonne = Array.from({ length: MAX_PASSI }, (_, i) => i);
-  const selLegge = (v: string, on: (v: string) => void, cls: string) => (
-    <select className={cls} value={v} onChange={e => on(e.target.value)} aria-label="Parola da leggere" title="Quale parola trovata si aggiunge al componente">
-      <option value="">Legge: l&apos;ultima</option>
-      {colonne.map(i => <option key={i} value={String(i + 1)}>Legge: Cerca {i + 1}</option>)}
+  const selCosa = (v: string, on: (v: string) => void, cls: string) => (
+    <select className={cls} value={v} onChange={e => on(e.target.value)} aria-label="Cosa aggiungere" title="Cosa si aggiunge al componente se la sequenza si trova">
+      <option value="ultima">la parola letta (l&apos;ultima)</option>
+      {colonne.map(i => <option key={i} value={String(i + 1)}>la parola di Cerca {i + 1}</option>)}
+      <option value="fisso">un testo fisso</option>
     </select>
   );
   const dove = (su_scheda: boolean, su_ordine: boolean, on: (p: { su_scheda?: boolean; su_ordine?: boolean }) => void) => (
@@ -127,8 +156,9 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
       {puoModificare && (
         <div className="space-y-3 rounded-card border border-line bg-white p-4">
           <p className="text-xs text-muted">
-            Una regola = fino a 3 parole da cercare una dopo l&apos;altra + i componenti a cui aggiungere la parola letta. Se una parola non c&apos;è, la regola non fa nulla.
-            Parole separate da virgola = alternative; <span className="font-mono">@COLORI</span> = tutti i modi di scrivere di quel gruppo (solapa Valori).
+            <b>Cerca</b>: fino a 3 parole una dopo l&apos;altra (parole separate da virgola = alternative; <span className="font-mono">@COLORI</span> = tutti i modi di scrivere di quel gruppo, solapa Valori).
+            <b> Allora</b>: se la sequenza si trova, aggiungi ai componenti la parola letta o un testo fisso.
+            <b> Altrimenti</b>: se la <u>prima</u> parola non c&apos;è, aggiungi un testo fisso. Se la prima c&apos;è ma il resto non si legge non scatta niente: lo guarda una persona.
             Nella scheda, se la prima parola è la sigla di una riga, il resto si legge nelle celle di quella riga. La distanza (entro quanti caratteri) vale per il testo libero e per gli ordini; vuota = ovunque.
           </p>
           <div className="grid gap-2 md:grid-cols-3">
@@ -140,10 +170,22 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
               </div>
             ))}
           </div>
-          <div className="grid gap-2 md:grid-cols-[2fr_2fr_1fr_1fr]">
+          <div className="grid gap-2 md:grid-cols-[4rem_2fr_2fr_2fr] md:items-center">
+            <span className="text-xs font-semibold text-ink-700">Allora</span>
+            <input className="input" list="componenti-lettura" value={nuova.aComp} onChange={e => set({ aComp: e.target.value })} placeholder="Aggiungi a (componenti, separati da virgola)" aria-label="Allora: componenti" />
+            {selCosa(nuova.cosa, v => set({ cosa: v }), 'input')}
+            {nuova.cosa === 'fisso'
+              ? <input className="input" value={nuova.testo} onChange={e => set({ testo: e.target.value })} placeholder="Testo da aggiungere" aria-label="Allora: testo" />
+              : <span className="text-xs text-muted">se la sequenza si trova</span>}
+          </div>
+          <div className="grid gap-2 md:grid-cols-[4rem_2fr_2fr_2fr] md:items-center">
+            <span className="text-xs font-semibold text-ink-700">Altrimenti</span>
+            <input className="input" list="componenti-lettura" value={nuova.elseComp} onChange={e => set({ elseComp: e.target.value })} placeholder="Aggiungi a (vuoto = niente)" aria-label="Altrimenti: componenti" />
+            <input className="input" value={nuova.elseTesto} onChange={e => set({ elseTesto: e.target.value })} placeholder="Testo da aggiungere (es. Standard)" aria-label="Altrimenti: testo" />
+            <span className="text-xs text-muted">se la prima parola non c&apos;è</span>
+          </div>
+          <div className="grid gap-2 md:grid-cols-[2fr_1fr]">
             <input className="input" value={nuova.nome} onChange={e => set({ nome: e.target.value })} placeholder="Nome (es. Colore paraurti)" aria-label="Nome" />
-            <input className="input" list="componenti-lettura" value={nuova.componenti} onChange={e => set({ componenti: e.target.value })} placeholder="Aggiungi a (componenti, separati da virgola)" aria-label="Componenti" />
-            {selLegge(nuova.legge, v => set({ legge: v }), 'input')}
             <select className="input" value={nuova.modello} onChange={e => set({ modello: e.target.value })} aria-label="Modello">
               <option value="*">Tutti i modelli</option>
               {modelli.map(m => <option key={m} value={m}>{m}</option>)}
@@ -174,14 +216,15 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
             <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
               <th className="px-4 py-2.5 text-left font-medium">Nome</th>
               {colonne.map(i => <th key={i} className="px-4 py-2.5 text-left font-medium">Cerca {i + 1}</th>)}
-              <th className="px-4 py-2.5 text-left font-medium">Aggiunge a</th>
+              <th className="px-4 py-2.5 text-left font-medium">Allora</th>
+              <th className="px-4 py-2.5 text-left font-medium">Altrimenti</th>
               <th className="px-4 py-2.5 text-left font-medium">Vale per</th>
               <th className="px-4 py-2.5 text-center font-medium">Attiva</th>
               <th className="px-4 py-2.5" />
             </tr>
           </thead>
           <tbody>
-            {visibili.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-muted">{righe.length === 0 ? 'Nessuna regola di lettura' : 'Nessuna regola corrisponde'}</td></tr>}
+            {visibili.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-muted">{righe.length === 0 ? 'Nessuna regola di lettura' : 'Nessuna regola corrisponde'}</td></tr>}
             {visibili.map(r => {
               if (edit && edit.k === r.k) {
                 return (
@@ -200,8 +243,13 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
                       </td>
                     ))}
                     <td className="px-2 py-2">
-                      <input className={cell} list="componenti-lettura" value={edit.f.componenti} onChange={e => setE({ componenti: e.target.value })} aria-label="Componenti" />
-                      {selLegge(edit.f.legge, v => setE({ legge: v }), `${cell} mt-1`)}
+                      <input className={cell} list="componenti-lettura" value={edit.f.aComp} onChange={e => setE({ aComp: e.target.value })} aria-label="Allora: componenti" />
+                      {selCosa(edit.f.cosa, v => setE({ cosa: v }), `${cell} mt-1`)}
+                      {edit.f.cosa === 'fisso' && <input className={`${cell} mt-1`} value={edit.f.testo} onChange={e => setE({ testo: e.target.value })} placeholder="Testo" aria-label="Allora: testo" />}
+                    </td>
+                    <td className="px-2 py-2">
+                      <input className={cell} list="componenti-lettura" value={edit.f.elseComp} onChange={e => setE({ elseComp: e.target.value })} placeholder="vuoto = niente" aria-label="Altrimenti: componenti" />
+                      <input className={`${cell} mt-1`} value={edit.f.elseTesto} onChange={e => setE({ elseTesto: e.target.value })} placeholder="Testo" aria-label="Altrimenti: testo" />
                     </td>
                     <td className="px-2 py-2">{dove(edit.f.su_scheda, edit.f.su_ordine, setE)}</td>
                     <td className="px-4 py-2 text-center"><input type="checkbox" checked={r.attiva} disabled aria-label="Attiva" /></td>
@@ -219,7 +267,8 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
                     {r.modello !== '*' && <span className="text-xs text-muted">solo {r.modello}</span>}
                   </td>
                   {colonne.map(i => <td key={i} className="px-4 py-2 font-mono text-xs text-muted">{r.passi[i] ? testoPasso(r.passi[i]) : nd}</td>)}
-                  <td className="px-4 py-2 text-xs">{r.componenti.join(', ')}{r.legge && <span className="block text-muted">legge Cerca {r.legge}</span>}</td>
+                  <td className="px-4 py-2 text-xs">{r.allora.componenti.join(', ')}<span className="block text-muted">{descriviValore(r)}</span></td>
+                  <td className="px-4 py-2 text-xs">{r.altrimenti ? <>{r.altrimenti.componenti.join(', ')}<span className="block text-muted">«{r.altrimenti.testo}»</span></> : nd}</td>
                   <td className="px-4 py-2 text-xs">{[r.su_scheda && 'Scheda', r.su_ordine && 'Ordine'].filter(Boolean).join(' + ')}</td>
                   <td className="px-4 py-2 text-center">
                     <input type="checkbox" checked={r.attiva} disabled={!puoModificare} aria-label="Regola attiva" onChange={e => cambia(r.k, x => ({ ...x, attiva: e.target.checked }))} />

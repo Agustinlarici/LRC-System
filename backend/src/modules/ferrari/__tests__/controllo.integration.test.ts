@@ -8,7 +8,8 @@ const URL = process.env.FERRARI_TEST_DATABASE_URL;
 
 // «PNCC» e' nella scheda di prova con valore «ROSSO TEST»: la regola legge PNCC e, entro 10 caratteri, un colore.
 const regolaColore = {
-  nome: 'Colore', attiva: true, modello: '*', legge: 2, componenti: ['Paraurti'], su_scheda: true, su_ordine: true,
+  nome: 'Colore', attiva: true, modello: '*', su_scheda: true, su_ordine: true,
+  allora: { componenti: ['Paraurti'], valore: { tipo: 'letta', passo: 2 } }, altrimenti: null,
   passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['ROSSO', 'NERO', 'BIANCO'], finestra: 10 }],
 };
 
@@ -116,6 +117,20 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
     const r = (await (await controllo('307206')).json()) as Esito;
     expect(r.controllo).toEqual([]);
     expect(r.avvisi.join(' ')).toContain('Nessuna regola');
+  });
+
+  it('ALTRIMENTI: la prima parola manca da tutte e due: stesso testo fisso, OK; se l\'ordine la nomina senza leggersi: NON LETTO', async () => {
+    const altrimenti = { ...regolaColore, nome: 'Zeta', passi: [{ cerca: ['ZZZZ'], finestra: null }, { cerca: ['ROSSO'], finestra: 10 }],
+      altrimenti: { componenti: ['Spoiler'], testo: 'Standard' } };
+    expect((await chiama('PUT', '/lettura/regole', { token: admin, corpo: { regole: [altrimenti] } })).status).toBe(200);
+    await ordine('307206', 'VERNICIATURA SPECIALE');
+    const ok = (await (await controllo('307206')).json()) as Esito;
+    expect(ok.controllo).toEqual([expect.objectContaining({ componente: 'Spoiler', atteso: ['Standard'], dichiarato: ['Standard'], esito: 'ok' })]);
+    await ordine('307207', 'VERNICIATURA ZZZZ VIOLA');
+    const nl = (await (await controllo('307207')).json()) as Esito;
+    // Spoiler (altrimenti) e Paraurti (allora): l'ordine nomina ZZZZ ma non si legge niente, per tutti e due va guardato da una persona
+    expect(nl.controllo).toContainEqual(expect.objectContaining({ componente: 'Spoiler', atteso: ['Standard'], dichiarato: [], esito: 'non_letto' }));
+    expect(nl.controllo.map(x => x.esito)).toEqual(['non_letto', 'non_letto']);
   });
 
   it('senza regole che leggono un testo: niente da confrontare, con avviso', async () => {

@@ -7,6 +7,8 @@ import { audit, caricaDettagli, type Utente } from './service.js';
 import { dettagliValidi, type CtxSigle } from './matrice.js';
 import { elencoComponenti } from './componenti.js';
 import { leggiGruppi } from './valori.js';
+import { leggiRegoleLettura } from './lettura.js';
+import { comeRegoleComp } from './lettura-base.js';
 import {
   applicaRegole, fattiDaScheda, MAX_REGOLE, sigleCitate,
   type RegolaComp, type RegolaCompInput, type RisultatoScheda,
@@ -14,6 +16,7 @@ import {
 import type { Canonico } from './types.js';
 
 const MAX_SCHEDE = 500;
+const ID_LETTURA = 1_000_000_000;      // gli id delle regole di lettura nella tabella, per non confonderli con quelli delle regole dei componenti
 const STATI_FUORI = ['SOSTITUITO', 'QUARANTENA', 'RIFIUTATO'];
 
 export async function leggiRegoleComp(): Promise<RegolaComp[]> {
@@ -62,7 +65,9 @@ export interface RigaComponenti {
 export async function tabellaComponenti(modello?: string, q?: string) {
   const el = await elencoComponenti(modello);
   const m = el.modello;
-  const regole = await leggiRegoleComp();
+  // «Lettura e controllo»: le sue regole che valgono per la scheda alimentano questa tabella insieme alle regole dei componenti (id spostati: tabelle diverse).
+  const lettura = (await leggiRegoleLettura()).filter(r => r.su_scheda).flatMap(r => comeRegoleComp(r, ID_LETTURA));
+  const regole = [...await leggiRegoleComp(), ...lettura];
   const attive = regole.filter(r => r.attiva && (r.modello === '*' || r.modello === m));
   const nomi = el.componenti.map(c => c.nome);                                    // l'ordine e i nomi scelti per il modello
   for (const r of attive) for (const a of r.azioni) if (!nomi.some(n => n.toLowerCase() === a.componente.trim().toLowerCase())) nomi.push(a.componente.trim());

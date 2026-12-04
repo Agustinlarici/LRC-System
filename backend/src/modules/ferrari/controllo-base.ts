@@ -24,7 +24,8 @@ export interface RigaControllo {
 /** Le regole la cui PRIMA parola (di solito la sigla) compare nel testo, anche se poi il valore non si legge. */
 export interface Ancore { scheda: ReadonlySet<number>; ordine: ReadonlySet<number> }
 
-export const regolaConfrontabile = (r: RegolaComp): boolean => r.condizioni.some(c => c.tipo === 'sequenza');
+// Una regola legge un testo se ha una sequenza nelle condizioni («allora») o in un'eccezione («altrimenti»: la prima parola non c'e').
+export const regolaConfrontabile = (r: RegolaComp): boolean => [...r.condizioni, ...r.eccezioni].some(c => c.tipo === 'sequenza');
 
 // Una sigla di 4 caratteri con almeno una lettera (un numero come «2026» non e' una sigla).
 const SIGLA_NEL_TESTO = /(?<![A-Z0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{4}(?![A-Z0-9])/g;

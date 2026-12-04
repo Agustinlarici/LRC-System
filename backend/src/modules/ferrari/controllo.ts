@@ -9,7 +9,7 @@ import { dettagliValidi } from './matrice.js';
 import { ancoreTrovate, confronta, fattiDescrizioni, leggiDescrizioni, regolaConfrontabile, riepilogo, type RigaControllo } from './controllo-base.js';
 import { contestoSigle } from './regole-comp.js';
 import { leggiRegoleLettura } from './lettura.js';
-import { comeRegolaComp } from './lettura-base.js';
+import { comeRegoleComp } from './lettura-base.js';
 import { leggiGruppi } from './valori.js';
 import { applicaRegole, fattiDaScheda } from './regole-comp-base.js';
 import type { Canonico } from './types.js';
@@ -39,7 +39,7 @@ export async function controlloCommessa(commessa: string): Promise<EsitoCommessa
   // Si confrontano le regole attive di questo modello che valgono per la scheda E per l'ordine.
   const regole = (await leggiRegoleLettura())
     .filter(r => r.attiva && r.su_scheda && r.su_ordine && (r.modello === '*' || r.modello === file.modello.toUpperCase()))
-    .map(comeRegolaComp).filter(regolaConfrontabile);
+    .flatMap(r => comeRegoleComp(r)).filter(regolaConfrontabile);
   const avvisi: string[] = [];
   // Gli zeri iniziali non contano (come in qcs/spma-lookup): iKnow, SPMA e BC non scrivono sempre la commessa allo stesso modo.
   const ordini = await db<{ descrizione_estesa: string | null }[]>`

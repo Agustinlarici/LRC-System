@@ -11,15 +11,19 @@ da una parte e dall'altra e avvisa se non coincide.
 
 ## Le tre cose da conoscere
 
-1. **Regole** — una riga = una regola, come in fatturazione. Fino a 3 parole da cercare una dopo l'altra (ognuna con la sua
-   **distanza**), **quale parola si legge**, a quali **componenti** si aggiunge e **dove vale**: *Scheda*, *Ordine* o tutti e due.
-   Esempio: `PPE1` → `@COLORI` (≤10) → legge *Cerca 2* → aggiunge a *Paraurti*.
-   - Parole separate da virgola = alternative. `@GRUPPO` = tutti i modi di scrivere di quel gruppo (solapa Valori).
+1. **Regole** — una riga = una regola (mix tra fatturazione e le regole «se… allora…»):
+   - **Cerca**: fino a 3 parole una dopo l'altra, ognuna con la sua **distanza**. Parole separate da virgola = alternative; `@GRUPPO` = tutti i modi di scrivere di quel gruppo (solapa Valori).
+   - **Allora** (se la sequenza si trova): aggiungi ai **componenti** la parola letta (di quale «Cerca»; default l'ultima) oppure un **testo fisso**.
+   - **Altrimenti** (se la **prima** parola non c'è): aggiungi ai componenti un testo fisso (es. «Standard»). Se la prima parola c'è ma il resto
+     non si legge, **non scatta**: non si sa cosa c'è scritto, lo guarda una persona (esito «non letto» nel Controllo).
+   - **Vale per**: *Scheda*, *Ordine* o tutti e due.
+   - Esempio: `PPE1` → `@COLORI` (≤10) · Allora: Paraurti ← parola di Cerca 2 · Altrimenti: Paraurti ← «Standard».
    - **Nella scheda**: se la prima parola è la sigla di una riga, il resto si cerca nelle **celle di quella riga** (valore, nota,
      descrizione), una per una, **senza distanza**. È il caso normale: `PPE1 | descrizione | NERO`.
    - **Nel testo libero della scheda e nella descrizione degli ordini**: la distanza conta. «Entro N caratteri» si conta dalla fine
      della parola precedente, spazio compreso, e la parola deve starci tutta (come nelle regole della fatturazione). Vuota = ovunque.
    - Solo parole intere, senza maiuscole/accenti; a parità di posizione vince la parola più lunga.
+   - **Le stesse regole alimentano «Per componente»** (le regole che valgono per la scheda), insieme alle «Regole dei componenti».
 2. **Valori** — per ogni gruppo (es. `COLORI`) i modi in cui si scrive un valore: `NERO DS 1250`, `BLACK MATT` e `NERO OPACO` sono
    tutti **NERO OPACO**. La regola aggiunge il valore unico: scheda e ordine, scritti in modo diverso, danno lo stesso risultato.
 3. **Controllo ordine** — si scrive la commessa; per ogni regola e per ogni componente si vede cosa dice la scheda,
@@ -38,7 +42,7 @@ da una parte e dall'altra e avvisa se non coincide.
 ## Come si prova (primo giorno)
 
 1. **Valori**: crea il gruppo `COLORI` e, per ogni colore, scrivi come compare nelle schede e negli ordini.
-2. **Regole**: scrivi la prima parola (la sigla), poi `@COLORI`, il nome, il componente e quale parola leggere. «Aggiungi regola» e **Salva**.
+2. **Regole**: scrivi la prima parola (la sigla), poi `@COLORI`; in *Allora* il componente e la parola da leggere; se serve, in *Altrimenti* il testo di riserva. Nome, «Aggiungi regola» e **Salva**.
 3. **Controllo ordine**: scrivi una commessa che ha già la scheda e gli ordini.
 
 ## Cosa si confronta e cosa no
