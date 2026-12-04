@@ -284,7 +284,7 @@ async function applyPlan(p: Plan, ctx: Ctx): Promise<void> {
     }
     if (Object.keys(p.fill).length) await applyEmployeeUpdate(p.emp.id, await load(), { ...p.fill }, { silent: true, actor: ACTOR });
     if (Object.keys(p.change).length) {
-      await applyEmployeeUpdate(p.emp.id, await load(), { ...p.change }, { silent: false, actor: ACTOR });
+      await applyEmployeeUpdate(p.emp.id, await load(), { ...p.change }, { silent: false, actor: ACTOR, soloEventiBase: true });   // l'evento riassuntivo è qui sotto
       const manual = p.changes.filter(c => !AUTO_EVENT.has(c.field) && !(p.cessa && c.field === 'data_cessazione'));
       if (manual.length) {
         await addEvent(p.emp.id, {
