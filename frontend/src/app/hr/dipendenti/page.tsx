@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import { useAuth } from '@/lib/auth';
+import { fmtMatricola } from '@/lib/utils';
 import type { HrEmployee, HrDepartment, HrPlant, HrContractCompany, HrEmployeeTag } from '@/types';
 import { ImportExcelButton, type ImportExcelHandle, type ImportResult, type ImportIssue } from '@/components/ui/ImportExcelButton';
 import { runOstiImport } from './ostiImport';
@@ -43,11 +44,11 @@ const STATO_FILTER_OPTIONS: { value: string; label: string }[] = [
 const tipoNazLabel = (v: string | null | undefined) => (v === 'ITALIANO' ? 'ITALIA' : (v ?? '').toUpperCase());
 const gridCols = (warn: boolean) => (warn ? '24px ' : '') + GRID_COLS;
 // Larghezza minima della tabella: somma delle colonne, così righe e intestazione hanno lo stesso sfondo
-const TABLE_MIN_WIDTH = 3380;
+const TABLE_MIN_WIDTH = 3760;
 const GRID_COLS = '28px minmax(130px,1fr) minmax(110px,1fr) 90px 56px minmax(100px,1fr) minmax(120px,1fr) '
   + 'minmax(100px,1fr) minmax(100px,1fr) 92px minmax(170px,1.2fr) minmax(170px,1.2fr) minmax(110px,1fr) 60px 64px '
   + 'minmax(120px,1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 80px '
-  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(120px,1fr) minmax(150px,1.2fr) 100px 100px 68px 118px';
+  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(120px,1fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 68px 118px';
 
 // Intestazioni esattamente come nell'Excel STR — il parser CSV le trasforma in
 // minuscolo con underscore al posto degli spazi (mantiene apostrofi).
@@ -1039,7 +1040,9 @@ export default function DipendentiPage() {
             <div>Data nascita</div><div>Email</div><div>Indirizzo</div><div>Città</div><div>Prov.</div><div>CAP</div>
             <div>Funzione</div><div>Reparto</div><div>Plant</div>
             <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Gruppo orario</div><div>Nome Osti</div>
-            <div>Assunzione</div><div>Cessazione</div><div className="text-center">Prova</div>
+            <div>Assunzione</div><div>Cessazione</div>
+            <div className="text-right">Giorni totale</div><div className="text-right">Giorni interinale</div><div className="text-right">Giorni STR</div>
+            <div className="text-center">Prova</div>
             <div className="text-center">Stato</div>
           </div>
         </div>
@@ -1108,7 +1111,7 @@ export default function DipendentiPage() {
               </div>
               <div className="text-sm font-medium text-ink-800 truncate">{e.cognome}</div>
               <div className="text-sm text-ink-800 truncate">{e.nome}</div>
-              <div className="text-sm text-muted truncate">{e.matricola ?? '—'}</div>
+              <div className="text-sm text-muted truncate">{fmtMatricola(e.matricola) || '—'}</div>
               <div className="text-sm text-muted truncate">{e.sesso ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.categoria ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.contract_company_name ?? '—'}</div>
@@ -1131,6 +1134,9 @@ export default function DipendentiPage() {
               <div className="text-sm text-muted truncate" title={e.nome_osti ?? undefined}>{e.nome_osti ?? '—'}</div>
               <div className="text-sm text-muted truncate">{dmy(e.data_assunzione)}</div>
               <div className="text-sm text-muted truncate">{dmy(e.data_cessazione)}</div>
+              <div className="text-sm text-muted text-right tabular-nums">{e.giorni_totale || '—'}</div>
+              <div className="text-sm text-muted text-right tabular-nums">{e.giorni_interinale || '—'}</div>
+              <div className="text-sm text-muted text-right tabular-nums">{e.giorni_str || '—'}</div>
               <div className="text-center text-sm text-muted">{e.in_prova ? 'Sì' : '—'}</div>
               <div className="text-center">
                 <StatusBadge tone={STATO_TONE[e.stato] ?? 'neutral'}>{STATO_LABEL[e.stato]}</StatusBadge>

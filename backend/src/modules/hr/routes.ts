@@ -644,8 +644,20 @@ const employeeSelect = db`
     CASE WHEN e.data_nascita IS NOT NULL
       THEN EXTRACT(YEAR FROM AGE(COALESCE(e.data_cessazione, now()), e.data_nascita))::int
       ELSE NULL END AS eta,
-    (SELECT COUNT(*)::int FROM hr_employee r WHERE r.capo_id = e.id AND r.stato != 'cessato') AS n_riporti
+    (SELECT COUNT(*)::int FROM hr_employee r WHERE r.capo_id = e.id AND r.stato != 'cessato') AS n_riporti,
+    gc.giorni_totale, gc.giorni_interinale, gc.giorni_str
   FROM hr_employee e
+  -- Giorni di calendario dei contratti (primo e ultimo inclusi; senza fine = fino a oggi).
+  -- Senza tipo = interinale, come nella scheda. Contratti sovrapposti si sommano.
+  LEFT JOIN LATERAL (
+    SELECT
+      COALESCE(SUM(g), 0)::int AS giorni_totale,
+      COALESCE(SUM(g) FILTER (WHERE k.tipo IS NULL OR k.tipo = 'INTERINALE'), 0)::int AS giorni_interinale,
+      COALESCE(SUM(g) FILTER (WHERE k.tipo = 'STR'), 0)::int AS giorni_str
+    FROM hr_employee_contract k
+    CROSS JOIN LATERAL (SELECT GREATEST(COALESCE(k.data_fine, CURRENT_DATE) - k.data_inizio + 1, 0) AS g) x
+    WHERE k.employee_id = e.id
+  ) gc ON true
   LEFT JOIN hr_department d ON d.id = e.reparto_id
   LEFT JOIN hr_contract_company cc ON cc.id = e.contract_company_id
   LEFT JOIN hr_employee capo ON capo.id = e.capo_id

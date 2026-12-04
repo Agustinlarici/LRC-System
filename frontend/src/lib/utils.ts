@@ -3,6 +3,12 @@ export function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Matricola senza gli zeri iniziali ("00123" → "123"; solo zeri → "0") */
+export function fmtMatricola(m: string | null | undefined): string {
+  const t = (m ?? '').trim();
+  return t.replace(/^0+(?=.)/, '');
+}
+
 /** Format YYYY-MM-DD → DD/MM/YYYY */
 export function fmtDate(d: string): string {
   const [y, m, day] = d.split('-');
