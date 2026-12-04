@@ -27,15 +27,24 @@ export function Cella({ testo, intero, compatta = false }: { testo?: string; int
   );
 }
 
-/** Come si guarda la tabella: per sigle (colonne) o per componente (paraurti, spoiler...). Pestanas come nelle altre pagine. */
+/**
+ * Un'unica fila di pastiglie per tutto «Programma produzione (schede)»: a sinistra come si guardano le schede, a destra come si leggono
+ * (Regole, Valori) e si controllano. Niente secondo livello di solapas.
+ */
 export function VistaToggle() {
   const pathname = usePathname();
   const cls = (on: boolean) => `whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${on ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'}`;
+  const voce = (href: string, label: string, on: boolean) => <Link key={href} href={href} className={cls(on)} aria-current={on ? 'page' : undefined}>{label}</Link>;
   return (
-    <div className="d-print-none mb-6 inline-flex gap-1 rounded-full bg-white p-1 shadow-card">
-      <Link href="/ferrari" className={cls(pathname === '/ferrari')}>Per sigle</Link>
-      <Link href="/ferrari/componenti" className={cls(pathname.startsWith('/ferrari/componenti'))}>Per componente</Link>
-      <Link href="/ferrari/lettura" className={cls(pathname.startsWith('/ferrari/lettura'))}>Lettura e controllo</Link>
+    <div className="d-print-none mb-6 max-w-full overflow-x-auto">
+      <div className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-card">
+        {voce('/ferrari', 'Per sigle', pathname === '/ferrari')}
+        {voce('/ferrari/componenti', 'Per componente', pathname.startsWith('/ferrari/componenti'))}
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+        {voce('/ferrari/lettura', 'Regole', pathname === '/ferrari/lettura')}
+        {voce('/ferrari/lettura/valori', 'Valori', pathname.startsWith('/ferrari/lettura/valori'))}
+        {voce('/ferrari/lettura/controllo', 'Controllo ordine', pathname.startsWith('/ferrari/lettura/controllo'))}
+      </div>
     </div>
   );
 }

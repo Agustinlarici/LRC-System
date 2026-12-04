@@ -1,7 +1,9 @@
 # Lettura e controllo (Ferrari)
 
-Stato: **implementato; da provare con schede e ordini reali.** Pagina: `Programma produzione (schede)` → **Lettura e controllo**,
-con tre solapas: **Regole**, **Valori**, **Controllo ordine**. Migrazioni: `0116` (tabella `ferrari_valore`), `0117`
+Stato: **implementato; da provare con schede e ordini reali.** Pagine: `Programma produzione (schede)` con **un'unica fila di pastiglie**:
+*Per sigle · Per componente | Regole · Valori · Controllo ordine* (a sinistra come si guardano le schede, a destra come si leggono e si controllano).
+Sono pagine diverse (`/ferrari/lettura`, `/ferrari/lettura/valori`, `/ferrari/lettura/controllo`), non un secondo menu dentro la pagina.
+Le «Regole avanzate» (se… allora…, con eccezioni) sono un link in fondo alla pagina Regole. Migrazioni: `0116` (tabella `ferrari_valore`), `0117`
 (tabella `ferrari_lettura_regola`) e `0118` (colonna `componenti` nel risultato della IA). Le «Regole dei componenti» (editor se… allora…) restano com'erano e non c'entrano con questa pagina.
 
 ## L'idea in una frase
@@ -12,7 +14,7 @@ da una parte e dall'altra e avvisa se non coincide.
 ## Le tre cose da conoscere
 
 1. **Regole** — una riga = una regola (mix tra fatturazione e le regole «se… allora…»):
-   - **Cerca**: fino a 3 parole una dopo l'altra, ognuna con la sua **distanza**. Parole separate da virgola = alternative; `@GRUPPO` = tutti i modi di scrivere di quel gruppo (solapa Valori).
+   - **Cerca**: fino a 3 parole una dopo l'altra, ognuna con la sua **distanza**. Parole separate da virgola = alternative; `@GRUPPO` = tutti i modi di scrivere di quel gruppo (pagina Valori).
    - **Allora** (se la sequenza si trova): aggiungi ai **componenti** la parola letta (di quale «Cerca»; default l'ultima) oppure un **testo fisso**.
    - **Altrimenti** (se la **prima** parola non c'è): aggiungi ai componenti un testo fisso (es. «Standard»). Se la prima parola c'è ma il resto
      non si legge, **non scatta**: non si sa cosa c'è scritto, lo guarda una persona (esito «non letto» nel Controllo).
@@ -49,7 +51,7 @@ da una parte e dall'altra e avvisa se non coincide.
 
 La IA **non riceve le regole**: legge la scheda «sciolta» e dice, per ogni componente, cosa ha capito. Le regole leggono in modo rigido.
 Dove le due letture non coincidono c'è una scheda scritta in modo strano o una regola che manca: è quello che si vuole intercettare.
-Nel Controllo ordine, sotto la tabella, c'è «Lettura della IA contro le regole»:
+Nella pagina Controllo ordine, sotto la tabella, c'è «Lettura della IA contro le regole»:
 
 | Esito | Significato |
 |---|---|

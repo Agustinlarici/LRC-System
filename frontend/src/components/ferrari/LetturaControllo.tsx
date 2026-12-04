@@ -8,7 +8,7 @@ import { SkeletonTable } from '@/components/ui/Skeleton';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 
 // «Controllo ordine»: per una commessa, le STESSE regole leggono la scheda Ferrari e la descrizione aggiuntiva degli ordini
-// e qui si vede dove non coincidono. Il controllo e' in sola lettura; le regole si modificano nella solapa Regole.
+// e qui si vede dove non coincidono. Il controllo e' in sola lettura; le regole si modificano nella pagina Regole.
 
 const ESITO: Record<EsitoControllo, { testo: string; tono: Tone; aiuto: string }> = {
   diverso: { testo: 'Diverso', tono: 'danger', aiuto: 'La scheda e l\'ordine dicono cose diverse' },

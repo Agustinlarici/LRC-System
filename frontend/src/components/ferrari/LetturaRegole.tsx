@@ -86,6 +86,7 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
   const [msg, setMsg] = useState('');
   const [occupato, setOccupato] = useState(false);
   const [fTesto, setFTesto] = useState('');
+  const [conAltrimenti, setConAltrimenti] = useState(false);          // «Altrimenti» e' facoltativo: si mostra solo se serve
 
   const imposta = useCallback((rs: RegolaLettura[]) => {
     const r = rs.map(x => ({ ...x, k: ++contatore }));
@@ -155,12 +156,15 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
 
       {puoModificare && (
         <div className="space-y-3 rounded-card border border-line bg-white p-4">
-          <p className="text-xs text-muted">
-            <b>Cerca</b>: fino a 3 parole una dopo l&apos;altra (parole separate da virgola = alternative; <span className="font-mono">@COLORI</span> = tutti i modi di scrivere di quel gruppo, solapa Valori).
+          <details className="text-xs text-muted">
+            <summary className="cursor-pointer font-semibold text-accent-ink">Come funziona</summary>
+          <p className="mt-2 text-xs text-muted">
+            <b>Cerca</b>: fino a 3 parole una dopo l&apos;altra (parole separate da virgola = alternative; <span className="font-mono">@COLORI</span> = tutti i modi di scrivere di quel gruppo, pagina Valori).
             <b> Allora</b>: se la sequenza si trova, aggiungi ai componenti la parola letta o un testo fisso.
             <b> Altrimenti</b>: se la <u>prima</u> parola non c&apos;è, aggiungi un testo fisso. Se la prima c&apos;è ma il resto non si legge non scatta niente: lo guarda una persona.
             Nella scheda, se la prima parola è la sigla di una riga, il resto si legge nelle celle di quella riga. La distanza (entro quanti caratteri) vale per il testo libero e per gli ordini; vuota = ovunque.
           </p>
+          </details>
           <div className="grid gap-2 md:grid-cols-3">
             {(['Cerca (es. PPE1)', 'Poi cerca (es. @COLORI)', 'Poi cerca (es. OPACO)'] as const).map((ph, i) => (
               <div key={i} className="flex gap-2">
@@ -178,12 +182,16 @@ export function LetturaRegole({ puoModificare }: { puoModificare: boolean }) {
               ? <input className="input" value={nuova.testo} onChange={e => set({ testo: e.target.value })} placeholder="Testo da aggiungere" aria-label="Allora: testo" />
               : <span className="text-xs text-muted">se la sequenza si trova</span>}
           </div>
+          {conAltrimenti || nuova.elseComp || nuova.elseTesto ? (
           <div className="grid gap-2 md:grid-cols-[4rem_2fr_2fr_2fr] md:items-center">
-            <span className="text-xs font-semibold text-ink-700">Altrimenti</span>
-            <input className="input" list="componenti-lettura" value={nuova.elseComp} onChange={e => set({ elseComp: e.target.value })} placeholder="Aggiungi a (vuoto = niente)" aria-label="Altrimenti: componenti" />
-            <input className="input" value={nuova.elseTesto} onChange={e => set({ elseTesto: e.target.value })} placeholder="Testo da aggiungere (es. Standard)" aria-label="Altrimenti: testo" />
-            <span className="text-xs text-muted">se la prima parola non c&apos;è</span>
-          </div>
+              <span className="text-xs font-semibold text-ink-700">Altrimenti</span>
+              <input className="input" list="componenti-lettura" value={nuova.elseComp} onChange={e => set({ elseComp: e.target.value })} placeholder="Aggiungi a (vuoto = niente)" aria-label="Altrimenti: componenti" />
+              <input className="input" value={nuova.elseTesto} onChange={e => set({ elseTesto: e.target.value })} placeholder="Testo da aggiungere (es. Standard)" aria-label="Altrimenti: testo" />
+              <span className="text-xs text-muted">se la prima parola non c&apos;è</span>
+            </div>
+          ) : (
+            <button type="button" className="text-xs font-semibold text-accent-ink hover:underline" onClick={() => setConAltrimenti(true)}>+ Altrimenti (se la prima parola non c&apos;è)</button>
+          )}
           <div className="grid gap-2 md:grid-cols-[2fr_1fr]">
             <input className="input" value={nuova.nome} onChange={e => set({ nome: e.target.value })} placeholder="Nome (es. Colore paraurti)" aria-label="Nome" />
             <select className="input" value={nuova.modello} onChange={e => set({ modello: e.target.value })} aria-label="Modello">

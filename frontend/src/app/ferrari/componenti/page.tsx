@@ -39,7 +39,6 @@ export default function PerComponentePage() {
         actions={
           <>
             <button className="btn-secondary" onClick={() => window.print()}>Stampa</button>
-            <Link href="/ferrari/regole" className="btn-secondary">Regole</Link>
             {puoModificare && <Link href="/ferrari/impostazioni#componenti" className="btn-secondary group-gear"><IconSettings className="gear h-4 w-4" />Impostazioni</Link>}
           </>
         }
@@ -56,7 +55,7 @@ export default function PerComponentePage() {
           <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
           <span className="text-sm text-muted">{t.righe.length} commesse</span>
           {puoModificare && t.regole_attive > 0 && t.non_coperte.length > 0 && (
-            <Link href="/ferrari/regole" className="text-xs text-muted hover:text-ink-900" title={t.non_coperte.map(x => `${x.sigla} (${x.schede})`).join(', ')}>
+            <Link href="/ferrari/lettura" className="text-xs text-muted hover:text-ink-900" title={t.non_coperte.map(x => `${x.sigla} (${x.schede})`).join(', ')}>
               {t.non_coperte.length} sigle senza regola
             </Link>
           )}
