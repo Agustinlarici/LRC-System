@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { requireModule, requireManage, type Env } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
-import { buildImportPlan, normText, dataConsegnaValida, type EmpLite } from './vestiario.js';
+import { buildImportPlan, normText, dataConsegnaValida, modificaTagliaSchema, type EmpLite } from './vestiario.js';
 
 export const hrVestiarioRoutes = new Hono<Env>();
 
@@ -23,6 +23,27 @@ hrVestiarioRoutes.get('/capi', requireModule('hr'), async (c) => {
 hrVestiarioRoutes.get('/taglie', requireModule('hr'), async (c) => {
   const rows = await db`SELECT employee_id, capo_id, taglia FROM hr_capo_taglia`;
   return c.json(rows);
+});
+
+// Cambia (o toglie, con taglia null) la taglia di una persona per un capo
+hrVestiarioRoutes.put('/taglie', requireManage('hr'), async (c) => {
+  const body = await parseBody(c, modificaTagliaSchema);
+  const [emp] = await db`SELECT id FROM hr_employee WHERE id = ${body.employee_id}`;
+  if (!emp) throw new HTTPException(404, { message: 'Dipendente non trovato' });
+  const [capo] = await db`SELECT id FROM hr_capo WHERE id = ${body.capo_id}`;
+  if (!capo) throw new HTTPException(404, { message: 'Capo non trovato' });
+  if (body.taglia === null) {
+    await db`DELETE FROM hr_capo_taglia WHERE employee_id = ${body.employee_id} AND capo_id = ${body.capo_id}`;
+  } else {
+    await db`
+      INSERT INTO hr_capo_taglia (employee_id, capo_id, taglia)
+      VALUES (${body.employee_id}, ${body.capo_id}, ${body.taglia})
+      ON CONFLICT (employee_id, capo_id) DO UPDATE SET taglia = EXCLUDED.taglia, updated_at = NOW()
+    `;
+  }
+  const user = c.get('user');
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.vestiario.taglia', entity: 'hr_capo_taglia', entityId: body.employee_id, details: { capo_id: body.capo_id, taglia: body.taglia } });
+  return c.json({ ok: true });
 });
 
 // Dipendenti con il gilet: nella somma da ordinare non contano gli altri capi
