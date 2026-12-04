@@ -75,11 +75,24 @@ export const DettaglioIaSchema = z.object({
 });
 export type DettaglioIa = z.infer<typeof DettaglioIaSchema>;
 
+/**
+ * FACOLTATIVO (aggiunto dopo la v1, compatibile): cosa la IA ha CAPITO della scheda per ogni componente, con parole sue e senza regole.
+ * Serve per intercettare le schede scritte in modo strano: la VM confronta questa lettura con quella delle regole.
+ * `evidenza.citazione` deve comparire nel testo della scheda, altrimenti la VM scarta il valore.
+ */
+export const ComponenteIaSchema = z.object({
+  componente: z.string().min(1).max(60),
+  valore: z.string().min(1).max(200),
+  evidenza: z.object({ riga: z.number().int().nullable(), citazione: z.string().min(1).max(300) }),
+});
+export type ComponenteIa = z.infer<typeof ComponenteIaSchema>;
+
 export const RisultatoSchema = z.object({
   commessa: z.string().nullable(),
   modello: z.string().nullable(),
   lettura: z.array(LetturaOpzioneSchema),
   dettagli: z.array(DettaglioIaSchema),
+  componenti: z.array(ComponenteIaSchema).max(200).optional(),
   avvisi: z.array(z.object({ codice: z.string().optional(), riga: z.number().int().optional(), motivo: z.string() })).default([]),
   metriche: z.object({
     secondi: z.number().min(0), chiamate: z.number().int().min(0), versione_prompt: z.string(), modello: z.string().nullable(),

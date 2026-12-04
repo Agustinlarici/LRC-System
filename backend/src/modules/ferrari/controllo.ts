@@ -12,6 +12,8 @@ import { leggiRegoleLettura } from './lettura.js';
 import { comeRegoleComp } from './lettura-base.js';
 import { leggiGruppi } from './valori.js';
 import { applicaRegole, fattiDaScheda } from './regole-comp-base.js';
+import { confrontaConIa, riepilogoIa, type RigaIa } from './ia/confronto-componenti.js';
+import type { ComponenteIa } from './ia/contratto.js';
 import type { Canonico } from './types.js';
 
 const STATI_FUORI = ['SOSTITUITO', 'QUARANTENA', 'RIFIUTATO'];
@@ -25,21 +27,22 @@ export interface EsitoCommessa {
   controllo: RigaControllo[];
   riepilogo: ReturnType<typeof riepilogo>;
   avvisi: string[];
+  /** Lettura della IA (sciolta, senza regole) contro quella delle regole, per componente. */
+  ia: { stato: 'assente' | 'senza_componenti' | 'letta'; righe: RigaIa[]; riepilogo: ReturnType<typeof riepilogoIa>; letta_il?: string };
 }
 
 export async function controlloCommessa(commessa: string): Promise<EsitoCommessa> {
   const c = commessa.trim();
   if (!c || c.length > 100) throw new HTTPException(400, { message: 'Indicare la commessa' });
-  const [file] = await db<{ modello: string; canonico: Canonico }[]>`
-    SELECT modello, canonico - 'celle' AS canonico FROM ferrari_file
+  const [file] = await db<{ id: number; modello: string; canonico: Canonico }[]>`
+    SELECT id, modello, canonico - 'celle' AS canonico FROM ferrari_file
     WHERE canonico IS NOT NULL AND stato NOT IN ${db(STATI_FUORI)} AND canonico->'header'->>'commessa' = ${c}
     ORDER BY caricato_at DESC, id DESC LIMIT 1`;
   if (!file) throw new HTTPException(404, { message: `Nessuna scheda caricata per la commessa ${c}` });
 
   // Si confrontano le regole attive di questo modello che valgono per la scheda E per l'ordine.
-  const regole = (await leggiRegoleLettura())
-    .filter(r => r.attiva && r.su_scheda && r.su_ordine && (r.modello === '*' || r.modello === file.modello.toUpperCase()))
-    .flatMap(r => comeRegoleComp(r)).filter(regolaConfrontabile);
+  const delModello = (await leggiRegoleLettura()).filter(r => r.attiva && (r.modello === '*' || r.modello === file.modello.toUpperCase()));
+  const regole = delModello.filter(r => r.su_scheda && r.su_ordine).flatMap(r => comeRegoleComp(r)).filter(regolaConfrontabile);
   const avvisi: string[] = [];
   // Gli zeri iniziali non contano (come in qcs/spma-lookup): iKnow, SPMA e BC non scrivono sempre la commessa allo stesso modo.
   const ordini = await db<{ descrizione_estesa: string | null }[]>`
@@ -60,8 +63,24 @@ export async function controlloCommessa(commessa: string): Promise<EsitoCommessa
   const dichiarato = leggiDescrizioni(regole, file.modello, testi, decise, gruppi);
   const ancore = { scheda: ancoreTrovate(regole, [fattiScheda]), ordine: ancoreTrovate(regole, fattiDescrizioni(file.modello, testi, decise, gruppi)) };
   const controllo = regole.length === 0 ? [] : confronta(regole, attesoCelle, dichiarato, ancore);
+  const ia = await letturaIa(file.id, delModello.filter(r => r.su_scheda).flatMap(r => comeRegoleComp(r)), fattiScheda);
   return {
     commessa: c, modello: file.modello, ordini: { righe: ordini.length, con_testo: testi.length },
-    regole_confrontate: regole.length, controllo, riepilogo: riepilogo(controllo), avvisi,
+    regole_confrontate: regole.length, controllo, riepilogo: riepilogo(controllo), avvisi, ia,
   };
+}
+
+/** L'ultima lettura della IA per questa scheda, confrontata con quello che le regole (che valgono per la scheda) leggono. */
+async function letturaIa(fileId: number, regole: ReturnType<typeof comeRegoleComp>, fatti: ReturnType<typeof fattiDaScheda>): Promise<EsitoCommessa['ia']> {
+  const vuota = { righe: [] as RigaIa[], riepilogo: riepilogoIa([]) };
+  const [r] = await db<{ componenti: ComponenteIa[]; creato_at: Date }[]>`
+    SELECT r.componenti, r.creato_at FROM ferrari_ia_risultato r JOIN ferrari_ia_job j ON j.id = r.job_id
+    WHERE j.file_id = ${fileId} AND j.stato = 'fatto' ORDER BY j.id DESC LIMIT 1`;
+  if (!r) return { stato: 'assente', ...vuota };
+  if (r.componenti.length === 0) return { stato: 'senza_componenti', ...vuota, letta_il: r.creato_at.toISOString() };
+  const celle = applicaRegole(regole, fatti).celle;
+  const valori = Object.fromEntries(Object.entries(celle).map(([comp, voci]) => [comp, voci.map(v => v.testo)]));
+  const testoScheda = [...fatti.sequenze.values()].map(v => `${v.testo} ${v.celle.join(' ')}`).join(' ');      // anche la descrizione della riga: la IA puo' citare quella
+  const righe = confrontaConIa(valori, r.componenti, testoScheda);
+  return { stato: 'letta', righe, riepilogo: riepilogoIa(righe), letta_il: r.creato_at.toISOString() };
 }

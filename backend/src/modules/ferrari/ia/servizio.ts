@@ -346,10 +346,11 @@ export class ServizioIa {
           WHERE NOT ferrari_dettaglio.manuale AND ferrari_dettaglio.stato <> 'rivisto'`;
       }
       await tx`
-        INSERT INTO ferrari_ia_risultato (job_id, lettura, avvisi, metriche, esito, discrepanze)
-        VALUES (${job.id}, ${tx.json(ris.lettura as never)}, ${tx.json(ris.avvisi as never)}, ${tx.json(ris.metriche as never)}, ${conf.esito}, ${tx.json(conf.discrepanze as never)})
+        INSERT INTO ferrari_ia_risultato (job_id, lettura, avvisi, metriche, esito, discrepanze, componenti)
+        VALUES (${job.id}, ${tx.json(ris.lettura as never)}, ${tx.json(ris.avvisi as never)}, ${tx.json(ris.metriche as never)}, ${conf.esito}, ${tx.json(conf.discrepanze as never)},
+                ${tx.json((ris.componenti ?? []) as never)})
         ON CONFLICT (job_id) DO UPDATE SET lettura = EXCLUDED.lettura, avvisi = EXCLUDED.avvisi, metriche = EXCLUDED.metriche, esito = EXCLUDED.esito,
-          discrepanze = EXCLUDED.discrepanze, creato_at = now()`;
+          discrepanze = EXCLUDED.discrepanze, componenti = EXCLUDED.componenti, creato_at = now()`;
       await this.muovi(tx, job, 'fatto', { passo: 'pronta', errore: null });
       await tx`UPDATE ferrari_ia_job SET avanzamento = '{}'::jsonb WHERE id = ${job.id}`;
       await this.passo(tx, job.id, 'analisi', 'ok', `${ris.lettura.length} righe lette, ${dettagli.length} riassunti`);

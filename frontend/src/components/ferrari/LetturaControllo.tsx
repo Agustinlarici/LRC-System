@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { controlloApi, type EsitoCommessa, type EsitoControllo } from '@/lib/ferrari-lettura';
+import { controlloApi, type EsitoCommessa, type EsitoControllo, type EsitoIa } from '@/lib/ferrari-lettura';
 import { Errore } from '@/components/ferrari/Comuni';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
@@ -16,6 +16,13 @@ const ESITO: Record<EsitoControllo, { testo: string; tono: Tone; aiuto: string }
   manca: { testo: 'Manca nell\'ordine', tono: 'warning', aiuto: 'La scheda lo dice, l\'ordine no' },
   in_piu: { testo: 'In più nell\'ordine', tono: 'warning', aiuto: 'L\'ordine lo dice, la scheda no' },
   ok: { testo: 'OK', tono: 'success', aiuto: 'Uguali' },
+};
+const ESITO_IA: Record<EsitoIa, { testo: string; tono: Tone }> = {
+  diverso: { testo: 'Diverso', tono: 'danger' },
+  solo_ia: { testo: 'Solo la IA', tono: 'warning' },
+  solo_regole: { testo: 'Solo le regole', tono: 'info' },
+  senza_evidenza: { testo: 'Senza evidenza', tono: 'neutral' },
+  concorda: { testo: 'Coincide', tono: 'success' },
 };
 const ORDINE: EsitoControllo[] = ['diverso', 'non_letto', 'manca', 'in_piu', 'ok'];
 
@@ -94,6 +101,35 @@ export function LetturaControllo() {
               </table>
             </div>
           )}
+
+          <section className="space-y-2 pt-2">
+            <h2 className="text-sm font-semibold text-ink-900">Lettura della IA contro le regole</h2>
+            <p className="text-xs text-muted">La IA legge la scheda senza le regole e dice cosa ha capito di ogni componente. Dove non coincide con le regole, la scheda è scritta in modo strano o manca una regola.</p>
+            {r.ia.stato === 'assente' && <p className="rounded-card border border-line bg-white px-4 py-3 text-sm text-muted">Nessuna lettura della IA per questa scheda.</p>}
+            {r.ia.stato === 'senza_componenti' && <p className="rounded-card border border-line bg-white px-4 py-3 text-sm text-muted">La IA ha letto la scheda ma non ha mandato la lettura per componente (la PC IA va aggiornata).</p>}
+            {r.ia.stato === 'letta' && (
+              <div className="overflow-hidden rounded-card border border-line bg-white">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-line bg-stone-50 text-left text-xs font-medium text-muted">
+                    <tr><th className="px-4 py-2">Componente</th><th className="px-4 py-2">Regole</th><th className="px-4 py-2">IA</th><th className="px-4 py-2">Esito</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {r.ia.righe.map(x => (
+                      <tr key={x.componente}>
+                        <td className="px-4 py-2.5 font-semibold">{x.componente}</td>
+                        <td className="px-4 py-2.5"><Valori v={x.regole} /></td>
+                        <td className="px-4 py-2.5"><Valori v={x.ia} /></td>
+                        <td className="px-4 py-2.5" title={x.nota}>
+                          <StatusBadge tone={ESITO_IA[x.esito].tono}>{ESITO_IA[x.esito].testo}</StatusBadge>
+                          {x.esito !== 'concorda' && <p className="mt-1 max-w-xs text-xs text-muted">{x.nota}</p>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>

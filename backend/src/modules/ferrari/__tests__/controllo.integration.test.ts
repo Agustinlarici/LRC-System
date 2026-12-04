@@ -133,6 +133,33 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
     expect(nl.controllo.map(x => x.esito)).toEqual(['non_letto', 'non_letto']);
   });
 
+  describe('lettura della IA (sciolta, senza regole) contro le regole', () => {
+    interface IaEsito { stato: string; righe: { componente: string; esito: string; regole: string[]; ia: string[] }[]; riepilogo: Record<string, number> }
+    const ia = async (commessa: string) => ((await (await controllo(commessa)).json()) as Esito & { ia: IaEsito }).ia;
+    const salvaIa = async (commessa: string, componenti: unknown[] | null) => {
+      const [f] = await db<{ id: number }[]>`SELECT id FROM ferrari_file WHERE canonico->'header'->>'commessa' = ${commessa}`;
+      const [j] = await db<{ id: string }[]>`INSERT INTO ferrari_ia_job (file_id, sha256, stato, passo, creato_da) VALUES (${f!.id}, ${'a'.repeat(64)}, 'fatto', 'pronta', 'test') RETURNING id`;
+      await db`INSERT INTO ferrari_ia_risultato (job_id, lettura, esito, componenti) VALUES (${j!.id}, '[]'::jsonb, 'uguale', ${db.json((componenti ?? []) as never)})`;
+    };
+    const c = (componente: string, valore: string, citazione: string) => ({ componente, valore, evidenza: { riga: 3, citazione } });
+
+    it('senza lettura della IA: stato «assente»; con lettura vecchia (senza componenti): «senza_componenti»', async () => {
+      expect((await ia('307206')).stato).toBe('assente');
+      await salvaIa('307206', null);
+      expect((await ia('307206')).stato).toBe('senza_componenti');
+    });
+
+    it('concorda, solo_ia (manca una regola) e valore senza evidenza scartato', async () => {
+      await salvaIa('307206', [c('paraurti', 'rosso test', 'ROSSO TEST'), c('Cofano', 'carbonio', 'ROSSO TEST'), c('Tetto', 'bianco', 'BIANCO PERLA INVENTATO')]);
+      const r = await ia('307206');
+      expect(r.stato).toBe('letta');
+      const per = Object.fromEntries(r.righe.map(x => [x.componente, x]));
+      expect(per['Paraurti']).toMatchObject({ esito: 'concorda', regole: ['ROSSO'] });
+      expect(per['Cofano']).toMatchObject({ esito: 'solo_ia' });
+      expect(per['Tetto']).toMatchObject({ esito: 'senza_evidenza' });
+    });
+  });
+
   it('senza regole che leggono un testo: niente da confrontare, con avviso', async () => {
     await chiama('PUT', '/lettura/regole', { token: admin, corpo: { regole: [] } });
     const r = (await (await controllo('307206')).json()) as Esito;

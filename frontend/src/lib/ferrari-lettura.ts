@@ -31,9 +31,16 @@ export type EsitoControllo = 'ok' | 'diverso' | 'non_letto' | 'manca' | 'in_piu'
 export interface RigaControllo {
   regola: { id: number; nome: string }; componente: string; atteso: string[]; dichiarato: string[]; esito: EsitoControllo; nota?: string;
 }
+// Lettura della IA (sciolta, senza regole) contro quella delle regole, per componente.
+export type EsitoIa = 'concorda' | 'diverso' | 'solo_ia' | 'solo_regole' | 'senza_evidenza';
+export interface RigaIa { componente: string; regole: string[]; ia: string[]; esito: EsitoIa; nota: string }
+export interface LetturaIa {
+  stato: 'assente' | 'senza_componenti' | 'letta'; righe: RigaIa[]; riepilogo: Record<EsitoIa, number>; letta_il?: string;
+}
+
 export interface EsitoCommessa {
   commessa: string; modello: string; ordini: { righe: number; con_testo: number }; regole_confrontate: number;
-  controllo: RigaControllo[]; riepilogo: Record<EsitoControllo, number>; avvisi: string[];
+  controllo: RigaControllo[]; riepilogo: Record<EsitoControllo, number>; avvisi: string[]; ia: LetturaIa;
 }
 export const controlloApi = {
   commessa: (commessa: string) => api.get<EsitoCommessa>(`/api/ferrari/controllo?commessa=${encodeURIComponent(commessa)}`),

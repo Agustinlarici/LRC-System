@@ -1,8 +1,8 @@
 # Lettura e controllo (Ferrari)
 
 Stato: **implementato; da provare con schede e ordini reali.** Pagina: `Programma produzione (schede)` → **Lettura e controllo**,
-con tre solapas: **Regole**, **Valori**, **Controllo ordine**. Migrazioni: `0116` (tabella `ferrari_valore`) e `0117`
-(tabella `ferrari_lettura_regola`). Le «Regole dei componenti» (editor se… allora…) restano com'erano e non c'entrano con questa pagina.
+con tre solapas: **Regole**, **Valori**, **Controllo ordine**. Migrazioni: `0116` (tabella `ferrari_valore`), `0117`
+(tabella `ferrari_lettura_regola`) e `0118` (colonna `componenti` nel risultato della IA). Le «Regole dei componenti» (editor se… allora…) restano com'erano e non c'entrano con questa pagina.
 
 ## L'idea in una frase
 
@@ -45,6 +45,27 @@ da una parte e dall'altra e avvisa se non coincide.
 2. **Regole**: scrivi la prima parola (la sigla), poi `@COLORI`; in *Allora* il componente e la parola da leggere; se serve, in *Altrimenti* il testo di riserva. Nome, «Aggiungi regola» e **Salva**.
 3. **Controllo ordine**: scrivi una commessa che ha già la scheda e gli ordini.
 
+## La IA come seconda lettura (per intercettare le schede scritte male)
+
+La IA **non riceve le regole**: legge la scheda «sciolta» e dice, per ogni componente, cosa ha capito. Le regole leggono in modo rigido.
+Dove le due letture non coincidono c'è una scheda scritta in modo strano o una regola che manca: è quello che si vuole intercettare.
+Nel Controllo ordine, sotto la tabella, c'è «Lettura della IA contro le regole»:
+
+| Esito | Significato |
+|---|---|
+| **Coincide** | La IA e le regole dicono la stessa cosa (anche con parole in più: «NERO OPACO» e «nero opaco satinato») |
+| **Diverso** | Dicono cose diverse (es. `TLM15` contro `TML15`, o un valore che manca nei Valori) |
+| **Solo la IA** | La IA ha capito qualcosa che nessuna regola legge: manca una regola o la scheda è scritta in modo strano |
+| **Solo le regole** | Le regole leggono un valore che la IA non nomina |
+| **Senza evidenza** | La citazione della IA non è nella scheda: valore scartato (la IA propone, il codice verifica) |
+
+Si confrontano le regole attive che valgono per la **Scheda** (anche quelle che non valgono per l'Ordine).
+
+**Cosa deve mandare la PC IA** (campo *facoltativo* `componenti` nel risultato, compatibile con la v1: senza, il Controllo scrive
+«la PC IA va aggiornata»): una lista `{ componente, valore, evidenza: { riga, citazione } }`. `valore` con parole sue; `citazione` testo
+copiato dalla scheda (anche dalla descrizione della riga). I nomi dei componenti sono quelli dello snapshot delle sigle. **Questa parte
+va fatta nel repository della PC IA: qui c'è solo il lato VM (contratto, salvataggio — migrazione 0118 — e confronto).**
+
 ## Cosa si confronta e cosa no
 
 - Si confrontano le regole **attive**, del modello della scheda, che valgono per **Scheda e Ordine**. Una regola che vale solo per
@@ -62,7 +83,6 @@ da una parte e dall'altra e avvisa se non coincide.
 
 ## Non ancora
 
-- **Seconda lettura con la IA** sulla descrizione degli ordini (in parallelo alle regole, per scoprire errori di scrittura come
-  TLM15 / TML15): manca da definire cosa risponde la IA; andrà in una colonna «IA» del Controllo. La IA propone, il codice verifica.
+- **La PC IA che manda `componenti`** (vedi sopra) e la lettura della IA sulla **descrizione degli ordini** (oggi la IA legge solo la scheda).
 - Prezzo in fatturazione e confronto con la foto della QC Station.
 - Importare/esportare queste regole da Excel.
