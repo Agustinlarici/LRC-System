@@ -418,6 +418,33 @@ export default function DipendentiPage() {
     await confirm({ title: 'Sync Osti', message: esito, confirmLabel: 'OK', cancelLabel: 'Chiudi' });
   }
 
+  // Storico: prima una simulazione (quanti eventi mancano), poi — se HR conferma — li crea. Solo aggiunte.
+  async function ricostruisciEventi() {
+    const call = async (esegui: boolean) => {
+      const res = await fetch(`${BACKEND}/api/hr/events/ricostruisci${esegui ? '?esegui=1' : ''}`, { method: 'POST', credentials: 'include' });
+      const b = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(b.message ?? 'Operazione non riuscita');
+      return b as { totale: number; per_tipo: Record<string, number> };
+    };
+    const dettaglio = (b: { per_tipo: Record<string, number> }) => Object.entries(b.per_tipo).map(([t, n]) => `${t}: ${n}`).join(' · ');
+    try {
+      const prova = await call(false);
+      if (prova.totale === 0) {
+        await confirm({ title: 'Ricostruisci eventi', message: 'Lo storico è già completo: non manca nessun evento.', confirmLabel: 'OK', cancelLabel: 'Chiudi' });
+        return;
+      }
+      if (!(await confirm({
+        title: 'Ricostruisci eventi mancanti',
+        message: `Mancano ${prova.totale} eventi (${dettaglio(prova)}). Vengono creati dai contratti, dalle date della scheda e dalle malattie/infortuni approvati. Non si cancella né si modifica nulla. Crearli?`,
+        confirmLabel: 'Crea eventi',
+      }))) return;
+      const fatto = await call(true);
+      await confirm({ title: 'Ricostruisci eventi', message: `Creati ${fatto.totale} eventi (${dettaglio(fatto)}).`, confirmLabel: 'OK', cancelLabel: 'Chiudi' });
+    } catch (err) {
+      await confirm({ title: 'Ricostruisci eventi', message: err instanceof Error ? err.message : 'Operazione non riuscita', confirmLabel: 'OK', cancelLabel: 'Chiudi' });
+    }
+  }
+
   async function importRows(rows: Record<string, string>[], variant?: string): Promise<ImportResult> {
     if (variant === 'osti' || variant === 'osti-db') {
       const [empRes, depRes] = await Promise.all([
@@ -806,6 +833,12 @@ export default function DipendentiPage() {
                       onClick={() => { setShowMore(false); importRef.current?.open('osti-db'); }}
                       className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
                       Sincronizza con Osti
+                    </button>
+                    <button type="button" role="menuitem"
+                      title="Crea gli eventi che mancano nello storico (contratti, date della scheda, malattie/infortuni). Prima mostra quanti sono; non cancella nulla"
+                      onClick={() => { setShowMore(false); void ricostruisciEventi(); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
+                      Ricostruisci eventi mancanti
                     </button>
                     <button type="button" role="menuitem"
                       title="Lancia ora l'aggiornamento automatico orario (schede, contratti, cessazioni), senza domande"
