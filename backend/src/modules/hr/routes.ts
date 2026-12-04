@@ -354,24 +354,8 @@ hrRoutes.post('/change-requests/:id/decide', requireModuleAny('hr', 'hr_team'), 
       const parsed = employeePatchSchema.safeParse(updates);
       if (!parsed.success) throw new HTTPException(400, { message: 'Uno dei valori proposti non è più valido' });
       const [existing] = await tx`SELECT * FROM hr_employee WHERE id = ${req.employee_id}`;
-      const events: { event_type: string; from_value: string | null; to_value: string | null }[] = [];
-      if ('reparto_id' in updates && updates.reparto_id !== existing.reparto_id) {
-        const ids = [existing.reparto_id, updates.reparto_id].filter((v): v is number => v != null);
-        const names = ids.length ? new Map((await tx`SELECT id, name FROM hr_department WHERE id = ANY(${ids})`).map((d: any) => [d.id, d.name])) : new Map();
-        events.push({ event_type: 'cambio_reparto', from_value: names.get(existing.reparto_id) ?? null, to_value: names.get(updates.reparto_id) ?? null });
-      }
-      if ('mansione' in updates && updates.mansione !== existing.mansione) {
-        events.push({ event_type: 'cambio_mansione', from_value: existing.mansione, to_value: updates.mansione });
-      }
-      await tx`UPDATE hr_employee SET ${tx({ ...updates, updated_at: new Date() })} WHERE id = ${req.employee_id}`;
-      for (const ev of events) {
-        await tx`
-          INSERT INTO hr_employee_event ${tx({
-            employee_id: req.employee_id, ...ev, event_date: new Date().toISOString().slice(0, 10),
-            created_by_user_id: user.id, created_by_name: user.display_name,
-          })}
-        `;
-      }
+      // Stessa scrittura e stessi eventi della modifica diretta (employee-update.ts), nella stessa transazione
+      await applyEmployeeUpdate(req.employee_id, existing, updates, { silent: false, actor: user, tx: tx as unknown as typeof db });
     }
     await tx`
       UPDATE hr_change_request SET stato = 'decisa', decision_note = ${body.decision_note || null},

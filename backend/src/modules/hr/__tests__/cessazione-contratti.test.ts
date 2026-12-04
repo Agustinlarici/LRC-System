@@ -40,7 +40,7 @@ describe('data di cessazione trascorsa → cessato', () => {
   it('data futura (scadenza del contratto): resta attivo, un evento di cambio data', async () => {
     await applyEmployeeUpdate(1, { stato: 'attivo' }, { data_cessazione: FUTURA }, { silent: false, actor });
     expect(updateSet().stato).toBeUndefined();
-    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: null, to_value: '31/01/2999', note: 'Data di cessazione modificata' })]);
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: null, to_value: '31/01/2999', note: 'Modifica: Data di cessazione' })]);
   });
 
   it('scadenza spostata (data del DB come Date): evento con vecchia e nuova data', async () => {
@@ -83,6 +83,65 @@ describe('data di cessazione trascorsa → cessato', () => {
     expect(await cessaScaduti()).toBe(1);
     expect(updateSet()).toMatchObject({ stato: 'cessato', data_cessazione: PASSATA });
     expect(eventi()).toEqual([expect.objectContaining({ employee_id: 7, event_type: 'cessazione', event_date: PASSATA })]);
+  });
+});
+
+describe('storico: ogni modifica della scheda lascia un evento', () => {
+  const edit = (existing: Record<string, unknown>, updates: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    applyEmployeeUpdate(1, { stato: 'attivo', ...existing }, updates, { silent: false, actor, ...extra });
+
+  it('campo di testo: un evento «altro» con vecchio e nuovo valore', async () => {
+    await edit({ telefono: '111' }, { telefono: '222' });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: '111', to_value: '222', note: 'Modifica: Telefono' })]);
+  });
+
+  it('più campi cambiati: un evento per campo; i campi uguali non ne lasciano', async () => {
+    await edit({ citta: 'A', cap: '1', email: 'x@y.it' }, { citta: 'B', cap: '2', email: 'x@y.it' });
+    expect(eventi().map(e => e.note)).toEqual(['Modifica: Città', 'Modifica: CAP']);
+  });
+
+  it('vuoto e null sono la stessa cosa: nessun evento', async () => {
+    await edit({ telefono: null }, { telefono: '' });
+    expect(eventi()).toEqual([]);
+  });
+
+  it('booleani (In prova) e date (Date del DB) in forma leggibile', async () => {
+    await edit({ in_prova: true, data_assunzione: new Date('2020-03-05') }, { in_prova: false, data_assunzione: '2020-03-06' });
+    expect(eventi()).toEqual([
+      expect.objectContaining({ note: 'Modifica: In prova', from_value: 'Sì', to_value: 'No' }),
+      expect.objectContaining({ note: "Modifica: Data di assunzione", from_value: '05/03/2020', to_value: '06/03/2020' }),
+    ]);
+  });
+
+  it('plant: nomi al posto degli id', async () => {
+    h.rows = [{ id: 1, nome: 'Plant uno' }, { id: 2, nome: 'Plant due' }];
+    await edit({ plant_ids: [1] }, { plant_ids: [2, 1] });
+    expect(eventi()).toEqual([expect.objectContaining({ note: 'Modifica: Plant', from_value: 'Plant uno', to_value: 'Plant uno, Plant due' })]);
+  });
+
+  it('campi riservati a HR (CF, nazionalità, note HR, L68, avvisi): nessun evento', async () => {
+    await edit({}, { codice_fiscale: 'X', nazionalita: 'Y', tipo_nazionalita: 'UE', note_hr: 'Z', l68: true, import_warning: 'W' });
+    expect(eventi()).toEqual([]);
+  });
+
+  it('riattivazione: evento «rientro» e nessun evento per la data tolta', async () => {
+    await edit({ stato: 'cessato', data_cessazione: PASSATA }, { stato: 'attivo' });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'rientro', from_value: 'cessato', to_value: 'attivo' })]);
+  });
+
+  it('altro cambio di stato (attivo → aspettativa)', async () => {
+    await edit({}, { stato: 'aspettativa' });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: 'attivo', to_value: 'aspettativa', note: 'Modifica: Stato' })]);
+  });
+
+  it('modifica silenziosa: nessun evento', async () => {
+    await applyEmployeeUpdate(1, { stato: 'attivo', telefono: '1' }, { telefono: '2' }, { silent: true, actor });
+    expect(eventi()).toEqual([]);
+  });
+
+  it('sync Osti (soloEventiBase): niente evento per campo, restano quelli dedicati', async () => {
+    await edit({ telefono: '1', mansione: 'A' }, { telefono: '2', mansione: 'B' }, { soloEventiBase: true });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'cambio_mansione' })]);
   });
 });
 
