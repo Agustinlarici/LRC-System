@@ -786,6 +786,9 @@ export interface HrEmployee {
   anzianita_anni:           number;
   eta:                      number | null;
   n_riporti:                number;
+  giorni_totale:            number;
+  giorni_interinale:        number;
+  giorni_str:               number;
   photo_version:            number | null;
   created_at:               string;
   updated_at:               string;

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { HrEmployeeContract } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { fmtMatricola } from '@/lib/utils';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -38,7 +39,12 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
   if (!items || items.length === 0) return null;
 
   const today = new Date().toISOString().slice(0, 10);
-  const total = items.reduce((sum, c) => sum + (c.data_fine ? days(c.data_inizio, c.data_fine) : days(c.data_inizio, today)), 0);
+  const contractDays = (c: HrEmployeeContract) => (c.data_fine ? days(c.data_inizio, c.data_fine) : days(c.data_inizio, today));
+  const total = items.reduce((sum, c) => sum + contractDays(c), 0);
+  // Senza tipo = interinale
+  const sumDays = (tipo: 'STR' | 'INTERINALE') => items.filter(c => (c.tipo ?? 'INTERINALE') === tipo).reduce((sum, c) => sum + contractDays(c), 0);
+  const giorniInterinale = sumDays('INTERINALE');
+  const giorniStr = sumDays('STR');
 
   return (
     <div className="card">
@@ -50,7 +56,15 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
         </div>
         <div>
           <p className="text-3xl font-semibold tabular-nums leading-none">{total}</p>
-          <p className="text-xs text-muted mt-1">giorni in totale</p>
+          <p className="text-xs text-muted mt-1">giorni totale</p>
+        </div>
+        <div>
+          <p className="text-3xl font-semibold tabular-nums leading-none">{giorniInterinale}</p>
+          <p className="text-xs text-muted mt-1">giorni interinale</p>
+        </div>
+        <div>
+          <p className="text-3xl font-semibold tabular-nums leading-none">{giorniStr}</p>
+          <p className="text-xs text-muted mt-1">giorni STR</p>
         </div>
       </div>
       <table className="w-full text-sm">
@@ -69,7 +83,7 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
                 <td className="py-1.5">{fmtDate(c.data_inizio)}</td>
                 <td className="py-1.5">{c.data_fine ? fmtDate(c.data_fine) : 'Indeterminato'}</td>
                 <td className="py-1.5 pr-6 text-right tabular-nums">{c.data_fine ? days(c.data_inizio, c.data_fine) : `${days(c.data_inizio, today)}+`}</td>
-                <td className="py-1.5 px-6 border-l border-stone-100">{c.matricola ?? ''}</td>
+                <td className="py-1.5 px-6 border-l border-stone-100">{fmtMatricola(c.matricola)}</td>
                 <td className="py-1.5 text-right">{ongoing && <StatusBadge tone="success">In corso</StatusBadge>}</td>
               </tr>
             );
