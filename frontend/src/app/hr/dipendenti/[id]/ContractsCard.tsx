@@ -49,7 +49,7 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
   return (
     <div className="card">
       <p className="text-sm font-medium text-muted mb-2">Contratti</p>
-      <div className="flex gap-8 mb-4">
+      <div className="flex items-end gap-8 mb-4">
         <div>
           <p className="text-3xl font-semibold tabular-nums leading-none">{items.length}</p>
           <p className="text-xs text-muted mt-1">{items.length === 1 ? 'contratto' : 'contratti'}</p>
@@ -59,11 +59,11 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
           <p className="text-xs text-muted mt-1">giorni totale</p>
         </div>
         <div>
-          <p className="text-3xl font-semibold tabular-nums leading-none">{giorniInterinale}</p>
+          <p className="text-xl font-medium text-muted tabular-nums leading-none">{giorniInterinale}</p>
           <p className="text-xs text-muted mt-1">giorni interinale</p>
         </div>
         <div>
-          <p className="text-3xl font-semibold tabular-nums leading-none">{giorniStr}</p>
+          <p className="text-xl font-medium text-muted tabular-nums leading-none">{giorniStr}</p>
           <p className="text-xs text-muted mt-1">giorni STR</p>
         </div>
       </div>
