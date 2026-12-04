@@ -24,7 +24,8 @@ setup_logging verify
 CONTAINER="lrc-restore-test-$$"
 STATUS_FILE="$BACKUP_DIR/last-verify.status"
 
-cleanup() { docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; }
+# -v: elimina anche il volume anonimo di postgres (~900 MB a ogni verifica), altrimenti resta orfano
+cleanup() { docker rm -fv "$CONTAINER" >/dev/null 2>&1 || true; }
 # Gira anche dentro funzioni con stdout rediretto: per questo scrive su stderr
 on_error() {
   trap - ERR
