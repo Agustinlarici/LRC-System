@@ -7,7 +7,9 @@ import { db } from '../../db/client.js';
 import { caricaDettagli } from './service.js';
 import { dettagliValidi } from './matrice.js';
 import { ancoreTrovate, confronta, fattiDescrizioni, leggiDescrizioni, regolaConfrontabile, riepilogo, type RigaControllo } from './controllo-base.js';
-import { leggiRegoleComp, contestoSigle } from './regole-comp.js';
+import { contestoSigle } from './regole-comp.js';
+import { leggiRegoleLettura } from './lettura.js';
+import { comeRegolaComp } from './lettura-base.js';
 import { leggiGruppi } from './valori.js';
 import { applicaRegole, fattiDaScheda } from './regole-comp-base.js';
 import type { Canonico } from './types.js';
@@ -34,7 +36,10 @@ export async function controlloCommessa(commessa: string): Promise<EsitoCommessa
     ORDER BY caricato_at DESC, id DESC LIMIT 1`;
   if (!file) throw new HTTPException(404, { message: `Nessuna scheda caricata per la commessa ${c}` });
 
-  const regole = (await leggiRegoleComp()).filter(r => r.attiva && regolaConfrontabile(r) && (r.modello === '*' || r.modello === file.modello.toUpperCase()));
+  // Si confrontano le regole attive di questo modello che valgono per la scheda E per l'ordine.
+  const regole = (await leggiRegoleLettura())
+    .filter(r => r.attiva && r.su_scheda && r.su_ordine && (r.modello === '*' || r.modello === file.modello.toUpperCase()))
+    .map(comeRegolaComp).filter(regolaConfrontabile);
   const avvisi: string[] = [];
   // Gli zeri iniziali non contano (come in qcs/spma-lookup): iKnow, SPMA e BC non scrivono sempre la commessa allo stesso modo.
   const ordini = await db<{ descrizione_estesa: string | null }[]>`
@@ -43,7 +48,7 @@ export async function controlloCommessa(commessa: string): Promise<EsitoCommessa
     LIMIT ${MAX_RIGHE_ORDINE}`;
   const testi = ordini.map(o => (o.descrizione_estesa ?? '').trim()).filter(Boolean);
 
-  if (regole.length === 0) avvisi.push('Nessuna regola attiva legge un testo («si legge (sequenza)») per questo modello: non c\'è niente da confrontare.');
+  if (regole.length === 0) avvisi.push('Nessuna regola di lettura attiva vale per la scheda e per l\'ordine di questo modello: non c\'è niente da confrontare.');
   if (ordini.length === 0) avvisi.push('Nessun ordine trovato per questa commessa.');
   else if (testi.length === 0) avvisi.push('Gli ordini di questa commessa non hanno descrizione aggiuntiva.');
 

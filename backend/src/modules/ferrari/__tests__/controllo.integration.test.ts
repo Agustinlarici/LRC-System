@@ -8,9 +8,8 @@ const URL = process.env.FERRARI_TEST_DATABASE_URL;
 
 // «PNCC» e' nella scheda di prova con valore «ROSSO TEST»: la regola legge PNCC e, entro 10 caratteri, un colore.
 const regolaColore = {
-  nome: 'Colore', attiva: true, modello: '*', logica: 'tutte', eccezioni: [], ferma: false,
-  condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['ROSSO', 'NERO', 'BIANCO'], finestra: 10 }] }],
-  azioni: [{ componente: 'Paraurti', valore: { tipo: 'cattura' } }],
+  nome: 'Colore', attiva: true, modello: '*', legge: 2, componenti: ['Paraurti'], su_scheda: true, su_ordine: true,
+  passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['ROSSO', 'NERO', 'BIANCO'], finestra: 10 }],
 };
 
 interface Esito {
@@ -47,14 +46,14 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
   });
   afterAll(async () => { await db?.end(); });
   beforeEach(async () => {
-    await db`TRUNCATE ferrari_regola_comp, ferrari_sigla_proposta, ferrari_sigla, ferrari_termine, ferrari_decisione, ferrari_confronto, ferrari_analisi, ferrari_codice, ferrari_componente, ferrari_audit, ferrari_file RESTART IDENTITY CASCADE`;
+    await db`TRUNCATE ferrari_lettura_regola, ferrari_sigla_proposta, ferrari_sigla, ferrari_termine, ferrari_decisione, ferrari_confronto, ferrari_analisi, ferrari_codice, ferrari_componente, ferrari_audit, ferrari_file RESTART IDENTITY CASCADE`;
     await db`DELETE FROM prod_order WHERE codice_articolo = 'ART-TEST'`;
     for (const commessa of [307206, 307207, 307208]) {
       const f = new FormData();
       f.append('files', new Blob([toXlsBuffer(schedaSemplice({ commessa }))]), `${commessa}.xls`);
       expect((await chiama('POST', '/files', { token: admin, form: f })).status).toBe(200);
     }
-    expect((await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [regolaColore] } })).status).toBe(200);
+    expect((await chiama('PUT', '/lettura/regole', { token: admin, corpo: { regole: [regolaColore] } })).status).toBe(200);
   });
 
   it('senza accesso: 401 senza sessione, 403 senza permesso', async () => {
@@ -101,8 +100,8 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
   });
 
   it('con i valori: la scheda dice «ROSSO TEST», l\'ordine «rosso corsa»: stesso valore, OK', async () => {
-    const regola = { ...regolaColore, condizioni: [{ tipo: 'sequenza', passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['@COLORI'], finestra: 14 }] }] };
-    expect((await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [regola] } })).status).toBe(200);
+    const regola = { ...regolaColore, passi: [{ cerca: ['PNCC'], finestra: null }, { cerca: ['@COLORI'], finestra: 14 }] };
+    expect((await chiama('PUT', '/lettura/regole', { token: admin, corpo: { regole: [regola] } })).status).toBe(200);
     expect((await chiama('PUT', '/valori', { token: admin, corpo: { valori: [
       { gruppo: 'colori', alias: 'Rosso Test', valore: 'rosso' }, { gruppo: 'COLORI', alias: 'ROSSO CORSA', valore: 'ROSSO' }, { gruppo: 'COLORI', alias: 'NERO', valore: 'NERO' },
     ] } })).status).toBe(200);
@@ -111,8 +110,16 @@ describe.skipIf(!URL)('Controllo scheda ↔ ordine — rotta con PostgreSQL', ()
     expect(r.controllo).toEqual([expect.objectContaining({ atteso: ['ROSSO'], dichiarato: ['ROSSO'], esito: 'ok' })]);
   });
 
+  it('una regola che vale solo per la scheda non si confronta con l\'ordine', async () => {
+    expect((await chiama('PUT', '/lettura/regole', { token: admin, corpo: { regole: [{ ...regolaColore, su_ordine: false }] } })).status).toBe(200);
+    await ordine('307206', 'VERNICIATURA PNCC NERO');
+    const r = (await (await controllo('307206')).json()) as Esito;
+    expect(r.controllo).toEqual([]);
+    expect(r.avvisi.join(' ')).toContain('Nessuna regola');
+  });
+
   it('senza regole che leggono un testo: niente da confrontare, con avviso', async () => {
-    await chiama('PUT', '/regole-componenti', { token: admin, corpo: { regole: [] } });
+    await chiama('PUT', '/lettura/regole', { token: admin, corpo: { regole: [] } });
     const r = (await (await controllo('307206')).json()) as Esito;
     expect(r.controllo).toEqual([]);
     expect(r.avvisi.join(' ')).toContain('Nessuna regola');

@@ -1,7 +1,8 @@
-# Controllo scheda ↔ ordine (Ferrari)
+# Lettura e controllo (Ferrari)
 
-Stato: **implementato; da provare con schede e ordini reali.** Pagine: `Programma produzione (schede)` → **Controllo ordine**,
-**Regole**, **Valori**. Migrazione: `0116` (tabella `ferrari_valore`).
+Stato: **implementato; da provare con schede e ordini reali.** Pagina: `Programma produzione (schede)` → **Lettura e controllo**,
+con tre solapas: **Regole**, **Valori**, **Controllo ordine**. Migrazioni: `0116` (tabella `ferrari_valore`) e `0117`
+(tabella `ferrari_lettura_regola`). Le «Regole dei componenti» (editor se… allora…) restano com'erano e non c'entrano con questa pagina.
 
 ## L'idea in una frase
 
@@ -10,12 +11,18 @@ da una parte e dall'altra e avvisa se non coincide.
 
 ## Le tre cose da conoscere
 
-1. **Regola con «si legge (sequenza)»** — es. *«si legge `PPE1`, poi entro 10 caratteri `@COLORI`»*, e *allora aggiungi «la parola letta»
-   a Paraurti e Spoiler*. «Entro N caratteri» conta dalla fine della parola precedente, spazio compreso, e la parola deve starci tutta
-   (come nelle regole della fatturazione). Una sigla sola, senza altra parola, non e' una sequenza: si usa «ha» come prima.
+1. **Regole** — una riga = una regola, come in fatturazione. Fino a 3 parole da cercare una dopo l'altra (ognuna con la sua
+   **distanza**), **quale parola si legge**, a quali **componenti** si aggiunge e **dove vale**: *Scheda*, *Ordine* o tutti e due.
+   Esempio: `PPE1` → `@COLORI` (≤10) → legge *Cerca 2* → aggiunge a *Paraurti*.
+   - Parole separate da virgola = alternative. `@GRUPPO` = tutti i modi di scrivere di quel gruppo (solapa Valori).
+   - **Nella scheda**: se la prima parola è la sigla di una riga, il resto si cerca nelle **celle di quella riga** (valore, nota,
+     descrizione), una per una, **senza distanza**. È il caso normale: `PPE1 | descrizione | NERO`.
+   - **Nel testo libero della scheda e nella descrizione degli ordini**: la distanza conta. «Entro N caratteri» si conta dalla fine
+     della parola precedente, spazio compreso, e la parola deve starci tutta (come nelle regole della fatturazione). Vuota = ovunque.
+   - Solo parole intere, senza maiuscole/accenti; a parità di posizione vince la parola più lunga.
 2. **Valori** — per ogni gruppo (es. `COLORI`) i modi in cui si scrive un valore: `NERO DS 1250`, `BLACK MATT` e `NERO OPACO` sono
-   tutti **NERO OPACO**. «@COLORI» in una sequenza cerca tutti quei modi e la regola aggiunge il valore unico. Ogni colore ha il suo valore.
-3. **Controllo ordine** — si scrive la commessa; per ogni regola con sequenza e per ogni componente si vede cosa dice la scheda,
+   tutti **NERO OPACO**. La regola aggiunge il valore unico: scheda e ordine, scritti in modo diverso, danno lo stesso risultato.
+3. **Controllo ordine** — si scrive la commessa; per ogni regola e per ogni componente si vede cosa dice la scheda,
    cosa dicono gli ordini e l'esito:
 
 | Esito | Significato |
@@ -26,29 +33,32 @@ da una parte e dall'altra e avvisa se non coincide.
 | **Manca nell'ordine** | La scheda lo dice, l'ordine non nomina nemmeno la sigla |
 | **In più nell'ordine** | L'ordine lo dice, la scheda no |
 
-«Non letto» non e' «manca»: un colore sconosciuto non deve sembrare una dimenticanza.
+«Non letto» non è «manca»: un colore sconosciuto non deve sembrare una dimenticanza.
 
 ## Come si prova (primo giorno)
 
 1. **Valori**: crea il gruppo `COLORI` e, per ogni colore, scrivi come compare nelle schede e negli ordini.
-2. **Regole**: nuova regola → condizione «si legge (sequenza)» → passi: `PPE1` e poi `@COLORI` entro 10 caratteri → azione «la parola letta»
-   su un componente. Il pannello «Prova» a destra mostra cosa legge dalla scheda di una commessa.
-3. **Controllo ordine**: scrivi la stessa commessa.
+2. **Regole**: scrivi la prima parola (la sigla), poi `@COLORI`, il nome, il componente e quale parola leggere. «Aggiungi regola» e **Salva**.
+3. **Controllo ordine**: scrivi una commessa che ha già la scheda e gli ordini.
 
 ## Cosa si confronta e cosa no
 
-- Solo le regole **con una sequenza**: le altre (es. «se la scheda ha AS06») valgono solo per la scheda e su un testo libero darebbero
-  sempre «manca». Un'opzione esplicita «vale per scheda / ordine» arrivera' con una migrazione.
+- Si confrontano le regole **attive**, del modello della scheda, che valgono per **Scheda e Ordine**. Una regola che vale solo per
+  una delle due non si confronta (per ora serve solo a leggere: il prezzo e la IA la useranno).
 - Gli ordini si cercano per commessa, **ignorando gli zeri iniziali**, in `prod_order_unified` (Confermato e Forecast).
 - Il controllo non mostra mai il testo grezzo degli ordini, solo i valori letti.
 - La rotta usa il permesso `ferrari_schede`: chi lo ha vede, indirettamente, i valori letti dagli ordini di produzione.
+- Salvare le regole (o i valori) sostituisce l'elenco intero: se due persone salvano insieme, vince l'ultima.
 
 ## Da verificare con dati reali
 
-- Che la **finestra** (10 caratteri) basti: un «SI» tra la sigla e il testo libero consuma caratteri.
+- Che la **distanza** (es. 10 caratteri) basti per il testo libero e per gli ordini: un «SI» tra la sigla e il testo consuma caratteri.
 - Che la commessa della scheda coincida con quella degli ordini (a parte gli zeri).
-- La descrizione della sigla (colonna B della scheda) **non** fa parte del testo in cui si cerca la sequenza.
+- Che le celle della riga (valore, nota, descrizione) siano il posto giusto dove cercare nella scheda.
 
 ## Non ancora
 
-Prezzo in fatturazione, confronto con la foto della QC Station e seconda lettura con la IA sugli ordini: non sono in questa parte.
+- **Seconda lettura con la IA** sulla descrizione degli ordini (in parallelo alle regole, per scoprire errori di scrittura come
+  TLM15 / TML15): manca da definire cosa risponde la IA; andrà in una colonna «IA» del Controllo. La IA propone, il codice verifica.
+- Prezzo in fatturazione e confronto con la foto della QC Station.
+- Importare/esportare queste regole da Excel.

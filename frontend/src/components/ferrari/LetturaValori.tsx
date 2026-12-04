@@ -1,11 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth } from '@/lib/auth';
-import { valoriApi, type VoceValore } from '@/lib/ferrari-regole';
+import { valoriApi, type VoceValore } from '@/lib/ferrari-lettura';
 import { Errore } from '@/components/ferrari/Comuni';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { PageHeader } from '@/components/ui/PageHeader';
 
 // «Valori»: per ogni valore unico (es. NERO OPACO) i modi in cui si scrive («NERO DS 1250, BLACK MATT»).
 // Una regola con la sequenza «@COLORI» li cerca tutti e aggiunge il valore unico: scheda e ordine, scritti in modo diverso, danno lo stesso risultato.
@@ -40,9 +38,7 @@ function inVoci(righe: Riga[]): VoceValore[] {
 }
 const impronta = (righe: Riga[]) => JSON.stringify(inVoci(righe));
 
-export default function ValoriPage() {
-  const { canManage } = useAuth();
-  const puoModificare = canManage('ferrari_schede');
+export function LetturaValori({ puoModificare }: { puoModificare: boolean }) {
   const [righe, setRighe] = useState<Riga[] | null>(null);
   const [salvate, setSalvate] = useState('');
   const [gruppo, setGruppo] = useState('');
@@ -85,14 +81,15 @@ export default function ValoriPage() {
 
   return (
     <div>
-      <PageHeader back={{ label: 'Regole', href: '/ferrari/regole' }} title="Valori"
-        description={msg && !sporca ? msg : 'Ogni valore unico e i modi in cui si scrive. Nelle regole si cerca con «@GRUPPO».'}
-        actions={puoModificare && (
+      <div className="d-print-none mb-3 flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 text-sm text-muted">{msg && !sporca ? msg : 'Ogni valore unico e i modi in cui si scrive. Nelle regole si cerca con «@GRUPPO».'}</p>
+        {puoModificare && (
           <>
             {sporca && <button className="btn-secondary" onClick={() => { imposta(JSON.parse(salvate) as VoceValore[]); }}>Annulla</button>}
             <button className="btn-primary" disabled={!sporca || occupato} onClick={salva}>{occupato ? 'Salvataggio…' : 'Salva'}</button>
           </>
-        )} />
+        )}
+      </div>
       <Errore messaggio={errore} />
 
       {righe === null ? <p className="py-10 text-center text-sm text-muted">Caricamento…</p> : (

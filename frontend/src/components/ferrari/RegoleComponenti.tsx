@@ -1,11 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { api } from '@/lib/api';
 import {
-  chiaveRegola, descriviAzione, descriviCondizione, descriviPassi, ESITO, MAX_PASSI, perApi, regoleApi, scaricaModelloRegole,
-  type Azione, type Condizione, type PassoSequenza, type ProvaRegole, type RegolaComp, type RisultatoImport, type VoceComp,
+  chiaveRegola, descriviAzione, descriviCondizione, ESITO, perApi, regoleApi, scaricaModelloRegole,
+  type Azione, type Condizione, type ProvaRegole, type RegolaComp, type RisultatoImport, type VoceComp,
 } from '@/lib/ferrari-regole';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -40,7 +39,6 @@ function EtichettaCond({ c }: { c: Condizione }) {
     case 'assente': return <span className={`${base} bg-danger-soft font-mono font-semibold text-danger`}>senza {c.sigla || '…'}</span>;
     case 'valore': return <span className={`${base} bg-stone-100 text-ink-800`}><span className="font-mono font-semibold">{c.sigla || '…'}</span> = {c.testo}</span>;
     case 'testo': return <span className={`${base} bg-stone-100 text-ink-800`}>{c.sigla?.trim() ? <><span className="font-mono font-semibold">{c.sigla}</span> contiene</> : 'testo contiene'} «{c.testo}»</span>;
-    case 'sequenza': return <span className={`${base} bg-stone-100 text-ink-800`}>{c.sigla?.trim() ? <><span className="font-mono font-semibold">{c.sigla}</span>: </> : null}si legge {descriviPassi(c.passi)}</span>;
   }
 }
 
@@ -71,7 +69,7 @@ function Allora({ r }: { r: RegolaComp }) {
         <li key={i}>
           <span className="font-semibold text-ink-900">{a.componente || '…'}</span>
           <span className="ml-2 font-mono text-xs text-ink-700">
-            {a.valore.tipo === 'sigla' ? a.valore.sigla || '…' : a.valore.tipo === 'fisso' ? `«${a.valore.testo}»` : a.valore.tipo === 'cattura' ? 'la parola letta' : `testo di ${a.valore.sigla || '…'}`}
+            {a.valore.tipo === 'sigla' ? a.valore.sigla || '…' : a.valore.tipo === 'fisso' ? `«${a.valore.testo}»` : `testo di ${a.valore.sigla || '…'}`}
           </span>
         </li>
       ))}
@@ -80,54 +78,24 @@ function Allora({ r }: { r: RegolaComp }) {
 }
 
 const TIPI_COND: { v: Condizione['tipo']; t: string }[] = [
-  { v: 'presente', t: 'ha' }, { v: 'assente', t: 'NON ha' }, { v: 'valore', t: 'valore di' }, { v: 'testo', t: 'testo contiene' }, { v: 'sequenza', t: 'si legge (sequenza)' },
+  { v: 'presente', t: 'ha' }, { v: 'assente', t: 'NON ha' }, { v: 'valore', t: 'valore di' }, { v: 'testo', t: 'testo contiene' },
 ];
 const TIPI_VALORE: { v: Azione['valore']['tipo']; t: string }[] = [
-  { v: 'sigla', t: 'la sigla' }, { v: 'fisso', t: 'un testo' }, { v: 'testo', t: 'il testo della sigla' }, { v: 'cattura', t: 'la parola letta' },
+  { v: 'sigla', t: 'la sigla' }, { v: 'fisso', t: 'un testo' }, { v: 'testo', t: 'il testo della sigla' },
 ];
-
-/** I passi di una sequenza: «PPE1», poi entro 10 caratteri «NERO, ROSSO»… Le parole alternative si separano con la virgola. */
-function PassiEditor({ passi, onChange }: { passi: PassoSequenza[]; onChange: (p: PassoSequenza[]) => void }) {
-  const cambia = (i: number, p: PassoSequenza) => onChange(passi.map((x, j) => (j === i ? p : x)));
-  return (
-    <div className="space-y-1.5 pl-3">
-      {passi.map((p, i) => (
-        <div key={i} className="flex flex-wrap items-center gap-2">
-          <span className="w-24 text-xs text-muted">{i === 0 ? 'si legge' : 'poi, entro'}</span>
-          {i > 0 && (
-            <>
-              <input className="input !w-16 !py-1 tabular-nums" type="number" min={1} max={1000} placeholder="∞" aria-label="Caratteri al massimo"
-                value={p.finestra ?? ''} onChange={e => cambia(i, { ...p, finestra: e.target.value === '' ? null : Math.max(1, Math.min(1000, Number(e.target.value))) })} />
-              <span className="text-xs text-muted">caratteri</span>
-            </>
-          )}
-          <input className="input !w-64 !py-1 font-mono" placeholder="parole o @GRUPPO, separati da virgola" aria-label="Parole da cercare"
-            defaultValue={p.cerca.join(', ')} key={`${i}-${passi.length}`}
-            onChange={e => cambia(i, { ...p, cerca: e.target.value.split(',').map(x => x.trim().toUpperCase()).filter(Boolean) })} />
-          {passi.length > 1 && <button type="button" className="px-1 text-muted hover:text-danger" onClick={() => onChange(passi.filter((_, j) => j !== i))} aria-label="Togli il passo">×</button>}
-        </div>
-      ))}
-      {passi.length < MAX_PASSI && (
-        <button type="button" className="text-xs font-semibold text-accent-ink hover:underline" onClick={() => onChange([...passi, { cerca: [], finestra: 10 }])}>+ passo</button>
-      )}
-    </div>
-  );
-}
 
 function CondizioneRiga({ c, onChange, onTogli }: { c: Condizione; onChange: (c: Condizione) => void; onTogli: () => void }) {
   const cambiaTipo = (tipo: Condizione['tipo']) => {
     const sigla = c.sigla ?? '';
     if (tipo === 'presente' || tipo === 'assente') onChange({ tipo, sigla });
-    else if (tipo === 'sequenza') onChange({ tipo, sigla, passi: c.tipo === 'sequenza' ? c.passi : [{ cerca: sigla ? [sigla] : [], finestra: null }, { cerca: [], finestra: 10 }] });
     else onChange({ tipo, sigla, testo: 'testo' in c ? c.testo : '' });
   };
   return (
-    <div className="space-y-1.5">
     <div className="flex flex-wrap items-center gap-2">
       <select className="input !w-auto !py-1" value={c.tipo} aria-label="Tipo di condizione" onChange={e => cambiaTipo(e.target.value as Condizione['tipo'])}>
         {TIPI_COND.map(t => <option key={t.v} value={t.v}>{t.t}</option>)}
       </select>
-      <input className="input !w-28 !py-1 font-mono" placeholder={c.tipo === 'sequenza' ? 'ovunque' : c.tipo === 'testo' ? 'tutta la scheda' : 'Sigla'} aria-label="Sigla" list="sigle-regole"
+      <input className="input !w-28 !py-1 font-mono" placeholder={c.tipo === 'testo' ? 'tutta la scheda' : 'Sigla'} aria-label="Sigla" list="sigle-regole"
         value={c.sigla ?? ''} onChange={e => onChange({ ...c, sigla: maiuscolo(e.target.value) } as Condizione)} />
       {(c.tipo === 'valore' || c.tipo === 'testo') && (
         <input className="input !w-48 !py-1" placeholder={c.tipo === 'valore' ? '= uguale a…' : 'la parola…'} aria-label="Testo"
@@ -135,15 +103,13 @@ function CondizioneRiga({ c, onChange, onTogli }: { c: Condizione; onChange: (c:
       )}
       <button type="button" className="px-1 text-muted hover:text-danger" onClick={onTogli} aria-label="Togli">×</button>
     </div>
-    {c.tipo === 'sequenza' && <PassiEditor passi={c.passi} onChange={passi => onChange({ ...c, passi })} />}
-    </div>
   );
 }
 
 function AzioneRiga({ a, onChange, onTogli }: { a: Azione; onChange: (a: Azione) => void; onTogli: () => void }) {
   const v = a.valore;
   const cambiaTipo = (tipo: Azione['valore']['tipo']) =>
-    onChange({ ...a, valore: tipo === 'cattura' ? { tipo } : tipo === 'fisso' ? { tipo, testo: v.tipo === 'fisso' ? v.testo : '' } : { tipo, sigla: v.tipo === 'sigla' || v.tipo === 'testo' ? v.sigla : '' } });
+    onChange({ ...a, valore: tipo === 'fisso' ? { tipo, testo: v.tipo === 'fisso' ? v.testo : '' } : { tipo, sigla: v.tipo !== 'fisso' ? v.sigla : '' } });
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-muted">aggiungi a</span>
@@ -152,14 +118,7 @@ function AzioneRiga({ a, onChange, onTogli }: { a: Azione; onChange: (a: Azione)
       <select className="input !w-auto !py-1" value={v.tipo} aria-label="Cosa aggiungere" onChange={e => cambiaTipo(e.target.value as Azione['valore']['tipo'])}>
         {TIPI_VALORE.map(t => <option key={t.v} value={t.v}>{t.t}</option>)}
       </select>
-      {v.tipo === 'cattura'
-        ? (
-          <select className="input !w-auto !py-1" aria-label="Quale parola" value={v.passo ?? ''} onChange={e => onChange({ ...a, valore: e.target.value === '' ? { tipo: 'cattura' } : { tipo: 'cattura', passo: Number(e.target.value) } })}>
-            <option value="">l&apos;ultima della sequenza</option>
-            {Array.from({ length: MAX_PASSI }, (_, i) => <option key={i} value={i + 1}>la parola del passo {i + 1}</option>)}
-          </select>
-        )
-        : v.tipo === 'fisso'
+      {v.tipo === 'fisso'
         ? <input className="input !w-40 !py-1" placeholder="Testo" aria-label="Testo" value={v.testo} onChange={e => onChange({ ...a, valore: { tipo: 'fisso', testo: e.target.value } })} />
         : <input className="input !w-28 !py-1 font-mono" placeholder="Sigla" aria-label="Sigla" list="sigle-regole" value={v.sigla}
             onChange={e => onChange({ ...a, valore: { tipo: v.tipo, sigla: maiuscolo(e.target.value) } })} />}
@@ -204,8 +163,8 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
     const t = fTesto.trim().toLowerCase();
     const contiene = (r: RegolaComp) => {
       const pezzi: string[] = [];
-      for (const c of [...r.condizioni, ...r.eccezioni]) pezzi.push(c.sigla ?? '', 'testo' in c ? c.testo : '', ...(c.tipo === 'sequenza' ? c.passi.flatMap(p => p.cerca) : []));
-      for (const a of r.azioni) pezzi.push(a.componente, a.valore.tipo === 'fisso' ? a.valore.testo : a.valore.tipo === 'cattura' ? '' : a.valore.sigla);
+      for (const c of [...r.condizioni, ...r.eccezioni]) pezzi.push(c.sigla ?? '', 'testo' in c ? c.testo : '');
+      for (const a of r.azioni) pezzi.push(a.componente, a.valore.tipo === 'fisso' ? a.valore.testo : a.valore.sigla);
       return pezzi.some(x => x.toLowerCase().includes(t));
     };
     return (bozza ?? []).map((r, i) => ({ r, i })).filter(({ r }) =>
@@ -221,12 +180,9 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
   function controlla(): string | null {
     for (const [i, r] of (bozza ?? []).entries()) {
       const n = `Regola ${i + 1}`;
-      if ([...r.condizioni, ...r.eccezioni].some(c => (c.tipo !== 'testo' && c.tipo !== 'sequenza' && !c.sigla?.trim()) || ((c.tipo === 'valore' || c.tipo === 'testo') && !c.testo.trim()))) return `${n}: una condizione è incompleta`;
-      if ([...r.condizioni, ...r.eccezioni].some(c => c.tipo === 'sequenza' && (c.passi.length === 0 || c.passi.some(p => p.cerca.length === 0)))) return `${n}: ogni passo della sequenza ha bisogno di almeno una parola`;
+      if ([...r.condizioni, ...r.eccezioni].some(c => (c.tipo !== 'testo' && !c.sigla?.trim()) || ((c.tipo === 'valore' || c.tipo === 'testo') && !c.testo.trim()))) return `${n}: una condizione è incompleta`;
       if (r.azioni.length === 0) return `${n}: aggiungi almeno un'azione`;
-      if (r.azioni.some(a => !a.componente.trim() || (a.valore.tipo === 'fisso' ? !a.valore.testo.trim() : a.valore.tipo === 'cattura' ? false : !a.valore.sigla.trim()))) return `${n}: un'azione è incompleta`;
-      const passiLetti = Math.max(0, ...r.condizioni.flatMap(c => (c.tipo === 'sequenza' ? [c.passi.length] : [])));
-      if (r.azioni.some(a => a.valore.tipo === 'cattura' && (passiLetti === 0 || (a.valore.passo ?? 1) > passiLetti))) return `${n}: «la parola letta» ha bisogno di una condizione «si legge (sequenza)» con quel passo`;
+      if (r.azioni.some(a => !a.componente.trim() || (a.valore.tipo === 'fisso' ? !a.valore.testo.trim() : !a.valore.sigla.trim()))) return `${n}: un'azione è incompleta`;
     }
     return null;
   }
@@ -309,8 +265,7 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
   return (
     <div>
       <PageHeader back={{ label: 'Per componente', href: '/ferrari/componenti' }} title="Regole dei componenti"
-        description={msg && !sporca ? msg : 'Si applicano dall\'alto in basso.'}
-        actions={<><Link href="/ferrari/valori" className="btn-secondary">Valori</Link>{azioniPagina}</>} />
+        description={msg && !sporca ? msg : 'Si applicano dall\'alto in basso.'} actions={azioniPagina} />
       <datalist id="componenti-regole">{nomiComp.map(n => <option key={n} value={n} />)}</datalist>
       <datalist id="sigle-regole">{(prova?.sigle ?? []).map(s => <option key={s} value={s} />)}</datalist>
       <Errore messaggio={errore} />

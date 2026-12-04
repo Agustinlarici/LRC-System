@@ -1,16 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { controlloApi, type EsitoCommessa, type EsitoControllo } from '@/lib/ferrari-regole';
-import { Errore, VistaToggle } from '@/components/ferrari/Comuni';
+import { controlloApi, type EsitoCommessa, type EsitoControllo } from '@/lib/ferrari-lettura';
+import { Errore } from '@/components/ferrari/Comuni';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 
 // «Controllo ordine»: per una commessa, le STESSE regole leggono la scheda Ferrari e la descrizione aggiuntiva degli ordini
-// e qui si vede dove non coincidono. Il controllo e' in sola lettura; le regole si modificano nella pagina Regole.
+// e qui si vede dove non coincidono. Il controllo e' in sola lettura; le regole si modificano nella solapa Regole.
 
 const ESITO: Record<EsitoControllo, { testo: string; tono: Tone; aiuto: string }> = {
   diverso: { testo: 'Diverso', tono: 'danger', aiuto: 'La scheda e l\'ordine dicono cose diverse' },
@@ -26,7 +24,7 @@ function Valori({ v }: { v: string[] }) {
   return <span className="font-semibold">{v.join(' · ')}</span>;
 }
 
-export default function ControlloOrdinePage() {
+export function LetturaControllo() {
   const [commessa, setCommessa] = useState('');
   const [r, setR] = useState<EsitoCommessa | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -42,10 +40,7 @@ export default function ControlloOrdinePage() {
 
   return (
     <div>
-      <PageHeader title="Programma produzione (schede)" description="Controllo ordine: la scheda e la descrizione dell'ordine, lette con le stesse regole."
-        actions={<Link href="/ferrari/regole" className="btn-secondary">Regole</Link>} />
       <Errore messaggio={errore} />
-      <VistaToggle />
 
       <form className="d-print-none mb-4 flex flex-wrap items-center gap-2" onSubmit={controlla}>
         <input className="input !w-56" placeholder="Commessa…" value={commessa} onChange={e => setCommessa(e.target.value)} autoFocus aria-label="Commessa" />
@@ -56,7 +51,7 @@ export default function ControlloOrdinePage() {
 
       {!carico && !r && !errore && (
         <div className="rounded-card border border-line bg-white">
-          <EmptyState title="Scrivi una commessa" hint="Si confrontano le regole che leggono un testo («si legge (sequenza)») sulla scheda e sugli ordini di quella commessa." />
+          <EmptyState title="Scrivi una commessa" hint="Si confrontano le regole attive che valgono per la scheda e per l'ordine, sulla scheda e sugli ordini di quella commessa." />
         </div>
       )}
 

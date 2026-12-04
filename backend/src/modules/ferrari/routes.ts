@@ -19,6 +19,8 @@ import { accodaDopoCarico, rianalizzaDuplicato } from './ia/aggancio.js';
 import { aggiungiRegoleSuggerite, confrontoSop, elencoImport, importaSop, leggiRegole, RegolaSchema, salvaRegole, segnaViste } from './sop.js';
 import { leggiRegoleComp, provaRegoleComp, salvaRegoleComp, tabellaComponenti } from './regole-comp.js';
 import { controlloCommessa } from './controllo.js';
+import { leggiRegoleLettura, salvaRegoleLettura } from './lettura.js';
+import { MAX_REGOLE_LETTURA, RegolaLetturaSchema } from './lettura-base.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
 import { MAX_REGOLE, RegolaCompSchema } from './regole-comp-base.js';
 import { esportaRegoleExcel, ImportRegoleError, indiciEsportabili, leggiRegoleExcel } from './regole-comp-import.js';
@@ -291,6 +293,13 @@ ferrariRoutes.get('/valori', requireModule(VISTA), async (c) => c.json({ valori:
 ferrariRoutes.put('/valori', requireManage(VISTA), async (c) => {
   const b = await parseBody(c, z.object({ valori: z.array(VoceValoreSchema).max(MAX_VALORI) }));
   return c.json({ valori: await salvaValori(utente(c), b.valori) });
+});
+
+// Regole di lettura («Lettura e controllo»): una riga = una regola; leggono sia la scheda sia la descrizione degli ordini.
+ferrariRoutes.get('/lettura/regole', requireModule(VISTA), async (c) => c.json({ regole: await leggiRegoleLettura() }));
+ferrariRoutes.put('/lettura/regole', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ regole: z.array(RegolaLetturaSchema).max(MAX_REGOLE_LETTURA) }));
+  return c.json({ regole: await salvaRegoleLettura(utente(c), b.regole) });
 });
 
 // Controllo scheda ↔ ordine: sola lettura, restituisce solo i valori letti dalle regole (mai il testo grezzo degli ordini).
