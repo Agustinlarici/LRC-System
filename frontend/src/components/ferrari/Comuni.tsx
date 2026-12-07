@@ -27,7 +27,7 @@ export function Cella({ testo, intero, compatta = false }: { testo?: string; int
   );
 }
 
-/** Come si guarda la tabella: per sigle (colonne) o per componente (paraurti, spoiler...). Pestanas come nelle altre pagine. */
+/** Come si guarda la tabella: per sigle (colonne), per componente (paraurti, spoiler...) o il catalogo dei componenti per modello. */
 export function VistaToggle() {
   const pathname = usePathname();
   const cls = (on: boolean) => `whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${on ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'}`;
@@ -35,6 +35,7 @@ export function VistaToggle() {
     <div className="d-print-none mb-6 inline-flex gap-1 rounded-full bg-white p-1 shadow-card">
       <Link href="/ferrari" className={cls(pathname === '/ferrari')}>Per sigle</Link>
       <Link href="/ferrari/componenti" className={cls(pathname.startsWith('/ferrari/componenti'))}>Per componente</Link>
+      <Link href="/ferrari/catalogo" className={cls(pathname.startsWith('/ferrari/catalogo'))}>Catalogo componenti</Link>
     </div>
   );
 }

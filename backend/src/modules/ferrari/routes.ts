@@ -22,6 +22,7 @@ import { MAX_REGOLE, RegolaCompSchema } from './regole-comp-base.js';
 import { esportaRegoleExcel, ImportRegoleError, indiciEsportabili, leggiRegoleExcel } from './regole-comp-import.js';
 import { aggiungiCategorieEsempio, eliminaCategoria, elencoCategorie, riordinaCategorie, salvaCategoria } from './categorie.js';
 import { leggiCartella, leggiConfig, salvaConfig, statoLettura, ultimeLetture } from './cartella.js';
+import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce, salvaVoce, scartaVoce } from './catalogo.js';
 import { logger } from '../../lib/logger.js';
 import {
   cercaComponenti, copiaComponenti, eliminaComponente, elencoComponenti, risolviProposteComponenti, salvaComponente, suggerisciTermini,
@@ -92,6 +93,22 @@ ferrariRoutes.get('/componenti/suggerisci', requireModule(VISTA), async (c) =>
   c.json({ suggerimenti: await suggerisciTermini(c.req.query('modello') ?? '', c.req.query('q')?.slice(0, 60) ?? '') }));
 
 // ─── Cartella degli Excel (lettura automatica di notte o a mano, senza IA) ────
+
+// Catalogo dei componenti per modello. Quello che trova il programma (ricerca nei pedidi) e' solo una proposta: serve l'approvazione.
+ferrariRoutes.get('/catalogo', requireModule(VISTA), async (c) => c.json(await elencoCatalogo(c.req.query('modello')?.slice(0, 30))));
+ferrariRoutes.post('/catalogo/ricerca', requireManage(VISTA), async (c) => c.json(await cercaNeiPedidi(utente(c))));
+ferrariRoutes.post('/catalogo', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ modello: z.string().min(1).max(30), codice_articolo: z.string().min(1).max(60), nome: z.string().min(1).max(200) }));
+  return c.json({ id: await salvaVoce(utente(c), b) });
+});
+ferrariRoutes.patch('/catalogo/:id', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ modello: z.string().min(1).max(30).optional(), nome: z.string().min(1).max(200).optional() }));
+  await modificaVoce(utente(c), parseId(c.req.param('id')), b);
+  return c.json({ ok: true });
+});
+ferrariRoutes.post('/catalogo/:id/approva', requireManage(VISTA), async (c) => { await approvaVoce(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
+ferrariRoutes.post('/catalogo/:id/scarta', requireManage(VISTA), async (c) => { await scartaVoce(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
+ferrariRoutes.delete('/catalogo/:id', requireManage(VISTA), async (c) => { await eliminaVoce(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
 
 ferrariRoutes.get('/cartella', requireModule(VISTA), async (c) =>
   c.json({ config: await leggiConfig(), in_corso: statoLettura(), letture: await ultimeLetture(10) }));
