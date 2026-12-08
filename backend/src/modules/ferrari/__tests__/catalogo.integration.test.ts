@@ -33,7 +33,7 @@ describe.skipIf(!URL)('Catalogo componenti — rotte con PostgreSQL', () => {
     admin = firma({ id: 900001, username: 'admin-test', display_name: 'Admin', role: 'admin' });
     senzaPermessi = firma({ id: 900002, username: 'utente-test', display_name: 'Utente', role: 'user' });
   });
-  afterAll(async () => { await db?.end(); });
+  afterAll(async () => { await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'CAT-%'`; await db?.end(); });
   beforeEach(async () => {
     await db`TRUNCATE ferrari_catalogo_componente, ferrari_audit RESTART IDENTITY CASCADE`;
     await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'CAT-%'`;
@@ -53,7 +53,10 @@ describe.skipIf(!URL)('Catalogo componenti — rotte con PostgreSQL', () => {
   it('la ricerca nei pedidi crea solo proposte e conta i codici senza modello', async () => {
     const r = await chiama('POST', '/catalogo/ricerca', { token: admin });
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ nuove: 2, differenze: 0, senza_modello: 1 });
+    // gli altri test scrivono nella stessa tabella dei pedidi: i codici senza modello sono almeno il nostro
+    const esito = (await r.json()) as { nuove: number; differenze: number; senza_modello: number };
+    expect(esito).toMatchObject({ nuove: 2, differenze: 0 });
+    expect(esito.senza_modello).toBeGreaterThanOrEqual(1);
     const voci = (await elenco()).filter(v => v.modello === 'F999ZZ');
     expect(voci.map(v => [v.codice_articolo, v.nome, v.origine, v.stato, v.n_commesse])).toEqual([
       ['CAT-1', 'SPOILER TEST', 'automatica', 'proposta', 2],

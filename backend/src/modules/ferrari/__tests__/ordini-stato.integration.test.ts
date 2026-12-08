@@ -26,7 +26,7 @@ describe.skipIf(!URL)('Stato ordini per commessa — rotta con PostgreSQL', () =
     admin = firma({ id: 900001, username: 'admin-test', display_name: 'Admin', role: 'admin' });
     senzaPermessi = firma({ id: 900002, username: 'utente-test', display_name: 'Utente', role: 'user' });
   });
-  afterAll(async () => { await db?.end(); });
+  afterAll(async () => { await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'STA-%'`; await db?.end(); });
   beforeEach(async () => {
     await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'STA-%'`;
     await ordine('STA-1', '0990001');
