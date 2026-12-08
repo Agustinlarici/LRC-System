@@ -1,0 +1,18 @@
+// «Ordini produzione»: tabella delle commesse (schede gia' lette dal programma) con lo stato degli ordini.
+import { api } from '@/lib/api';
+
+export interface RigaCommessa {
+  id: number; commessa: string; modello: string | null; celle: Record<string, string>;
+}
+export interface TabellaCommesse {
+  modelli: { modello: string; schede: number }[]; modello: string; termini: string[]; righe: RigaCommessa[];
+}
+
+export const commesseApi = {
+  tabella: (modello = '', q = '') =>
+    api.get<TabellaCommesse>(`/api/ferrari/matrice?modello=${encodeURIComponent(modello)}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+  /** commessa → quanti articoli hanno gli ordini (0 = non ancora arrivati). */
+  ordini: async (commesse: string[]) =>
+    commesse.length === 0 ? {} as Record<string, number>
+      : (await api.get<{ ordini: Record<string, number> }>(`/api/ferrari/ordini-stato?commesse=${encodeURIComponent(commesse.join(','))}`)).ordini,
+};
