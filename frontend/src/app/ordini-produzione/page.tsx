@@ -1,188 +1,123 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
-import { catalogoApi, type ElencoCatalogo, type VoceCatalogo } from '@/lib/ferrari-catalogo';
-import { Errore } from '@/components/ferrari/Comuni';
+import { inviaFile } from '@/lib/ferrari';
+import { commesseApi, type TabellaCommesse } from '@/lib/ordini-produzione';
+import { Cella, Errore } from '@/components/ferrari/Comuni';
+import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
-// «Ordini produzione»: sezione nuova, separata da «Programma produzione (schede)» (che resta com'è finché questa non e' finita).
-// Prima pagina: catalogo dei componenti per modello (un codice articolo = un componente). Il programma propone leggendo i pedidi;
-// vale solo quello che una persona approva. Quello che scrive una persona non lo cambia mai il programma.
-export default function CatalogoPage() {
+// «Ordini produzione» → Commesse: una riga per scheda gia' letta, una colonna per sigla. Le schede si caricano qui (stesso caricamento
+// di «Programma produzione (schede)», che le legge anche dalla cartella). «Stato» dice se gli ordini sono gia' arrivati: il confronto
+// con la descrizione degli ordini (OK / attenzione) arriva con le regole.
+export default function CommessePage() {
   const { canManage } = useAuth();
-  const puoModificare = canManage('ferrari_schede');
-  const [dati, setDati] = useState<ElencoCatalogo | null>(null);
+  const puoCaricare = canManage('ferrari_schede');
   const [modello, setModello] = useState('');
+  const [q, setQ] = useState('');
+  const [t, setT] = useState<TabellaCommesse | null>(null);
+  const [ordini, setOrdini] = useState<Record<string, number>>({});
   const [errore, setErrore] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
   const [occupato, setOccupato] = useState(false);
-  const [nuovo, setNuovo] = useState({ modello: '', codice: '', nome: '' });
-  const [modifica, setModifica] = useState<{ id: number; modello: string; nome: string } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
 
-  const carica = useCallback(async () => {
-    try { setDati(await catalogoApi.elenco(modello)); setErrore(null); } catch (e) { setErrore((e as Error).message); }
-  }, [modello]);
-  useEffect(() => { void carica(); }, [carica]);
+  const carica = useCallback(async (mod: string, testo: string) => {
+    try {
+      const r = await commesseApi.tabella(mod, testo);
+      setT(r); setModello(r.modello); setErrore(null);
+      setOrdini(await commesseApi.ordini(r.righe.map(x => x.commessa)));
+    } catch (e) { setErrore((e as Error).message); }
+  }, []);
 
-  const esegui = async (f: () => Promise<unknown>, messaggio?: string) => {
-    setOccupato(true); setInfo(null);
-    try { await f(); if (messaggio) setInfo(messaggio); await carica(); } catch (e) { setErrore((e as Error).message); } finally { setOccupato(false); }
-  };
+  useEffect(() => {
+    const id = setTimeout(() => { void carica(modello, q.trim()); }, 200);
+    return () => clearTimeout(id);
+  }, [modello, q, carica]);
 
-  const { daApprovare, approvate, scartate } = useMemo(() => {
-    const voci = dati?.voci ?? [];
-    return {
-      daApprovare: voci.filter(v => v.stato === 'proposta' || (v.stato === 'approvata' && v.nome_proposto)),
-      approvate: voci.filter(v => v.stato === 'approvata'),
-      scartate: voci.filter(v => v.stato === 'rifiutata'),
-    };
-  }, [dati]);
+  async function carico(files: FileList | null) {
+    if (!files?.length) return;
+    setOccupato(true); setMsg(''); setErrore(null);
+    try {
+      const r = await inviaFile<{ risultati: { filename: string; errore?: string; duplicato?: boolean }[] }>('/api/ferrari/files', 'files', [...files]);
+      const errori = r.risultati.filter(x => x.errore);
+      const doppie = r.risultati.filter(x => x.duplicato).length;
+      setMsg(`${r.risultati.length - errori.length - doppie} schede caricate` + (doppie ? `, ${doppie} già presenti` : '') + (errori.length ? `, ${errori.length} con errore: ${errori.map(x => `${x.filename} (${x.errore})`).join('; ')}` : '.'));
+      await carica(modello, q.trim());
+    } catch (e) { setErrore((e as Error).message); } finally { setOccupato(false); if (file.current) file.current.value = ''; }
+  }
 
-  const cerca = () => esegui(async () => {
-    const r = await catalogoApi.ricerca();
-    setInfo(`Ricerca finita: ${r.nuove} nuovi componenti proposti, ${r.differenze} nomi diversi da guardare` + (r.senza_modello ? `; ${r.senza_modello} codici senza modello nella descrizione (ignorati).` : '.'));
-  });
-  const aggiungi = () => esegui(async () => {
-    await catalogoApi.aggiungi({ modello: nuovo.modello, codice_articolo: nuovo.codice, nome: nuovo.nome });
-    setNuovo({ modello: nuovo.modello, codice: '', nome: '' });
-  }, 'Componente aggiunto.');
-  const salvaModifica = () => modifica && esegui(async () => {
-    await catalogoApi.modifica(modifica.id, { modello: modifica.modello, nome: modifica.nome });
-    setModifica(null);
-  });
-
-  const th = 'px-3 py-2 text-left text-xs font-semibold text-muted';
-  const td = 'px-3 py-2 align-top';
-
-  const Riga = ({ v }: { v: VoceCatalogo }) => (
-    <tr className="border-t border-line">
-      <td className={`${td} font-bold`}>{v.modello}</td>
-      <td className={`${td} whitespace-nowrap`}>{v.codice_articolo}</td>
-      <td className={td}>{v.nome}</td>
-    </tr>
-  );
+  const righe = t?.righe ?? [];
+  const termini = t?.termini ?? [];
+  const th = 'whitespace-nowrap bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
+  const td = 'whitespace-nowrap px-3 py-2 align-top';
 
   return (
     <div>
       <PageHeader
         title="Ordini produzione"
-        description="Catalogo dei componenti per modello"
-        actions={puoModificare && <button className="btn-primary" disabled={occupato} onClick={cerca}>{occupato ? 'Cerco…' : 'Cerca nei pedidi'}</button>}
+        description="Commesse: schede lette e stato degli ordini"
+        actions={puoCaricare && (
+          <>
+            <input ref={file} type="file" multiple accept=".xls,.xlsx" className="hidden" onChange={e => void carico(e.target.files)} />
+            <button className="btn-primary" disabled={occupato} onClick={() => file.current?.click()}>{occupato ? 'Carico…' : 'Carica schede Excel'}</button>
+          </>
+        )}
       />
       <Errore messaggio={errore} />
+      <OrdiniNav />
+      {msg && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{msg}</div>}
 
-      <p className="mb-4 max-w-3xl text-sm text-muted">
-        Per ogni modello, i suoi componenti: <b>un codice articolo = un componente</b>. «Cerca nei pedidi» legge le descrizioni (es. <i>F171VS-PARAURTI ANTERIORE</i>) e propone i componenti.
-        Una proposta vale solo se la approvi; quello che scrivi tu non lo cambia mai il programma.
-      </p>
-      {info && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{info}</div>}
-
-      {dati && dati.modelli.length > 0 && (
-        <div className="d-print-none mb-4">
+      {t && t.modelli.length > 0 && (
+        <div className="d-print-none mb-4 flex flex-wrap items-center gap-2">
           <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
-            <option value="">Tutti i modelli</option>
-            {dati.modelli.map(m => <option key={m.modello} value={m.modello}>{m.modello} ({m.n})</option>)}
+            {t.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>
+          <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
+          <span className="text-sm text-muted">{righe.length} commesse</span>
         </div>
       )}
 
-      {daApprovare.length > 0 && (
-        <section className="card mb-6 overflow-x-auto !p-0">
-          <h2 className="px-4 pt-4 text-base font-semibold">Da approvare <StatusBadge tone="warning">{daApprovare.length}</StatusBadge></h2>
-          <table className="mt-2 w-full text-sm">
-            <thead><tr><th className={th}>Modello</th><th className={th}>Codice</th><th className={th}>Componente</th><th className={th}>Cosa</th><th /></tr></thead>
+      {!t || righe.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            title={t ? 'Nessuna scheda' : 'Carico…'}
+            hint={t ? (puoCaricare ? 'Carica una o più schede Excel con il pulsante in alto: il programma le legge da solo (le stesse di «Programma produzione (schede)»).' : 'Non ci sono ancora schede.') : undefined}
+          />
+        </div>
+      ) : (
+        <div className="card overflow-x-auto !p-0">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className={`${th} sticky left-0 z-10`}>Commessa</th>
+                <th className={th}>Stato</th>
+                {termini.map(c => <th key={c} className={th}>{c}</th>)}
+              </tr>
+            </thead>
             <tbody>
-              {daApprovare.map(v => (
-                <tr key={v.id} className="border-t border-line">
-                  <td className={`${td} font-bold`}>{v.modello}</td>
-                  <td className={`${td} whitespace-nowrap`}>{v.codice_articolo}</td>
-                  <td className={td}>{v.stato === 'proposta' ? v.nome : <>{v.nome}<span className="text-muted"> → </span><b>{v.nome_proposto}</b></>}</td>
-                  <td className={`${td} text-muted`}>
-                    {v.stato === 'proposta' ? `Nuovo, visto in ${v.n_commesse} commesse` : 'Nei pedidi il nome è diverso'}
-                  </td>
-                  <td className={`${td} whitespace-nowrap text-right`}>
-                    {puoModificare && (
-                      <>
-                        <button className="btn-primary mr-1 !py-0.5 text-xs" disabled={occupato} onClick={() => esegui(() => catalogoApi.approva(v.id))}>Approva</button>
-                        <button className="btn-secondary !py-0.5 text-xs" disabled={occupato} onClick={() => esegui(() => catalogoApi.scarta(v.id))}>Scarta</button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {righe.map(r => {
+                const n = ordini[r.commessa] ?? 0;
+                return (
+                  <tr key={r.id} className="border-t border-line">
+                    <td className={`${td} sticky left-0 z-10 bg-white font-bold`}>{r.commessa}</td>
+                    <td className={td}>
+                      {n === 0
+                        ? <StatusBadge tone="neutral">Solo scheda</StatusBadge>
+                        : <StatusBadge tone="info">Ordini arrivati ({n})</StatusBadge>}
+                    </td>
+                    {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </section>
+        </div>
       )}
-
-      <section className="card overflow-x-auto !p-0">
-        <h2 className="px-4 pt-4 text-base font-semibold">Catalogo <span className="text-sm font-normal text-muted">{approvate.length} componenti</span></h2>
-        {puoModificare && (
-          <div className="d-print-none flex flex-wrap gap-2 px-4 pt-3">
-            <input className="input !w-32" placeholder="Modello" value={nuovo.modello} onChange={e => setNuovo({ ...nuovo, modello: e.target.value })} />
-            <input className="input !w-40" placeholder="Codice articolo" value={nuovo.codice} onChange={e => setNuovo({ ...nuovo, codice: e.target.value })} />
-            <input className="input !w-64" placeholder="Nome del componente" value={nuovo.nome} onChange={e => setNuovo({ ...nuovo, nome: e.target.value })}
-              onKeyDown={e => { if (e.key === 'Enter' && nuovo.modello && nuovo.codice && nuovo.nome) void aggiungi(); }} />
-            <button className="btn-secondary" disabled={occupato || !nuovo.modello.trim() || !nuovo.codice.trim() || !nuovo.nome.trim()} onClick={aggiungi}>Aggiungi</button>
-          </div>
-        )}
-        {approvate.length === 0 ? (
-          <EmptyState title="Nessun componente approvato" hint={puoModificare ? 'Aggiungine uno a mano oppure usa «Cerca nei pedidi» e approva le proposte.' : 'Non ci sono ancora componenti approvati.'} />
-        ) : (
-          <table className="mt-2 w-full text-sm">
-            <thead><tr><th className={th}>Modello</th><th className={th}>Codice</th><th className={th}>Componente</th><th className={th}>Origine</th><th /></tr></thead>
-            <tbody>
-              {approvate.map(v => (
-                <tr key={v.id} className="border-t border-line">
-                  {modifica?.id === v.id ? (
-                    <>
-                      <td className={td}><input className="input !w-28 !py-1" value={modifica.modello} onChange={e => setModifica({ ...modifica, modello: e.target.value })} /></td>
-                      <td className={`${td} whitespace-nowrap`}>{v.codice_articolo}</td>
-                      <td className={td}><input className="input !py-1" value={modifica.nome} onChange={e => setModifica({ ...modifica, nome: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') void salvaModifica(); }} /></td>
-                      <td className={td} />
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        <button className="btn-primary mr-1 !py-0.5 text-xs" disabled={occupato} onClick={salvaModifica}>Salva</button>
-                        <button className="btn-secondary !py-0.5 text-xs" onClick={() => setModifica(null)}>Annulla</button>
-                      </td>
-                    </>
-                  ) : (
-                    <>
-                      <td className={`${td} font-bold`}>{v.modello}</td>
-                      <td className={`${td} whitespace-nowrap`}>{v.codice_articolo}</td>
-                      <td className={td}>{v.nome}</td>
-                      <td className={td}><StatusBadge tone={v.origine === 'manuale' ? 'info' : 'neutral'}>{v.origine === 'manuale' ? 'Scritto da te' : 'Letto dai pedidi'}</StatusBadge></td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
-                        {puoModificare && (
-                          <>
-                            <button className="btn-secondary mr-1 !py-0.5 text-xs" onClick={() => setModifica({ id: v.id, modello: v.modello, nome: v.nome })}>Modifica</button>
-                            <button className="btn-secondary !py-0.5 text-xs" disabled={occupato}
-                              onClick={() => { if (confirm(`Eliminare ${v.codice_articolo} (${v.nome}) dal catalogo?`)) void esegui(() => catalogoApi.elimina(v.id)); }}>Elimina</button>
-                          </>
-                        )}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      {scartate.length > 0 && (
-        <details className="mt-4 text-sm">
-          <summary className="cursor-pointer text-muted">Scartati ({scartate.length}): non si riconsigliano</summary>
-          <table className="mt-2 w-full max-w-2xl rounded-card border border-line bg-white"><tbody>{scartate.map(v => (
-            <tr key={v.id} className="border-t border-line first:border-t-0">
-              <Riga v={v} />
-              <td className={`${td} text-right`}>{puoModificare && <button className="btn-secondary !py-0.5 text-xs" onClick={() => void esegui(() => catalogoApi.elimina(v.id))}>Elimina</button>}</td>
-            </tr>
-          ))}</tbody></table>
-        </details>
-      )}
+      <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini di questa commessa non sono ancora arrivati. Il confronto scheda ↔ descrizione (OK / attenzione) si aggiunge con le regole.</p>
     </div>
   );
 }

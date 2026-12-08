@@ -22,6 +22,7 @@ import { MAX_REGOLE, RegolaCompSchema } from './regole-comp-base.js';
 import { esportaRegoleExcel, ImportRegoleError, indiciEsportabili, leggiRegoleExcel } from './regole-comp-import.js';
 import { aggiungiCategorieEsempio, eliminaCategoria, elencoCategorie, riordinaCategorie, salvaCategoria } from './categorie.js';
 import { leggiCartella, leggiConfig, salvaConfig, statoLettura, ultimeLetture } from './cartella.js';
+import { chiaveCommessa, MAX_COMMESSE_STATO, statoOrdini } from './ordini-stato.js';
 import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce, salvaVoce, scartaVoce } from './catalogo.js';
 import { logger } from '../../lib/logger.js';
 import {
@@ -93,6 +94,14 @@ ferrariRoutes.get('/componenti/suggerisci', requireModule(VISTA), async (c) =>
   c.json({ suggerimenti: await suggerisciTermini(c.req.query('modello') ?? '', c.req.query('q')?.slice(0, 60) ?? '') }));
 
 // ─── Cartella degli Excel (lettura automatica di notte o a mano, senza IA) ────
+
+// Quanti articoli hanno gli ordini di ogni commessa (0 = ordini non ancora arrivati). Sola lettura, non mostra il testo degli ordini.
+ferrariRoutes.get('/ordini-stato', requireModule(VISTA), async (c) => {
+  const lista = (c.req.query('commesse') ?? '').split(',').map(x => x.trim().slice(0, 30)).filter(Boolean);
+  if (lista.length > MAX_COMMESSE_STATO) throw new HTTPException(400, { message: `Al massimo ${MAX_COMMESSE_STATO} commesse` });
+  const n = await statoOrdini(lista);
+  return c.json({ ordini: Object.fromEntries(lista.map(x => [x, n[chiaveCommessa(x)] ?? 0])) });
+});
 
 // Catalogo dei componenti per modello. Quello che trova il programma (ricerca nei pedidi) e' solo una proposta: serve l'approvazione.
 ferrariRoutes.get('/catalogo', requireModule(VISTA), async (c) => c.json(await elencoCatalogo(c.req.query('modello')?.slice(0, 30))));
