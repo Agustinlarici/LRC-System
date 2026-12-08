@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { applicaRegole, statoCommessa, RegolaSchema, type Regola, type RegolaInput } from '../ordini-motore.js';
+import { trovaSequenza, trovaTutte } from '../sequenza.js';
+import type { Opzione } from '../types.js';
+
+const opz = (codice: string, valore: string, descrizione = '', libero = ''): Opzione => ({
+  riga: 1, sezione: null, codice, descrizione, valore, nota: '',
+  blocchi_testo: libero ? [{ n: 1, righe: [1], testo: libero }] : [],
+});
+const regola = (x: Partial<RegolaInput> & { id: number }): Regola => ({
+  ...RegolaSchema.parse({
+    nome: 'r', etichetta: 'Colore', componenti: ['Spoiler'], scheda: { sigle: ['AAA1'], leggi: 'valore' },
+    nota: { passi: [{ cerca: ['@COLORI'], finestra: null }], tutti: false }, ...x,
+  }), id: x.id,
+});
+const gruppi = new Map([['COLORI', new Map([['ROSSO CORSA', 'ROSSO'], ['ROSSO', 'ROSSO'], ['NERO OPACO', 'NERO'], ['NERO', 'NERO']])]]);
+const cat = [{ modello: 'X100', codice: 'ART-1', nome: 'Spoiler' }];
+const art = (t: string) => [{ codice: 'ART-1', testo: t }];
+
+describe('motore ordini produzione', () => {
+  it('scheda e nota dicono lo stesso (anche scritto diverso) = scheda+nota', () => {
+    const r = applicaRegole([regola({ id: 1 })], [opz('AAA1', 'Rosso Corsa')], art('X100-SPOILER ROSSO'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['ROSSO'] });
+  });
+  it('colori diversi = non coincide; stato attenzione', () => {
+    const r = applicaRegole([regola({ id: 1 })], [opz('AAA1', 'NERO')], art('X100-SPOILER ROSSO'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]!.origine).toBe('non coincide');
+    expect(statoCommessa(1, r)).toEqual({ stato: 'attenzione', problemi: 1 });
+  });
+  it('solo scheda e solo nota', () => {
+    expect(applicaRegole([regola({ id: 1 })], [opz('AAA1', 'NERO')], [], cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo scheda');
+    expect(applicaRegole([regola({ id: 1 })], [], art('X100-SPOILER ROSSO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo nota');
+  });
+  it('senza ordini lo stato e\' «solo scheda»', () => {
+    expect(statoCommessa(0, [])).toEqual({ stato: 'solo_scheda', problemi: 0 });
+    expect(statoCommessa(2, [])).toEqual({ stato: 'ordini_arrivati', problemi: 0 });   // ordini arrivati ma nessuna regola li ha confrontati: non e' «OK»
+  });
+  it('«se non lo trova» mette il valore', () => {
+    const r = applicaRegole([regola({ id: 1, se_no: 'Standard' })], [], art('X100-SPOILER'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]).toMatchObject({ origine: 'default', nota: ['STANDARD'] });
+  });
+  it('una regola va in piu\' componenti; regola spenta o di un altro modello non conta', () => {
+    const c2 = [...cat, { modello: 'X100', codice: 'ART-2', nome: 'Paraurti' }];
+    const a = [{ codice: 'ART-1', testo: 'ROSSO' }, { codice: 'ART-2', testo: 'NERO' }];
+    const r = applicaRegole([regola({ id: 1, componenti: ['spoiler', 'PARAURTI'], scheda: null })], [], a, c2, 'X100', gruppi);
+    expect(r.map(x => [x.componente, x.voci[0]!.nota[0]])).toEqual([['Paraurti', 'NERO'], ['Spoiler', 'ROSSO']]);
+    expect(applicaRegole([regola({ id: 1, attiva: false })], [opz('AAA1', 'NERO')], [], cat, 'X100', gruppi)).toEqual([]);
+    expect(applicaRegole([regola({ id: 1, modello: 'Y200' })], [opz('AAA1', 'NERO')], [], cat, 'X100', gruppi)).toEqual([]);
+  });
+  it('componente con piu\' valori (livrea): tutti i colori', () => {
+    const r = applicaRegole([regola({ id: 1, scheda: null, nota: { passi: [{ cerca: ['@COLORI'], finestra: null }], tutti: true } })],
+      [], art('X100-SPOILER NERO OPACO CON BANDE ROSSO CORSA'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]!.nota).toEqual(['NERO', 'ROSSO']);
+  });
+  it('la regola deve leggere almeno scheda o nota; «tutti» solo con un passo', () => {
+    expect(RegolaSchema.safeParse({ nome: 'x', etichetta: 'y', scheda: null, nota: null }).success).toBe(false);
+    expect(RegolaSchema.safeParse({ nome: 'x', etichetta: 'y', nota: { passi: [{ cerca: ['A'], finestra: null }, { cerca: ['B'], finestra: 5 }], tutti: true } }).success).toBe(false);
+  });
+});
+
+describe('sequenza: prefisso e tutte le occorrenze', () => {
+  it('«PARAURT*» legge PARAURTI e PARAURTO ma non una parola che inizia diversamente', () => {
+    expect(trovaSequenza('NUOVO PARAURTI ANT', [{ cerca: ['PARAURT*'], finestra: null }])?.[0]?.testo).toBe('PARAURTI');
+    expect(trovaSequenza('SOPRAPARAURTI', [{ cerca: ['PARAURT*'], finestra: null }])).toBeNull();
+  });
+  it('trovaTutte non ripete NERO dentro NERO OPACO', () => {
+    expect(trovaTutte('NERO OPACO E ROSSO', { cerca: ['NERO', 'NERO OPACO', 'ROSSO'], finestra: null }).map(c => c.testo)).toEqual(['NERO OPACO', 'ROSSO']);
+  });
+});

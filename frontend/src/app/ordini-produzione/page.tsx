@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { inviaFile } from '@/lib/ferrari';
+import Link from 'next/link';
 import { commesseApi, type TabellaCommesse } from '@/lib/ordini-produzione';
+import { regoleApi, type ComponentiCommessa } from '@/lib/ordini-regole';
 import { Cella, Errore } from '@/components/ferrari/Comuni';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -11,15 +13,15 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
 // «Ordini produzione» → Commesse: una riga per scheda gia' letta, una colonna per sigla. Le schede si caricano qui (stesso caricamento
-// di «Programma produzione (schede)», che le legge anche dalla cartella). «Stato» dice se gli ordini sono gia' arrivati: il confronto
-// con la descrizione degli ordini (OK / attenzione) arriva con le regole.
+// di «Programma produzione (schede)», che le legge anche dalla cartella). «Stato»: senza ordini «Solo scheda»; con gli ordini, il confronto
+// scheda ↔ nota fatto dalle regole (OK / attenzione).
 export default function CommessePage() {
   const { canManage } = useAuth();
   const puoCaricare = canManage('ferrari_schede');
   const [modello, setModello] = useState('');
   const [q, setQ] = useState('');
   const [t, setT] = useState<TabellaCommesse | null>(null);
-  const [ordini, setOrdini] = useState<Record<string, number>>({});
+  const [stati, setStati] = useState<Record<string, ComponentiCommessa>>({});
   const [errore, setErrore] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [occupato, setOccupato] = useState(false);
@@ -29,7 +31,8 @@ export default function CommessePage() {
     try {
       const r = await commesseApi.tabella(mod, testo);
       setT(r); setModello(r.modello); setErrore(null);
-      setOrdini(await commesseApi.ordini(r.righe.map(x => x.commessa)));
+      const c = await regoleApi.componenti(r.righe.map(x => x.commessa));
+      setStati(Object.fromEntries(c.map(x => [x.commessa, x])));
     } catch (e) { setErrore((e as Error).message); }
   }, []);
 
@@ -100,14 +103,19 @@ export default function CommessePage() {
             </thead>
             <tbody>
               {righe.map(r => {
-                const n = ordini[r.commessa] ?? 0;
+                const st = stati[r.commessa];
                 return (
                   <tr key={r.id} className="border-t border-line">
                     <td className={`${td} sticky left-0 z-10 bg-white font-bold`}>{r.commessa}</td>
                     <td className={td}>
-                      {n === 0
-                        ? <StatusBadge tone="neutral">Solo scheda</StatusBadge>
-                        : <StatusBadge tone="info">Ordini arrivati ({n})</StatusBadge>}
+                      {!st || st.stato === 'solo_scheda' ? <StatusBadge tone="neutral">Solo scheda</StatusBadge>
+                        : st.stato === 'ordini_arrivati' ? <StatusBadge tone="info">Ordini arrivati ({st.n_ordini})</StatusBadge>
+                        : st.stato === 'ok' ? <StatusBadge tone="success">Nota ordine OK</StatusBadge>
+                          : (
+                            <Link href={`/ordini-produzione/componenti?commessa=${encodeURIComponent(r.commessa)}`}>
+                              <StatusBadge tone="warning">Nota ordine: attenzione ({st.problemi})</StatusBadge>
+                            </Link>
+                          )}
                     </td>
                     {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
                   </tr>
@@ -117,7 +125,7 @@ export default function CommessePage() {
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini di questa commessa non sono ancora arrivati. Il confronto scheda ↔ descrizione (OK / attenzione) si aggiunge con le regole.</p>
+      <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini non sono ancora arrivati. «Ordini arrivati»: nessuna regola ha ancora confrontato niente. «Attenzione»: la scheda e la nota ordine non coincidono, o la nota dice qualcosa che la scheda non dice. Clic sullo stato per vedere dove.</p>
     </div>
   );
 }

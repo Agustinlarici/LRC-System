@@ -24,6 +24,9 @@ import { aggiungiCategorieEsempio, eliminaCategoria, elencoCategorie, riordinaCa
 import { leggiCartella, leggiConfig, salvaConfig, statoLettura, ultimeLetture } from './cartella.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO, statoOrdini } from './ordini-stato.js';
 import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce, salvaVoce, scartaVoce } from './catalogo.js';
+import { aggiornaRegola, componentiCommesse, creaRegola, elencoRegole, eliminaRegola } from './ordini-regole.js';
+import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
+import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
 import { logger } from '../../lib/logger.js';
 import {
   cercaComponenti, copiaComponenti, eliminaComponente, elencoComponenti, risolviProposteComponenti, salvaComponente, suggerisciTermini,
@@ -118,6 +121,36 @@ ferrariRoutes.patch('/catalogo/:id', requireManage(VISTA), async (c) => {
 ferrariRoutes.post('/catalogo/:id/approva', requireManage(VISTA), async (c) => { await approvaVoce(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
 ferrariRoutes.post('/catalogo/:id/scarta', requireManage(VISTA), async (c) => { await scartaVoce(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
 ferrariRoutes.delete('/catalogo/:id', requireManage(VISTA), async (c) => { await eliminaVoce(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
+
+// Valori: «come si scrive» → «valore unico», per gruppo (es. COLORI). Si usano nelle regole con «@COLORI».
+ferrariRoutes.get('/valori', requireModule(VISTA), async (c) => c.json({ valori: await leggiValori() }));
+ferrariRoutes.put('/valori', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ valori: z.array(VoceValoreSchema).max(MAX_VALORI) }));
+  return c.json({ valori: await salvaValori(utente(c), b.valori) });
+});
+
+// Regole di «Ordini produzione»: una regola, scritta una volta, assegnata a uno o piu' componenti del catalogo.
+ferrariRoutes.get('/regole-ordini', requireModule(VISTA), async (c) => c.json({ regole: await elencoRegole() }));
+ferrariRoutes.post('/regole-ordini', requireManage(VISTA), async (c) =>
+  c.json({ id: await creaRegola(utente(c), await parseBody(c, RegolaOrdineSchema)) }));
+ferrariRoutes.put('/regole-ordini/:id', requireManage(VISTA), async (c) => {
+  await aggiornaRegola(utente(c), parseId(c.req.param('id')), await parseBody(c, RegolaOrdineSchema));
+  return c.json({ ok: true });
+});
+ferrariRoutes.delete('/regole-ordini/:id', requireManage(VISTA), async (c) => { await eliminaRegola(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
+// «Prova»: applica una regola (anche non ancora salvata) a una commessa. Sola lettura: restituisce solo i valori letti, mai il testo degli ordini.
+ferrariRoutes.post('/regole-ordini/prova', requireModule(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ regola: RegolaOrdineSchema, commessa: z.string().trim().min(1).max(30) }));
+  const [r] = await componentiCommesse([b.commessa], [{ ...b.regola, attiva: true, id: 0 }]);
+  return c.json(r);
+});
+
+// Componenti di una o piu' commesse, letti dalla scheda e dalla nota ordine con le regole attive; serve anche per lo «Stato» delle commesse.
+ferrariRoutes.get('/ordini-componenti', requireModule(VISTA), async (c) => {
+  const lista = (c.req.query('commesse') ?? '').split(',').map(x => x.trim().slice(0, 30)).filter(Boolean);
+  if (lista.length > MAX_COMMESSE_STATO) throw new HTTPException(400, { message: `Al massimo ${MAX_COMMESSE_STATO} commesse` });
+  return c.json({ commesse: await componentiCommesse(lista) });
+});
 
 ferrariRoutes.get('/cartella', requireModule(VISTA), async (c) =>
   c.json({ config: await leggiConfig(), in_corso: statoLettura(), letture: await ultimeLetture(10) }));

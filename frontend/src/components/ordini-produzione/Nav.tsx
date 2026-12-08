@@ -3,6 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+const VOCI = [
+  { href: '/ordini-produzione', testo: 'Commesse' },
+  { href: '/ordini-produzione/componenti', testo: 'Componenti' },
+  { href: '/ordini-produzione/regole', testo: 'Regole' },
+  { href: '/ordini-produzione/catalogo', testo: 'Catalogo componenti' },
+];
+
 /** Un'unica fila di pastiglie per tutta la sezione «Ordini produzione». */
 export function OrdiniNav() {
   const pathname = usePathname();
@@ -10,8 +17,10 @@ export function OrdiniNav() {
   return (
     <div className="d-print-none mb-6 max-w-full overflow-x-auto">
       <div className="inline-flex items-center gap-1 rounded-full bg-white p-1 shadow-card">
-        <Link href="/ordini-produzione" className={cls(pathname === '/ordini-produzione')} aria-current={pathname === '/ordini-produzione' ? 'page' : undefined}>Commesse</Link>
-        <Link href="/ordini-produzione/catalogo" className={cls(pathname.startsWith('/ordini-produzione/catalogo'))} aria-current={pathname.startsWith('/ordini-produzione/catalogo') ? 'page' : undefined}>Catalogo componenti</Link>
+        {VOCI.map(v => {
+          const on = v.href === '/ordini-produzione' ? pathname === v.href : pathname.startsWith(v.href);
+          return <Link key={v.href} href={v.href} className={cls(on)} aria-current={on ? 'page' : undefined}>{v.testo}</Link>;
+        })}
       </div>
     </div>
   );
