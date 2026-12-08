@@ -1,0 +1,85 @@
+// Regole e componenti di «Ordini produzione» con PostgreSQL vero. Dati inventati. Serve FERRARI_TEST_DATABASE_URL.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Hono } from 'hono';
+import jwt from 'jsonwebtoken';
+
+const URL = process.env.FERRARI_TEST_DATABASE_URL;
+
+describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
+  let app: Hono;
+  let db: typeof import('../../../db/client.js').db;
+  let admin: string;
+  let senza: string;
+  const chiama = (metodo: string, percorso: string, token?: string, body?: unknown) =>
+    app.request(`/api/ferrari${percorso}`, {
+      method: metodo, headers: { ...(token ? { Cookie: `lrc_session=${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const pulisci = async () => {
+    await db`DELETE FROM ferrari_regola_ordine WHERE nome LIKE 'TEST-%'`;
+    await db`DELETE FROM ferrari_valore WHERE gruppo = 'TESTCOL'`;
+    await db`DELETE FROM ferrari_catalogo_componente WHERE codice_articolo LIKE 'ORT-%'`;
+    await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'ORT-%'`;
+    // ferrari_file e' di sola aggiunta (niente DELETE): la scheda di prova si mette da parte, cosi' non compare in nessuna lettura
+    await db`UPDATE ferrari_file SET stato = 'RIFIUTATO', commessa = NULL WHERE commessa = '991001' AND filename = 'test-ort.xlsx'`;
+  };
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = URL!;
+    process.env.JWT_SECRET = 'test-secret-ordini-regole';
+    const { ferrariRoutes } = await import('../routes.js');
+    db = (await import('../../../db/client.js')).db;
+    app = new Hono().route('/api/ferrari', ferrariRoutes);
+    const firma = (p: object) => jwt.sign(p, process.env.JWT_SECRET!, { expiresIn: '1h' });
+    admin = firma({ id: 900001, username: 'admin-test', display_name: 'Admin', role: 'admin' });
+    senza = firma({ id: 900002, username: 'utente-test', display_name: 'Utente', role: 'user' });
+    await pulisci();
+    const canonico = { schema_version: 1, source: { filename: 'x', sha256: 'x', format: 'x', sheet: 'x' },
+      header: { commessa: '991001', variante: {}, tipo_matricola: { modello: 'ZZ100' }, destinazione: {}, telaio: null },
+      opzioni: [{ riga: 5, sezione: null, codice: 'ZZ01', descrizione: 'Colore spoiler', valore: 'Rosso Prova', nota: '', blocchi_testo: [] }], anomalie: [], celle: [] };
+    await db`INSERT INTO ferrari_file (filename, sha256, size_bytes, original, stato, commessa, modello, canonico, caricato_da)
+             VALUES ('test-ort.xlsx', md5(random()::text) || md5(random()::text), 1, ${Buffer.from([0])}, 'VALIDATO', '991001', 'ZZ100', ${db.json(canonico)}, 'test')`;
+    await db`INSERT INTO ferrari_catalogo_componente (modello, codice_articolo, nome, origine, stato, creato_da)
+             VALUES ('ZZ100', 'ORT-1', 'Spoiler prova', 'manuale', 'approvata', 'test')`;
+    await db`INSERT INTO prod_order (codice_articolo, commessa, description, description_extension, row_sig)
+             VALUES ('ORT-1', '0991001', 'ZZ100-SPOILER PROVA', 'verniciato ROSSO PROVA lucido', md5('ort-ord'))`;
+  });
+  afterAll(async () => { await pulisci(); await db?.end(); });
+
+  const regola = { nome: 'TEST-colore', etichetta: 'Colore', componenti: ['Spoiler prova'],
+    scheda: { sigle: ['ZZ01'], leggi: 'valore' }, nota: { passi: [{ cerca: ['@TESTCOL'], finestra: null }], tutti: false } };
+
+  it('valori + regola + commessa: scheda e nota coincidono; senza permesso no; mai il testo degli ordini', async () => {
+    expect((await chiama('PUT', '/valori', admin, { valori: [
+      { gruppo: 'TESTCOL', alias: 'ROSSO PROVA', valore: 'ROSSO' }, { gruppo: 'TESTCOL', alias: 'ROSSO', valore: 'ROSSO' }] })).status).toBe(200);
+    const nuova = await chiama('POST', '/regole-ordini', admin, regola);
+    expect(nuova.status).toBe(200);
+    const r = await chiama('GET', '/ordini-componenti?commesse=991001', admin);
+    const j = await r.json() as { commesse: { stato: string; componenti: { componente: string; voci: { origine: string }[] }[] }[] };
+    expect(j.commesse[0]).toMatchObject({ stato: 'ok' });
+    expect(j.commesse[0]!.componenti[0]).toMatchObject({ componente: 'Spoiler prova', voci: [{ origine: 'scheda+nota' }] });
+    expect(JSON.stringify(j)).not.toContain('verniciato');
+    expect((await chiama('GET', '/ordini-componenti?commesse=991001', senza)).status).toBe(403);
+    expect((await chiama('POST', '/regole-ordini', senza, regola)).status).toBe(403);
+  });
+
+  it('se la scheda dice un colore diverso: attenzione; la «prova» non salva niente', async () => {
+    await db`UPDATE ferrari_file SET canonico = jsonb_set(canonico, '{opzioni,0,valore}', '"Nero"') WHERE commessa = '991001'`;
+    const j = await (await chiama('GET', '/ordini-componenti?commesse=991001', admin)).json() as { commesse: { stato: string; problemi: number }[] };
+    expect(j.commesse[0]).toMatchObject({ stato: 'attenzione', problemi: 1 });
+    const prima = (await db`SELECT count(*)::int AS n FROM ferrari_regola_ordine`)[0]!.n;
+    const p = await chiama('POST', '/regole-ordini/prova', admin, { regola: { ...regola, nome: 'TEST-prova' }, commessa: '991001' });
+    expect(p.status).toBe(200);
+    expect((await db`SELECT count(*)::int AS n FROM ferrari_regola_ordine`)[0]!.n).toBe(prima);
+  });
+
+  it('modifica ed elimina; regola senza scheda ne nota = 400', async () => {
+    const [x] = await db<{ id: number }[]>`SELECT id FROM ferrari_regola_ordine WHERE nome = 'TEST-colore'`;
+    expect((await chiama('PUT', `/regole-ordini/${x!.id}`, admin, { ...regola, attiva: false })).status).toBe(200);
+    const j = await (await chiama('GET', '/ordini-componenti?commesse=991001', admin)).json() as { commesse: { componenti: unknown[] }[] };
+    expect(j.commesse[0]!.componenti).toEqual([]);
+    expect((await chiama('POST', '/regole-ordini', admin, { nome: 'TEST-vuota', etichetta: 'x', componenti: [] })).status).toBe(400);
+    expect((await chiama('DELETE', `/regole-ordini/${x!.id}`, admin)).status).toBe(200);
+    expect((await chiama('DELETE', `/regole-ordini/${x!.id}`, admin)).status).toBe(404);
+  });
+});

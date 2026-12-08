@@ -1,0 +1,38 @@
+// «Ordini produzione»: regole assegnate ai componenti, valori (colori e varianti) e componenti letti per commessa.
+import { api } from '@/lib/api';
+
+export interface PassoNota { cerca: string[]; finestra: number | null }
+export interface Regola {
+  id: number; nome: string; attiva: boolean; modello: string; etichetta: string; componenti: string[];
+  scheda: { sigle: string[]; leggi: 'valore' | 'descrizione' | 'presenza' } | null;
+  nota: { passi: PassoNota[]; tutti: boolean } | null;
+  se_no: string | null;
+}
+export type RegolaInput = Omit<Regola, 'id'>;
+
+export type Origine = 'scheda+nota' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
+export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number }
+export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
+export interface ComponentiCommessa {
+  commessa: string; modello: string | null; ha_scheda: boolean; n_ordini: number;
+  stato: 'solo_scheda' | 'ordini_arrivati' | 'ok' | 'attenzione'; problemi: number; componenti: RisultatoComponente[];
+}
+export interface Valore { gruppo: string; alias: string; valore: string }
+
+const B = '/api/ferrari';
+export const regoleApi = {
+  elenco: async () => (await api.get<{ regole: Regola[] }>(`${B}/regole-ordini`)).regole,
+  crea: (r: RegolaInput) => api.post<{ id: number }>(`${B}/regole-ordini`, r),
+  salva: (id: number, r: RegolaInput) => api.put<{ ok: true }>(`${B}/regole-ordini/${id}`, r),
+  elimina: (id: number) => api.delete<{ ok: true }>(`${B}/regole-ordini/${id}`),
+  prova: (regola: RegolaInput, commessa: string) => api.post<ComponentiCommessa>(`${B}/regole-ordini/prova`, { regola, commessa }),
+  valori: async () => (await api.get<{ valori: Valore[] }>(`${B}/valori`)).valori,
+  salvaValori: async (valori: Valore[]) => (await api.put<{ valori: Valore[] }>(`${B}/valori`, { valori })).valori,
+  componenti: async (commesse: string[]) =>
+    commesse.length === 0 ? [] as ComponentiCommessa[]
+      : (await api.get<{ commesse: ComponentiCommessa[] }>(`${B}/ordini-componenti?commesse=${encodeURIComponent(commesse.join(','))}`)).commesse,
+};
+
+export const ETICHETTA_ORIGINE: Record<Origine, string> = {
+  'scheda+nota': 'scheda + nota', 'solo scheda': 'solo scheda', 'solo nota': 'solo nota', 'non coincide': 'non coincide', default: 'valore predefinito',
+};
