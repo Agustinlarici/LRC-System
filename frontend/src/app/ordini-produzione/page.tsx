@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { catalogoApi, type ElencoCatalogo, type VoceCatalogo } from '@/lib/ferrari-catalogo';
-import { Errore, VistaToggle } from '@/components/ferrari/Comuni';
+import { Errore } from '@/components/ferrari/Comuni';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
-// Catalogo dei componenti per modello (un codice articolo = un componente). Il programma propone leggendo i pedidi;
+// «Ordini produzione»: sezione nuova, separata da «Programma produzione (schede)» (che resta com'è finché questa non e' finita).
+// Prima pagina: catalogo dei componenti per modello (un codice articolo = un componente). Il programma propone leggendo i pedidi;
 // vale solo quello che una persona approva. Quello che scrive una persona non lo cambia mai il programma.
 export default function CatalogoPage() {
   const { canManage } = useAuth();
@@ -67,11 +68,11 @@ export default function CatalogoPage() {
   return (
     <div>
       <PageHeader
-        title="Programma produzione (schede)"
+        title="Ordini produzione"
+        description="Catalogo dei componenti per modello"
         actions={puoModificare && <button className="btn-primary" disabled={occupato} onClick={cerca}>{occupato ? 'Cerco…' : 'Cerca nei pedidi'}</button>}
       />
       <Errore messaggio={errore} />
-      <VistaToggle />
 
       <p className="mb-4 max-w-3xl text-sm text-muted">
         Per ogni modello, i suoi componenti: <b>un codice articolo = un componente</b>. «Cerca nei pedidi» legge le descrizioni (es. <i>F171VS-PARAURTI ANTERIORE</i>) e propone i componenti.

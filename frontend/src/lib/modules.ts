@@ -114,6 +114,11 @@ export const MODULES: ModuleConfig[] = [
     sidebar: 'IconClipboard', hidden: false, moduleKey: 'ferrari_schede',
   },
   {
+    href: '/ordini-produzione', label: 'Ordini produzione', group: 'IT',
+    description: 'Componenti per modello, lettura di schede e descrizioni degli ordini (in costruzione; usa il permesso di Programma produzione schede)',
+    sidebar: 'IconFactory', hidden: false, moduleKey: 'ferrari_schede',
+  },
+  {
     href: '/admin/system', label: 'Sistema', group: 'IT',
     description: 'Utenti, permessi, reparti, configurazioni e stato del sistema',
     sidebar: 'IconMonitor', hidden: false, moduleKey: 'impostazioni',
