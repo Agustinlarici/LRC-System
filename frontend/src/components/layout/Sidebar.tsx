@@ -82,6 +82,7 @@ const MODULE_KEY_MAP: Record<string, ModuleKey | ModuleKey[]> = {
   '/qualita':                 'qualita',
   '/produzione':              'programma_produzione',
   '/ferrari':                 'ferrari_schede',
+  '/ordini-produzione':       'ferrari_schede',
   '/hr':                      ['hr', 'hr_team'],
   '/hr/dipendenti':           ['hr', 'hr_team'],
   '/hr/richieste':            ['hr', 'hr_team'],
