@@ -114,6 +114,48 @@ export async function getActiveLineeWithCombos(): Promise<LineaCombo[]> {
 }
 
 /**
+ * «Nuova commessa» (campo iKnow 174): se un seriale ha una scheda con commessa nuova, quella vale per
+ * TUTTE le righe del seriale. Vince la scheda più recente (`data_inserimento`) che ne ha una.
+ * Idempotente: tocca solo le righe che hanno ancora un'altra commessa. Ritorna le righe cambiate.
+ */
+async function applicaNuovaCommessa(seriali: string[]): Promise<number> {
+  const uniche = [...new Set(seriali)];
+  let cambiate = 0;
+  for (let i = 0; i < uniche.length; i += SERIALI_CHUNK) {
+    const blocco = uniche.slice(i, i + SERIALI_CHUNK);
+    const res = await db`
+      UPDATE webthron_events_history h SET commessa = s.nuova
+      FROM (
+        SELECT DISTINCT ON (cod_seriale) cod_seriale, nuova_commessa AS nuova
+        FROM webthron_events_history
+        WHERE cod_seriale = ANY(${blocco}) AND nuova_commessa IS NOT NULL
+        ORDER BY cod_seriale, data_inserimento DESC, id DESC
+      ) s
+      WHERE h.cod_seriale = s.cod_seriale AND h.commessa IS DISTINCT FROM s.nuova
+    `;
+    cambiate += res.count;
+  }
+  return cambiate;
+}
+
+/** Salva su ogni scheda modificata la sua «nuova commessa» (anche null: se in iKnow l'hanno tolta, si azzera). */
+async function salvaNuoveCommesse(rows: WebthronEvent[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += SERIALI_CHUNK) {
+    const blocco = rows.slice(i, i + SERIALI_CHUNK);
+    await db`
+      UPDATE webthron_events_history h SET nuova_commessa = v.nuova
+      FROM unnest(
+        ${blocco.map(r => r.cod_seriale)}::text[],
+        ${blocco.map(r => r.data_inserimento.toISOString())}::timestamptz[],
+        ${blocco.map(r => r.nuova_commessa ?? null)}::text[]
+      ) AS v(seriale, datain, nuova)
+      WHERE h.cod_seriale = v.seriale AND h.data_inserimento = v.datain
+        AND h.nuova_commessa IS DISTINCT FROM v.nuova
+    `;
+  }
+}
+
+/**
  * Sostituisce nello storico la commessa delle schede modificate in iKnow (lastup): è l'unico dato che si sovrascrive.
  * La commessa trovata nella scheda modificata si applica a TUTTE le righe dello storico con lo stesso
  * `cod_seriale` (tutte le fasi del pezzo). Se per lo stesso seriale ci sono più schede modificate, vince
@@ -126,6 +168,8 @@ export async function getActiveLineeWithCombos(): Promise<LineaCombo[]> {
 async function sostituisciModificate(rows: WebthronEvent[]): Promise<{ sostituite: number; nonTrovate: number }> {
   let sostituite = 0;
   let nonTrovate = 0;
+  // Prima si salva la «nuova commessa» di ogni scheda: se il seriale ne ha una, vale al posto del campo 30
+  await salvaNuoveCommesse(rows);
   // Una sola scheda per seriale: l'ultima modificata (`lastup`), preferendo quelle con commessa
   const perSeriale = new Map<string, WebthronEvent>();
   for (const r of rows) {
@@ -142,11 +186,18 @@ async function sostituisciModificate(rows: WebthronEvent[]): Promise<{ sostituit
         SELECT 1 FROM webthron_events_history
         WHERE cod_seriale = ${r.cod_seriale}
         LIMIT 1
+      ), nuova AS (
+        SELECT COALESCE(
+          (SELECT nuova_commessa FROM webthron_events_history
+            WHERE cod_seriale = ${r.cod_seriale} AND nuova_commessa IS NOT NULL
+            ORDER BY data_inserimento DESC, id DESC LIMIT 1),
+          ${commessa}::text
+        ) AS v
       ), cambiate AS (
-        UPDATE webthron_events_history SET commessa = ${commessa}
+        UPDATE webthron_events_history SET commessa = (SELECT v FROM nuova)
         WHERE cod_seriale = ${r.cod_seriale}
-          AND (${commessa}::text IS NOT NULL OR data_inserimento = ${r.data_inserimento})
-          AND commessa IS DISTINCT FROM ${commessa}
+          AND ((SELECT v FROM nuova) IS NOT NULL OR data_inserimento = ${r.data_inserimento})
+          AND commessa IS DISTINCT FROM (SELECT v FROM nuova)
         RETURNING 1
       )
       SELECT (SELECT count(*) FROM esiste)::int AS trovate, (SELECT count(*) FROM cambiate)::int AS cambiate
@@ -262,6 +313,7 @@ export async function syncWebthronToPostgres(): Promise<void> {
       componente:       r.componente,
       cod_seriale:      r.cod_seriale,
       commessa:         r.commessa ?? null,
+      nuova_commessa:   r.nuova_commessa ?? null,
       esito_delibera:   r.esito_delibera ?? null,
       data_inserimento: r.data_inserimento,
       data_cache:       today,
@@ -278,16 +330,21 @@ export async function syncWebthronToPostgres(): Promise<void> {
       ON CONFLICT (fase, cod_seriale, data_inserimento)
       DO UPDATE SET
         commessa         = COALESCE(webthron_events_history.commessa,         EXCLUDED.commessa),
+        nuova_commessa   = COALESCE(webthron_events_history.nuova_commessa,   EXCLUDED.nuova_commessa),
         versione         = COALESCE(webthron_events_history.versione,         EXCLUDED.versione),
         operatore        = COALESCE(webthron_events_history.operatore,        EXCLUDED.operatore),
         colore           = COALESCE(webthron_events_history.colore,           EXCLUDED.colore),
         protocollo_cesta = COALESCE(webthron_events_history.protocollo_cesta, EXCLUDED.protocollo_cesta)
       WHERE (webthron_events_history.commessa         IS NULL AND EXCLUDED.commessa         IS NOT NULL)
+         OR (webthron_events_history.nuova_commessa   IS NULL AND EXCLUDED.nuova_commessa   IS NOT NULL)
          OR (webthron_events_history.versione         IS NULL AND EXCLUDED.versione         IS NOT NULL)
          OR (webthron_events_history.operatore        IS NULL AND EXCLUDED.operatore        IS NOT NULL)
          OR (webthron_events_history.colore           IS NULL AND EXCLUDED.colore           IS NOT NULL)
          OR (webthron_events_history.protocollo_cesta IS NULL AND EXCLUDED.protocollo_cesta IS NOT NULL)
     `;
+
+    // Una commessa nuova vale per tutto il seriale: si allineano anche le righe nuove senza il campo 174
+    await applicaNuovaCommessa(records.map(r => r.cod_seriale));
 
     // Le righe di `lastup` (schede vecchie) non sono in ordine con le nuove: si prende il massimo di `datain`
     const ultimoVisto = rows.reduce((max, r) => (r.data_inserimento > max ? r.data_inserimento : max), rows[0].data_inserimento);
@@ -313,6 +370,8 @@ export async function syncWebthronToPostgres(): Promise<void> {
 
 /** Righe per INSERT: 12 colonne × 2000 restano sotto il limite di 65.535 parametri di PostgreSQL. */
 const INSERT_CHUNK = 2000;
+/** Seriali/righe per UPDATE in blocco (un array per parametro: nessun limite di parametri). */
+const SERIALI_CHUNK = 2000;
 
 /**
  * Legge un giorno intero da WebThron e lo scrive nello storico (upsert idempotente).
@@ -333,6 +392,7 @@ export async function loadDayIntoHistory(dateStr: string): Promise<number> {
     componente:       r.componente,
     cod_seriale:      r.cod_seriale,
     commessa:         r.commessa ?? null,
+    nuova_commessa:   r.nuova_commessa ?? null,
     esito_delibera:   r.esito_delibera ?? null,
     data_inserimento: r.data_inserimento,
     data_cache:       dateStr,
@@ -349,7 +409,7 @@ export async function loadDayIntoHistory(dateStr: string): Promise<number> {
 
 type HistoryRecord = {
   fase: string; modello: string; componente: string; cod_seriale: string;
-  commessa: string | null; esito_delibera: string | null; data_inserimento: Date; data_cache: string;
+  commessa: string | null; nuova_commessa: string | null; esito_delibera: string | null; data_inserimento: Date; data_cache: string;
   versione: string | null; operatore: string | null; colore: string | null; protocollo_cesta: string | null;
 };
 
@@ -362,6 +422,7 @@ async function upsertHistory(records: HistoryRecord[]): Promise<number> {
       ON CONFLICT (fase, cod_seriale, data_inserimento) DO UPDATE SET
         esito_delibera   = EXCLUDED.esito_delibera,
         commessa         = COALESCE(EXCLUDED.commessa,         webthron_events_history.commessa),
+        nuova_commessa   = EXCLUDED.nuova_commessa,
         versione         = COALESCE(EXCLUDED.versione,         webthron_events_history.versione),
         operatore        = COALESCE(EXCLUDED.operatore,        webthron_events_history.operatore),
         colore           = COALESCE(EXCLUDED.colore,           webthron_events_history.colore),
@@ -369,6 +430,8 @@ async function upsertHistory(records: HistoryRecord[]): Promise<number> {
     `;
     changed += result.count;
   }
+  // La riga rilegge la commessa del campo 30: dove il seriale ha una commessa nuova, la si rimette
+  await applicaNuovaCommessa(records.map(r => r.cod_seriale));
   return changed;
 }
 
@@ -392,6 +455,7 @@ export async function loadRangeIntoHistory(from: string, to: string): Promise<nu
     componente:       r.componente,
     cod_seriale:      r.cod_seriale,
     commessa:         r.commessa ?? null,
+    nuova_commessa:   r.nuova_commessa ?? null,
     esito_delibera:   r.esito_delibera ?? null,
     data_inserimento: r.data_inserimento,
     data_cache:       productionDayOf(r.data_inserimento),
