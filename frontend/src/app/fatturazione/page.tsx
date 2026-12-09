@@ -31,6 +31,8 @@ export default function FatturazionePage() {
   const [search, setSearch] = useState('');
   const [articolo, setArticolo] = useState('');
   const [testo, setTesto] = useState('');
+  const [descArt, setDescArt] = useState('');
+  const [model, setModel] = useState('');
   const [cliente, setCliente] = useState('');
   const [stato_, setStato_] = useState<'' | 'senza' | 'ok'>('');
   const [loading, setLoading] = useState(true);
@@ -44,10 +46,12 @@ export default function FatturazionePage() {
     if (search.trim()) q.set('search', search.trim());
     if (articolo.trim()) q.set('articolo', articolo.trim());
     if (testo.trim()) q.set('testo', testo.trim());
+    if (descArt.trim()) q.set('descart', descArt.trim());
+    if (model.trim()) q.set('model', model.trim());
     try { setRows(await api.get<Despacho[]>(`/api/fatturazione/despachi?${q}`, 60000)); }
     catch (e) { setError(errMsg(e)); }
     finally { setLoading(false); }
-  }, [from, to, search, articolo, testo]);
+  }, [from, to, search, articolo, testo, descArt, model]);
   useEffect(() => { load(); }, [load]);
 
   const leggiStato = useCallback(async () => {
@@ -111,7 +115,9 @@ export default function FatturazionePage() {
           <div><label className="label">Da</label><input type="date" className="input" value={from} onChange={e => setFrom(e.target.value)} /></div>
           <div><label className="label">A</label><input type="date" className="input" value={to} onChange={e => setTo(e.target.value)} /></div>
           <div><label className="label">Codice articolo</label><input className="input" placeholder="Cerca…" value={articolo} onChange={e => setArticolo(e.target.value)} /></div>
-          <div><label className="label">Descrizione</label><input className="input" placeholder="Cerca…" value={testo} onChange={e => setTesto(e.target.value)} /></div>
+          <div><label className="label">Descrizione articolo</label><input className="input" placeholder="Cerca…" value={descArt} onChange={e => setDescArt(e.target.value)} /></div>
+          <div><label className="label">LSA Model</label><input className="input" placeholder="Cerca…" value={model} onChange={e => setModel(e.target.value)} /></div>
+          <div><label className="label">Descrizione ordine</label><input className="input" placeholder="Cerca…" value={testo} onChange={e => setTesto(e.target.value)} /></div>
           <div><label className="label">Cliente</label>
             <select className="input" value={cliente} onChange={e => setCliente(e.target.value)}>
               <option value="">Tutti</option>{clienti.map(c => <option key={c} value={c}>{c}</option>)}
