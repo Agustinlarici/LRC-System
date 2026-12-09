@@ -5,7 +5,7 @@
 // Nessun passo = vale sempre (prezzo base).
 import { z } from 'zod';
 
-export const MAX_REGOLE = 20000;   // una regola per articolo: servono migliaia
+export const MAX_REGOLE = 200000;   // una regola per articolo: servono decine di migliaia (oggi ~15k, previste 100k+)
 export const MAX_PASSI = 3;   // la tabella ha 3 colonne di ricerca
 
 export const PassoSchema = z.object({
