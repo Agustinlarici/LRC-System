@@ -1,7 +1,7 @@
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
 export interface Riga {
-  line_no: number; article_code: string; quantity: number; order_no: string; descrizione: string; descrizione_articolo: string;
+  line_no: number; article_code: string; quantity: number; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string;
   prezzo_str: number; totale_riga: number; regole: { id: number; nome: string; prezzo: number }[];
 }
 export interface Dettaglio { shipment_id: string; shipment_date: string | null; customer_account: string; righe: Riga[]; totale_str: number }
@@ -34,6 +34,7 @@ export function TabellaDespacho({ det, righe }: { det: Dettaglio; righe: Riga[] 
           <tr className="text-left text-muted">
             <th className="py-1 pr-3 font-medium">Spedizione</th><th className="pr-3 font-medium">Codice</th>
             <th className="pr-3 font-medium">Descrizione articolo</th>
+            <th className="pr-3 font-medium">LSA Model</th>
             <th className="pr-3 font-medium">Descrizione ordine</th><th className="pr-3 text-right font-medium">Q.tà</th>
             {cols.map(c => <th key={c} className="pr-3 text-right font-medium text-ink-900">{c}</th>)}
             <th className="pr-3 text-right font-medium">Unitario</th><th className="text-right font-medium">Totale</th>
@@ -45,6 +46,7 @@ export function TabellaDespacho({ det, righe }: { det: Dettaglio; righe: Riga[] 
               <td className="py-1.5 pr-3 font-mono text-muted">{det.shipment_id}</td>
               <td className="pr-3 font-mono">{l.article_code}</td>
               <td className="pr-3">{l.descrizione_articolo || <span className="text-muted">–</span>}</td>
+              <td className="pr-3">{l.lsa_model || <span className="text-muted">–</span>}</td>
               <td className="pr-3">{l.descrizione || <span className="text-muted">vuota</span>}</td>
               <td className="pr-3 text-right">{l.quantity}</td>
               {l.regole.length === 0
@@ -57,7 +59,7 @@ export function TabellaDespacho({ det, righe }: { det: Dettaglio; righe: Riga[] 
         </tbody>
         <tfoot>
           <tr className="border-t-2 border-line font-semibold text-ink-900">
-            <td className="py-1.5 pr-3" colSpan={5}>Totale (valore × quantità)</td>
+            <td className="py-1.5 pr-3" colSpan={6}>Totale (valore × quantità)</td>
             {cols.map(c => <td key={c} className="pr-3 text-right">{eur(somma(c))}</td>)}
             <td className="pr-3" />
             <td className="text-right">{eur(totale)}</td>
