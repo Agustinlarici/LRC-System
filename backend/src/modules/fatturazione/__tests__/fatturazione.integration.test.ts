@@ -31,7 +31,7 @@ describe.skipIf(!URL)('Fatturazione — rotte', () => {
   });
   afterAll(async () => { await db?.end(); });
   beforeEach(async () => {
-    await db`TRUNCATE fatt_regola, fatt_gruppo, fatt_riga RESTART IDENTITY`;
+    await db`TRUNCATE fatt_regola, fatt_regola_forn, fatt_gruppo, fatt_riga RESTART IDENTITY`;
     await db`DELETE FROM fatt_conto`; await db`INSERT INTO fatt_conto (conto) VALUES ('C1')`;
     await db`UPDATE fatt_sync_stato SET ultima_sync = NULL, in_corso_da = NULL, errore = NULL`;
     await db`INSERT INTO fatt_riga (shipment_id, line_no, shipment_date, customer_account, article_code, quantity, order_no, descrizione) VALUES
@@ -100,6 +100,29 @@ describe.skipIf(!URL)('Fatturazione — rotte', () => {
     expect(await cerca('articolo=zzz')).toEqual([]);
     expect(await cerca('testo=ppe1')).toMatchObject([{ shipment_id: 'D1' }]);
     expect(await cerca('testo=nonesiste')).toEqual([]);
+  });
+
+  it('regole per fornitore: permessi, doppioni e prezzo in base al fornitore trovato', async () => {
+    const forn = (r: Record<string, unknown>) => ({ nome: 'Cpc', attiva: true, marca: '[cpc]', article_code: 'ART1', fornitore: 'f3454', prezzo: 10, ...r });
+    expect((await chiama('GET', '/regole-fornitore', { token: senzaPermessi })).status).toBe(403);
+    expect((await chiama('POST', '/regole-fornitore', { token: senzaPermessi, corpo: forn({}) })).status).toBe(403);
+    expect((await chiama('POST', '/regole-fornitore', { token: admin, corpo: forn({ marca: '[]' }) })).status).toBe(400);
+    const a = await chiama('POST', '/regole-fornitore', { token: admin, corpo: forn({}) });
+    expect(a.status).toBe(201);
+    expect(await a.json()).toMatchObject({ marca: 'CPC', fornitore: 'F3454', article_code: 'ART1' });
+    expect((await chiama('POST', '/regole-fornitore', { token: admin, corpo: forn({ prezzo: 99 }) })).status).toBe(409);
+    expect((await chiama('POST', '/regole-fornitore', { token: admin, corpo: forn({ fornitore: 'F1701', prezzo: 25 }) })).status).toBe(201);
+    // riga D1/1 con marca nella descrizione e fornitore trovato in sincronizzazione
+    await db`UPDATE fatt_riga SET descrizione = 'KIT [CPC] ROSSO', fornitori = 'F1701' WHERE shipment_id = 'D1' AND line_no = 1`;
+    const det = (await (await chiama('GET', '/despachi/D1', { token: admin })).json()) as { totale_str: number; righe: { prezzo_str: number; regole: { nome: string }[] }[] };
+    expect(det.righe[0]).toMatchObject({ prezzo_str: 25 });
+    expect(det.righe[0]!.regole.map(g => g.nome)).toEqual(['Cpc F1701']);
+    expect(det.totale_str).toBe(50);                                                // 25 x 2 pezzi; ART2 senza regole
+    const { id } = (await (await chiama('GET', '/regole-fornitore', { token: admin })).json() as { id: number }[])[0]!;
+    expect((await chiama('PUT', `/regole-fornitore/${id}`, { token: admin, corpo: forn({ prezzo: 11 }) })).status).toBe(200);
+    expect((await chiama('PUT', '/regole-fornitore/999999', { token: admin, corpo: forn({}) })).status).toBe(404);
+    expect((await chiama('DELETE', `/regole-fornitore/${id}`, { token: admin })).status).toBe(200);
+    expect(await (await chiama('GET', '/regole-fornitore', { token: admin })).json()).toHaveLength(1);
   });
 
   it('prova senza BC e stato della sincronizzazione', async () => {

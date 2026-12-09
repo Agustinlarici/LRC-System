@@ -10,6 +10,7 @@ import { logger } from '../../lib/logger.js';
 import { avviaSync, sincronizzaGiaAvviata } from './sync.js';
 import { calcola, chiaveRegola, indicizza, normalizza, MAX_REGOLE, RegolaInputSchema, type Gruppi, type Passo, type Regola, type RegolaInput } from './regole-base.js';
 import { importaRegole } from './import-regole.js';
+import { calcolaForn, elencoFornitori, unisci, MAX_REGOLE_FORN, RegolaFornInputSchema, type RegolaForn, type RegolaFornInput } from './regole-forn.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 
 export const fatturazioneRoutes = new Hono();
@@ -19,6 +20,12 @@ async function leggiRegole(): Promise<Regola[]> {
   const righe = await db<{ id: string; nome: string; attiva: boolean; article_code: string; prezzo: string; condizioni: { passi: Passo[] }[] }[]>`
     SELECT id, nome, attiva, article_code, prezzo::text, condizioni FROM fatt_regola ORDER BY article_code, id`;
   return righe.map(r => ({ id: Number(r.id), nome: r.nome, attiva: r.attiva, article_code: r.article_code, prezzo: Number(r.prezzo), passi: r.condizioni[0]?.passi ?? [] }));
+}
+
+async function leggiRegoleForn(): Promise<RegolaForn[]> {
+  const righe = await db<{ id: string; nome: string; attiva: boolean; marca: string; article_code: string; fornitore: string; prezzo: string }[]>`
+    SELECT id, nome, attiva, marca, article_code, fornitore, prezzo::text FROM fatt_regola_forn ORDER BY marca, article_code, fornitore`;
+  return righe.map(r => ({ ...r, id: Number(r.id), prezzo: Number(r.prezzo) }));
 }
 
 const condizioniDa = (r: RegolaInput) => (r.passi.length > 0 ? [{ passi: r.passi }] : []);
@@ -35,7 +42,7 @@ async function leggiConti(): Promise<string[]> {
 const DataSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
-interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string; commessa: string }
+interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string; commessa: string; fornitori: string }
 
 // Stato dell'ultima sincronizzazione da BC.
 fatturazioneRoutes.get('/stato', requireModule('fatturazione'), async (c) => {
@@ -64,7 +71,7 @@ fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => 
     descart: z.string().max(60).optional(), model: z.string().max(60).optional(), commessa: z.string().max(60).optional() }).parse(c.req.query());
   const like = (v: string) => '%' + v.replace(/[%_\\]/g, m => '\\' + m) + '%';
   const righe = await db<RigaDb[]>`
-    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, fornitori
     FROM fatt_riga
     WHERE customer_account IN (SELECT conto FROM fatt_conto)
       ${q.from ? db`AND shipment_date >= ${q.from}` : db``}
@@ -78,13 +85,13 @@ fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => 
         ${q.commessa ? db`AND commessa ILIKE ${like(q.commessa)}` : db``})` : db``}
     ORDER BY shipment_date DESC NULLS LAST, shipment_id DESC, line_no
     LIMIT 20000`;
-  const [regole, gruppi] = await Promise.all([leggiRegole(), leggiGruppi()]);
+  const [regole, gruppi, regoleForn] = await Promise.all([leggiRegole(), leggiGruppi(), leggiRegoleForn()]);
   const g = mappaGruppi(gruppi);
   const perArticolo = indicizza(regole);
   const per = new Map<string, { shipment_id: string; shipment_date: string | null; customer_account: string; line_count: number; totale_str: number; senza_regola: number }>();
   for (const r of righe) {
     const d = per.get(r.shipment_id) ?? { shipment_id: r.shipment_id, shipment_date: r.shipment_date, customer_account: r.customer_account, line_count: 0, totale_str: 0, senza_regola: 0 };
-    const calc = calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g);
+    const calc = unisci(calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g), calcolaForn(r.descrizione, r.article_code, elencoFornitori(r.fornitori), regoleForn));
     d.line_count += 1; d.totale_str += calc.totale * Number(r.quantity); if (calc.applicate.length === 0) d.senza_regola += 1;
     per.set(r.shipment_id, d);
   }
@@ -96,14 +103,14 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const id = c.req.param('id');
   if (!id || id.length > 50) throw new HTTPException(400, { message: 'Despacho non valido' });
   const righe = await db<RigaDb[]>`
-    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa, fornitori
     FROM fatt_riga WHERE shipment_id = ${id} AND customer_account IN (SELECT conto FROM fatt_conto) ORDER BY line_no`;   // solo i conti configurati
   if (righe.length === 0) throw new HTTPException(404, { message: 'Despacho non trovato' });
-  const [regole, gruppi] = await Promise.all([leggiRegole(), leggiGruppi()]);
+  const [regole, gruppi, regoleForn] = await Promise.all([leggiRegole(), leggiGruppi(), leggiRegoleForn()]);
   const g = mappaGruppi(gruppi);
   const perArticolo = indicizza(regole);
   const out = righe.map(r => {
-    const calc = calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g);
+    const calc = unisci(calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g), calcolaForn(r.descrizione, r.article_code, elencoFornitori(r.fornitori), regoleForn));
     const quantity = Number(r.quantity);
     return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione, descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa,
              prezzo_str: calc.totale, totale_riga: arrotonda(calc.totale * quantity), regole: calc.applicate };
@@ -198,6 +205,56 @@ fatturazioneRoutes.post('/regole/import-excel', requireManage('fatturazione'), a
   const esito = await importaRegole(buffer, user.username);
   await auditLog({ userId: user.id, username: user.username, action: 'fatturazione.regole_importate', entity: 'fatt_regola', details: { lette: esito.total_rows, caricate: esito.upserted, saltate: esito.skipped } });
   return c.json(esito);
+});
+
+// Regole per fornitore: marca [CPC]/[ZANASI] nella descrizione + fornitore trovato in BC -> prezzo.
+fatturazioneRoutes.get('/regole-fornitore', requireModule('fatturazione'), async (c) => c.json(await leggiRegoleForn()));
+
+const isDuplicato = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: string }).code === '23505';
+
+fatturazioneRoutes.post('/regole-fornitore', requireManage('fatturazione'), async (c) => {
+  const r: RegolaFornInput = await parseBody(c, RegolaFornInputSchema);
+  const user = c.get('user');
+  if (Number((await db<{ n: string }[]>`SELECT count(*)::text n FROM fatt_regola_forn`)[0]!.n) >= MAX_REGOLE_FORN) throw new HTTPException(400, { message: `Massimo ${MAX_REGOLE_FORN} regole` });
+  let id: string;
+  try {
+    const [row] = await db<{ id: string }[]>`
+      INSERT INTO fatt_regola_forn (nome, attiva, marca, article_code, fornitore, prezzo, creato_da)
+      VALUES (${r.nome}, ${r.attiva}, ${r.marca}, ${r.article_code}, ${r.fornitore}, ${r.prezzo}, ${user.username}) RETURNING id`;
+    id = row!.id;
+  } catch (e) {
+    if (isDuplicato(e)) throw new HTTPException(409, { message: 'Esiste già una regola con la stessa marca, lo stesso articolo e lo stesso fornitore' });
+    throw e;
+  }
+  await auditLog({ userId: user.id, username: user.username, action: 'fatturazione.regola_fornitore_creata', entity: 'fatt_regola_forn', entityId: id });
+  return c.json((await leggiRegoleForn()).find(x => x.id === Number(id)), 201);
+});
+
+fatturazioneRoutes.put('/regole-fornitore/:id', requireManage('fatturazione'), async (c) => {
+  const id = parseId(c.req.param('id'));
+  const r: RegolaFornInput = await parseBody(c, RegolaFornInputSchema);
+  const user = c.get('user');
+  let row: { id: string } | undefined;
+  try {
+    [row] = await db<{ id: string }[]>`
+      UPDATE fatt_regola_forn SET nome = ${r.nome}, attiva = ${r.attiva}, marca = ${r.marca}, article_code = ${r.article_code},
+        fornitore = ${r.fornitore}, prezzo = ${r.prezzo}, aggiornato_at = now()
+      WHERE id = ${id} RETURNING id`;
+  } catch (e) {
+    if (isDuplicato(e)) throw new HTTPException(409, { message: 'Esiste già una regola con la stessa marca, lo stesso articolo e lo stesso fornitore' });
+    throw e;
+  }
+  if (!row) throw new HTTPException(404, { message: 'Regola non trovata' });
+  await auditLog({ userId: user.id, username: user.username, action: 'fatturazione.regola_fornitore_modificata', entity: 'fatt_regola_forn', entityId: String(id) });
+  return c.json((await leggiRegoleForn()).find(x => x.id === id));
+});
+
+fatturazioneRoutes.delete('/regole-fornitore/:id', requireManage('fatturazione'), async (c) => {
+  const id = parseId(c.req.param('id'));
+  const user = c.get('user');
+  await db`DELETE FROM fatt_regola_forn WHERE id = ${id}`;
+  await auditLog({ userId: user.id, username: user.username, action: 'fatturazione.regola_fornitore_eliminata', entity: 'fatt_regola_forn', entityId: String(id) });
+  return c.json({ status: 'deleted' });
 });
 
 fatturazioneRoutes.get('/gruppi', requireModule('fatturazione'), async (c) => c.json(await leggiGruppi()));
