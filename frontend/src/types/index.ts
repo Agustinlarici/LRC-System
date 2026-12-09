@@ -740,6 +740,7 @@ export interface HrEmployee {
   cap:                      string | null;
   gruppo_orario:            string | null;
   nome_osti:                string | null;
+  nome_teamsystem:          string | null;
   badge:                    string | null;
   transponder:              string | null;
   terminale:                string | null;
@@ -802,6 +803,7 @@ export interface HrEmployeeContract {
   tipo:        'STR' | 'INTERINALE' | 'ESTERNO' | null;   // null = contratti precedenti, tutti interinali
   data_inizio: string;
   data_fine:   string | null;
+  modificato?: boolean;       // corretto a mano: import e sync non lo toccano
 }
 
 export interface HrEmployeeEvent {

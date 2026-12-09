@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { HrEmployeeContract } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { fmtMatricola } from '@/lib/utils';
+import { useAuth } from '@/lib/auth';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -24,7 +25,14 @@ function days(from: string, to: string): number {
 }
 
 export function ContractsCard({ employeeId }: { employeeId: number }) {
+  const { canManage } = useAuth();
+  const manage = canManage('hr');
   const [items, setItems] = useState<HrEmployeeContract[] | null>(null);
+  const [reload, setReload] = useState(0);
+  const [edit, setEdit] = useState<HrEmployeeContract | null>(null);
+  const [form, setForm] = useState({ tipo: 'INTERINALE', data_inizio: '', data_fine: '', matricola: '', qualifica: '' });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -33,7 +41,27 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
       .then(d => { if (alive) setItems(d); })
       .catch(() => { if (alive) setItems([]); });
     return () => { alive = false; };
-  }, [employeeId]);
+  }, [employeeId, reload]);
+
+  function openEdit(c: HrEmployeeContract) {
+    setForm({ tipo: c.tipo ?? 'INTERINALE', data_inizio: c.data_inizio.slice(0, 10), data_fine: c.data_fine?.slice(0, 10) ?? '', matricola: c.matricola ?? '', qualifica: c.qualifica ?? '' });
+    setError('');
+    setEdit(c);
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!edit) return;
+    setSaving(true); setError('');
+    const res = await fetch(`${BACKEND}/api/hr/contracts/${edit.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+      body: JSON.stringify({ ...form, data_fine: form.data_fine || null, matricola: form.matricola || null, qualifica: form.qualifica || null }),
+    });
+    setSaving(false);
+    if (!res.ok) { setError((await res.json().catch(() => ({}))).message ?? 'Salvataggio rifiutato'); return; }
+    setEdit(null);
+    setReload(n => n + 1);
+  }
 
   // Senza contratti registrati (personale diretto) la card non serve
   if (!items || items.length === 0) return null;
@@ -84,12 +112,41 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
                 <td className="py-1.5">{c.data_fine ? fmtDate(c.data_fine) : 'Indeterminato'}</td>
                 <td className="py-1.5 pr-6 text-right tabular-nums">{c.data_fine ? days(c.data_inizio, c.data_fine) : `${days(c.data_inizio, today)}+`}</td>
                 <td className="py-1.5 px-6 border-l border-stone-100">{fmtMatricola(c.matricola)}</td>
-                <td className="py-1.5 text-right">{ongoing && <StatusBadge tone="success">In corso</StatusBadge>}</td>
+                <td className="py-1.5 text-right"><span className="inline-flex items-center gap-2 justify-end">
+                    {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-[11px] text-muted">Modificato</span>}
+                    {ongoing && <StatusBadge tone="success">In corso</StatusBadge>}
+                    {manage && <button type="button" onClick={() => openEdit(c)} className="text-xs text-accent-ink hover:underline">Modifica</button>}
+                  </span></td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      {edit && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => setEdit(null)}>
+          <form onSubmit={save} role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
+            <h2 className="text-base font-medium">Modifica contratto</h2>
+            <p className="text-xs text-muted">Quello che salvi qui resta: le prossime sincronizzazioni (interinali, Osti) non lo sovrascrivono.</p>
+            <div><label className="label">Tipo</label>
+              <select className="input" value={form.tipo} onChange={e => setForm(f => ({ ...f, tipo: e.target.value }))}>
+                <option value="STR">STR</option><option value="INTERINALE">Interinale</option><option value="ESTERNO">Esterno</option>
+              </select></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="label">Inizio</label><input type="date" required className="input" value={form.data_inizio} onChange={e => setForm(f => ({ ...f, data_inizio: e.target.value }))} /></div>
+              <div><label className="label">Fine (vuota = indeterminato)</label><input type="date" className="input" value={form.data_fine} onChange={e => setForm(f => ({ ...f, data_fine: e.target.value }))} /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="label">Matricola</label><input className="input" maxLength={30} value={form.matricola} onChange={e => setForm(f => ({ ...f, matricola: e.target.value }))} /></div>
+              <div><label className="label">Qualifica</label><input className="input" maxLength={100} value={form.qualifica} onChange={e => setForm(f => ({ ...f, qualifica: e.target.value }))} /></div>
+            </div>
+            {error && <p className="text-sm text-danger">{error}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setEdit(null)} className="btn-secondary text-sm">Annulla</button>
+              <button type="submit" disabled={saving} className="btn-primary text-sm">{saving ? 'Salvo…' : 'Salva'}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

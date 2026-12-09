@@ -68,6 +68,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
     data_nascita: employee.data_nascita?.slice(0, 10) ?? '',
     gruppo_orario: employee.gruppo_orario ?? '',
     nome_osti: employee.nome_osti ?? '',
+    nome_teamsystem: employee.nome_teamsystem ?? '',
     badge: employee.badge ?? '',
     transponder: employee.transponder ?? '',
     terminale: employee.terminale ?? '',
@@ -276,6 +277,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
                 <div><label className="label">Nazionalità<OstiMark /></label><input className="input" value={form.nazionalita} onChange={e => set('nazionalita', e.target.value)} /></div>
                 <div><label className="label">Extra UE / Italia<OstiMark /></label><select className="input" value={form.tipo_nazionalita} onChange={e => set('tipo_nazionalita', e.target.value)}><option value="">—</option><option value="ITALIANO">ITALIA</option><option value="UE">UE</option><option value="EXTRA UE">EXTRA UE</option></select></div>
                 <div><label className="label">Nome Osti<OstiMark /></label><input className="input" maxLength={200} value={form.nome_osti} onChange={e => set('nome_osti', e.target.value)} placeholder="Come compare in Osti" /></div>
+                <div><label className="label">Nome Team System</label><input className="input" maxLength={200} value={form.nome_teamsystem} onChange={e => set('nome_teamsystem', e.target.value)} placeholder="Come compare nel CSV interinali" /></div>
               </div>
             </div>
           )}
