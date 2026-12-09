@@ -622,7 +622,7 @@ const employeeSelect = db`
   SELECT
     e.id, e.matricola, e.nome, e.cognome, e.sesso, e.data_nascita, e.codice_fiscale,
     e.nazionalita, e.email, e.telefono, e.indirizzo, e.citta, e.provincia, e.cap, e.gruppo_orario,
-    e.nome_osti,
+    e.nome_osti, e.nome_teamsystem,
     e.badge, e.transponder, e.terminale, e.qualifica, e.indeterminato, e.indeterminato_data, e.part_time,
     e.luogo_nascita, e.domicilio_indirizzo, e.domicilio_citta, e.domicilio_provincia, e.domicilio_cap,
     e.titolo_studio, e.stato_civile, e.note_hr, e.tipo_nazionalita,
@@ -787,6 +787,7 @@ const employeeFieldsSchema = z.object({
   cap:                  z.string().max(10).optional().nullable(),
   gruppo_orario:        z.string().max(100).optional().nullable(),
   nome_osti:            z.string().max(200).optional().nullable(),
+  nome_teamsystem:      z.string().max(200).optional().nullable(),
   badge:                z.string().max(50).optional().nullable(),
   transponder:          z.string().max(50).optional().nullable(),
   terminale:            z.string().max(50).optional().nullable(),
@@ -926,7 +927,7 @@ hrRoutes.get('/employees/:id/contracts', requireModuleAny('hr', 'hr_team'), asyn
 
   await assertCanSee(c.get('user'), id);
   const rows = await db`
-    SELECT id, employee_id, matricola, qualifica, tipo, data_inizio::text AS data_inizio, data_fine::text AS data_fine
+    SELECT id, employee_id, matricola, qualifica, tipo, modificato, data_inizio::text AS data_inizio, data_fine::text AS data_fine
     FROM hr_employee_contract
     WHERE employee_id = ${id}
     ORDER BY data_inizio DESC

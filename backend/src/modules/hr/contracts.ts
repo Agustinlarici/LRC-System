@@ -48,11 +48,18 @@ export async function registraContratto(
   tx: any, employeeId: number, r: Contratto,
   user: { id: number | null; display_name: string }, today: string, etichetta: string,
 ): Promise<boolean> {
+  // Contratto corretto a mano (stesse date d'origine o stesso inizio): la fonte non lo sovrascrive né lo duplica
+  const [bloccato] = await tx<{ id: number }[]>`
+    SELECT id FROM hr_employee_contract
+    WHERE employee_id = ${employeeId} AND modificato
+      AND (orig_inizio = ${r.inizio}::date OR data_inizio = ${r.inizio}::date)
+    LIMIT 1`;
+  if (bloccato) return false;
   let chiuso = false;
   if (r.fine) {
     const [upd] = await tx<{ id: number }[]>`
       UPDATE hr_employee_contract SET data_fine = ${r.fine}::date, tipo = COALESCE(tipo, ${r.tipo})
-      WHERE employee_id = ${employeeId} AND data_inizio = ${r.inizio}::date AND data_fine IS NULL
+      WHERE employee_id = ${employeeId} AND data_inizio = ${r.inizio}::date AND data_fine IS NULL AND NOT modificato
         AND NOT EXISTS (SELECT 1 FROM hr_employee_contract x
                         WHERE x.employee_id = ${employeeId} AND x.data_inizio = ${r.inizio}::date AND x.data_fine = ${r.fine}::date)
       RETURNING id`;
@@ -60,7 +67,7 @@ export async function registraContratto(
     // Esiste già la riga chiusa: quella aperta con lo stesso inizio è un doppione
     await tx`
       DELETE FROM hr_employee_contract
-      WHERE employee_id = ${employeeId} AND data_inizio = ${r.inizio}::date AND data_fine IS NULL
+      WHERE employee_id = ${employeeId} AND data_inizio = ${r.inizio}::date AND data_fine IS NULL AND NOT modificato
         AND EXISTS (SELECT 1 FROM hr_employee_contract x
                     WHERE x.employee_id = ${employeeId} AND x.data_inizio = ${r.inizio}::date AND x.data_fine = ${r.fine}::date)`;
   }
@@ -111,7 +118,15 @@ function lev1(a: string, b: string): boolean {
   if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
   return a.length > b.length ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
 }
-interface Person { id: number; cognome: string; nome: string; nome_osti: string | null }
+interface Person { id: number; cognome: string; nome: string; nome_osti: string | null; nome_teamsystem: string | null }
+const NOMI_SEP = ' | ';
+// Aggiunge un nome a quelli già collegati (max 200 caratteri, come Nome Osti)
+function mergeNome(current: string | null | undefined, name: string): string {
+  const names = (current ?? '').split(NOMI_SEP).filter(x => x.trim());
+  if (names.some(n => norm(n) === norm(name))) return names.join(NOMI_SEP);
+  const merged = [...names, name].join(NOMI_SEP);
+  return merged.length <= 200 ? merged : name;
+}
 
 hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
   const { rows, decisions, dry_run } = await parseBody(c, importSchema);
@@ -155,19 +170,21 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
     return best;
   };
 
+  let allEmployees: { id: number; label: string }[] = [];
   const newPeople: { key: string; name: string; contracts: number; suggestions: { id: number; label: string }[]; best: number | null }[] = [];
   let result: { created: number; linked: number; contracts: number; duplicates: number };
   try {
   result = await db.begin(async (tx) => {
-    const employees = await tx<Person[]>`SELECT id, cognome, nome, nome_osti FROM hr_employee`;
+    const employees = await tx<Person[]>`SELECT id, cognome, nome, nome_osti, nome_teamsystem FROM hr_employee`;
     // Chiavi di ricerca: nome completo della scheda e nomi Osti collegati (separati da |)
     const byKey = new Map<string, Person[]>();
     const addKey = (k: string, e: Person) => { const l = byKey.get(k) ?? []; if (!l.includes(e)) l.push(e); byKey.set(k, l); };
     const indexPerson = (e: Person) => {
       addKey(sortedKey(`${e.cognome} ${e.nome}`), e);
-      for (const n of (e.nome_osti ?? '').split('|')) if (n.trim()) addKey(sortedKey(n), e);
+      for (const n of `${e.nome_osti ?? ''}|${e.nome_teamsystem ?? ''}`.split('|')) if (n.trim()) addKey(sortedKey(n), e);
     };
     employees.forEach(indexPerson);
+    allEmployees = employees.map(e => ({ id: e.id, label: `${e.cognome} ${e.nome}` })).sort((a, b) => a.label.localeCompare(b.label));
 
     // Persona della riga: stesse parole (in qualsiasi ordine); altrimenti nome troncato da una parte o dall'altra
     const findPerson = (canon: string): Person[] => {
@@ -192,13 +209,13 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
           const k = emp.findIndex((x, idx) => !used.has(idx) && wordsMatch(w, x));
           if (k >= 0) { used.add(k); hit++; }
         }
-        if (hit < 2) continue;
+        // Basta una parola in comune (di solito il cognome): meglio un candidato debole da scartare che nessun suggerimento
+        if (hit < 1) continue;
         const cover = hit / Math.min(csv.length, emp.length);
-        if (cover < 0.66) continue;
-        scored.push({ id: e.id, label: `${e.cognome} ${e.nome}`, score: hit / Math.max(csv.length, emp.length), strong: cover === 1 });
+        scored.push({ id: e.id, label: `${e.cognome} ${e.nome}`, score: hit / Math.max(csv.length, emp.length), strong: hit >= 2 && cover >= 0.66 && cover === 1 });
       }
       scored.sort((a, b) => b.score - a.score);
-      const top = scored.slice(0, 4);
+      const top = scored.slice(0, 5);
       // Preselezione solo se c'è un solo candidato forte
       const strong = top.filter(t => t.strong && t.score >= 0.6);
       return { list: top.map(t => ({ id: t.id, label: t.label })), best: strong.length === 1 ? strong[0].id : null };
@@ -231,6 +248,14 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
       let employeeId: number;
       if (found.length === 1) {
         employeeId = found[0].id; linked++;
+        // Collegata a mano: si ricorda il nome del CSV, i prossimi import la trovano da sole
+        if (typeof decision === 'number' && !dry_run) {
+          const nome = mergeNome(found[0].nome_teamsystem, label);
+          if (nome !== found[0].nome_teamsystem) {
+            await tx`UPDATE hr_employee SET nome_teamsystem = ${nome} WHERE id = ${employeeId}`;
+            found[0].nome_teamsystem = nome;
+          }
+        }
       } else {
         if (decision !== 'new') {
           // Senza scelta (o "non importare"): si propone all'utente con i suggerimenti, nessuna scrittura
@@ -254,10 +279,11 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
             data_cessazione: ongoing ? null : ultimaFine,
             stato: ongoing ? 'attivo' : 'cessato',
             note: IMPORT_NOTE,
+            nome_teamsystem: label.slice(0, 200),
           })}
           RETURNING id`;
         employeeId = emp.id; created++;
-        const nuova: Person = { id: emp.id, cognome: titleCase(first.cognome), nome: titleCase(longest), nome_osti: null };
+        const nuova: Person = { id: emp.id, cognome: titleCase(first.cognome), nome: titleCase(longest), nome_osti: null, nome_teamsystem: label.slice(0, 200) };
         employees.push(nuova);
         indexPerson(nuova);
       }
@@ -272,7 +298,7 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
   });
   } catch (err) {
     if (!(err instanceof DryRun)) throw err;
-    return c.json({ dry_run: true, new_people: newPeople, skipped, issues });
+    return c.json({ dry_run: true, new_people: newPeople, employees: allEmployees, skipped, issues });
   }
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.import', entity: 'hr_employee_contract', details: result });
@@ -315,4 +341,66 @@ hrContractRoutes.post('/employee/:id', requireManage('hr'), async (c) => {
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.osti', entity: 'hr_employee_contract', entityId: id, details: result });
   return c.json(result);
+});
+
+// Correzione a mano di un contratto (date, matricola, qualifica, tipo). Il contratto resta com'è deciso qui:
+// né l'import interinali né la sync Osti lo toccano più (colonna «modificato»). Le date d'origine si
+// ricordano alla prima modifica, così la sync riconosce la stessa riga e non ne crea una nuova.
+const editSchema = z.object({
+  matricola:   z.string().max(30).optional().nullable(),
+  qualifica:   z.string().max(100).optional().nullable(),
+  tipo:        z.enum(['STR', 'INTERINALE', 'ESTERNO']).optional().nullable(),
+  data_inizio: z.string().regex(ISO),
+  data_fine:   z.string().regex(ISO).optional().nullable(),
+}).refine(r => !r.data_fine || r.data_fine >= r.data_inizio, { message: 'La data di fine è prima della data di inizio' });
+
+hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
+  const id = parseInt(c.req.param('id') ?? '', 10);
+  if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
+  const b = await parseBody(c, editSchema);
+  const user = c.get('user');
+  const fine = b.data_fine || null;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const out = await db.begin(async (tx) => {
+    const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; orig_inizio: string | null; modificato: boolean }[]>`
+      SELECT employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, orig_inizio::text AS orig_inizio, modificato
+      FROM hr_employee_contract WHERE id = ${id} FOR UPDATE`;
+    if (!old) throw new HTTPException(404, { message: 'Contratto non trovato' });
+    const [dup] = await tx`
+      SELECT id FROM hr_employee_contract
+      WHERE employee_id = ${old.employee_id} AND id <> ${id} AND data_inizio = ${b.data_inizio}::date
+        AND COALESCE(data_fine, 'infinity'::date) = COALESCE(${fine}::date, 'infinity'::date)`;
+    if (dup) throw new HTTPException(409, { message: 'Esiste già un contratto con queste date' });
+    await tx`
+      UPDATE hr_employee_contract SET
+        matricola = ${b.matricola?.trim() || null}, qualifica = ${b.qualifica?.trim() || null}, tipo = ${b.tipo ?? null},
+        data_inizio = ${b.data_inizio}::date, data_fine = ${fine}::date,
+        modificato = true,
+        orig_inizio = CASE WHEN modificato THEN orig_inizio ELSE ${old.data_inizio}::date END,
+        orig_fine   = CASE WHEN modificato THEN orig_fine   ELSE ${old.data_fine}::date END
+      WHERE id = ${id}`;
+    // Timeline: gli eventi creati da questo contratto seguono le nuove date (altrimenti «Ricostruisci eventi» li duplicherebbe)
+    if (old.data_inizio !== b.data_inizio || old.data_fine !== fine) {
+      await tx`
+        UPDATE hr_employee_event SET event_date = ${b.data_inizio}::date, end_date = ${fine}::date
+        WHERE employee_id = ${old.employee_id} AND event_type = 'assunzione' AND event_date = ${old.data_inizio}::date
+          AND NOT EXISTS (SELECT 1 FROM hr_employee_event x WHERE x.employee_id = ${old.employee_id} AND x.event_type = 'assunzione' AND x.event_date = ${b.data_inizio}::date AND x.id <> hr_employee_event.id)`;
+      if (old.data_fine && old.data_fine !== fine) {
+        await tx`
+          DELETE FROM hr_employee_event
+          WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${old.data_fine}::date AND note LIKE 'Fine %'`;
+      }
+      if (fine && fine <= today) {
+        await tx`
+          INSERT INTO hr_employee_event (employee_id, event_type, event_date, note, created_by_user_id, created_by_name)
+          SELECT ${old.employee_id}::int, 'cessazione'::hr_event_type, ${fine}::date, 'Fine contratto (corretto a mano)'::text, ${user.id}::int, ${user.display_name}::text
+          WHERE NOT EXISTS (SELECT 1 FROM hr_employee_event WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${fine}::date)`;
+      }
+    }
+    return { employee_id: old.employee_id, prima: { inizio: old.data_inizio, fine: old.data_fine } };
+  });
+
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.edit', entity: 'hr_employee_contract', entityId: id, details: { ...out, dopo: { inizio: b.data_inizio, fine } } });
+  return c.json({ ok: true });
 });

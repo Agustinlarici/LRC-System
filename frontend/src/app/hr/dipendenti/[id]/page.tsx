@@ -232,6 +232,7 @@ export default function EmployeeDetailPage() {
             <Field label="Extra UE / Italia" value={employee.tipo_nazionalita === 'ITALIANO' ? 'ITALIA' : employee.tipo_nazionalita} />
             <Field label="Codice fiscale" value={employee.codice_fiscale} />
             <Field label="Nome Osti" value={employee.nome_osti} />
+            <Field label="Nome Team System" value={employee.nome_teamsystem} />
             <Field label="Email" value={employee.email} />
             <Field label="Telefono" value={employee.telefono} />
             <Field label="Indirizzo (residenza)" value={employee.indirizzo} />

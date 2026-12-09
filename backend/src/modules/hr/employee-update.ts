@@ -23,7 +23,7 @@ const CAMPI: Record<string, { label: string; kind?: Kind }> = {
   domicilio_indirizzo: { label: 'Domicilio: indirizzo' }, domicilio_citta: { label: 'Domicilio: città' },
   domicilio_provincia: { label: 'Domicilio: provincia' }, domicilio_cap: { label: 'Domicilio: CAP' },
   titolo_studio: { label: 'Titolo di studio' }, stato_civile: { label: 'Stato civile' },
-  gruppo_orario: { label: 'Gruppo orario' }, nome_osti: { label: 'Nome Osti' },
+  gruppo_orario: { label: 'Gruppo orario' }, nome_osti: { label: 'Nome Osti' }, nome_teamsystem: { label: 'Nome Team System' },
   badge: { label: 'Badge' }, transponder: { label: 'Transponder' }, terminale: { label: 'Terminale' },
   qualifica: { label: 'Qualifica' }, categoria: { label: 'Categoria' }, tipo_contratto: { label: 'Tipo contratto' },
   funzione_aziendale: { label: 'Funzione aziendale' }, part_time: { label: 'Part time' },

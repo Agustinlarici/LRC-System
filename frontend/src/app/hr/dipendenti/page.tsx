@@ -44,11 +44,11 @@ const STATO_FILTER_OPTIONS: { value: string; label: string }[] = [
 const tipoNazLabel = (v: string | null | undefined) => (v === 'ITALIANO' ? 'ITALIA' : (v ?? '').toUpperCase());
 const gridCols = (warn: boolean) => (warn ? '24px ' : '') + GRID_COLS;
 // Larghezza minima della tabella: somma delle colonne, così righe e intestazione hanno lo stesso sfondo
-const TABLE_MIN_WIDTH = 3760;
+const TABLE_MIN_WIDTH = 3920;
 const GRID_COLS = '28px minmax(130px,1fr) minmax(110px,1fr) 90px 56px minmax(100px,1fr) minmax(120px,1fr) '
   + 'minmax(100px,1fr) minmax(100px,1fr) 92px minmax(170px,1.2fr) minmax(170px,1.2fr) minmax(110px,1fr) 60px 64px '
   + 'minmax(120px,1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 80px '
-  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(120px,1fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 68px 118px';
+  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(120px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 68px 118px';
 
 // Intestazioni esattamente come nell'Excel STR — il parser CSV le trasforma in
 // minuscolo con underscore al posto degli spazi (mantiene apostrofi).
@@ -178,12 +178,14 @@ export default function DipendentiPage() {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   // Finestra con la tabella delle persone del CSV che non sono in anagrafica (import contratti)
   const [missingAsk, setMissingAsk] = useState<MissingPerson[] | null>(null);
+  const [missingEmployees, setMissingEmployees] = useState<{ id: number; label: string }[]>([]);
   const [missingChoice, setMissingChoice] = useState<Record<string, MissingDecision>>({});
   const missingResolver = useRef<((c: Record<string, MissingDecision> | null) => void) | null>(null);
-  const askMissing = (list: MissingPerson[]) => new Promise<Record<string, MissingDecision> | null>(resolve => {
+  const askMissing = (list: MissingPerson[], all: { id: number; label: string }[]) => new Promise<Record<string, MissingDecision> | null>(resolve => {
     missingResolver.current = resolve;
     // Preselezione: la scheda suggerita se è una sola e coincide bene, altrimenti non importare (creare è una scelta esplicita)
     setMissingChoice(Object.fromEntries(list.map(m => [m.key, m.best ?? 'skip' as MissingDecision])));
+    setMissingEmployees(all);
     setMissingAsk(list);
   });
   const answerMissing = (c: Record<string, MissingDecision> | null) => { setMissingAsk(null); missingResolver.current?.(c); missingResolver.current = null; };
@@ -334,7 +336,7 @@ export default function DipendentiPage() {
       Città: e.citta ?? '', Provincia: e.provincia ?? '', CAP: e.cap ?? '',
       Funzione: e.funzione_aziendale ?? '', Reparto: e.reparto_name ?? '', Plant: e.plant_name ?? '',
       Mansione: e.mansione ?? '', Livello: e.livello ?? '', Responsabile: e.capo_nome ?? '',
-      'Tipo contratto': e.tipo_contratto ?? '', 'Gruppo orario': e.gruppo_orario ?? '', 'Nome Osti': e.nome_osti ?? '',
+      'Tipo contratto': e.tipo_contratto ?? '', 'Gruppo orario': e.gruppo_orario ?? '', 'Nome Osti': e.nome_osti ?? '', 'Nome Team System': e.nome_teamsystem ?? '',
       Assunzione: e.data_assunzione?.slice(0, 10) ?? '',
       Cessazione: e.data_cessazione?.slice(0, 10) ?? '', 'In prova': e.in_prova ? 'Sì' : '',
       Stato: STATO_LABEL[e.stato] ?? e.stato,
@@ -383,10 +385,11 @@ export default function DipendentiPage() {
     // Prova a vuoto: se ci sono persone non in anagrafica si chiede prima di crearle
     const dry = await call({ dry_run: true });
     if (!dry.ok) return { inserted: 0, skipped: 0, errors: 1, detail: (await dry.json().catch(() => ({}))).message ?? 'Import rifiutato dal server' };
-    const missing: MissingPerson[] = (await dry.json()).new_people ?? [];
+    const dryData = await dry.json();
+    const missing: MissingPerson[] = dryData.new_people ?? [];
     let decisions: Record<string, MissingDecision> = {};
     if (missing.length) {
-      const choice = await askMissing(missing);
+      const choice = await askMissing(missing, dryData.employees ?? []);
       if (!choice) return { inserted: 0, skipped: 0, errors: 0, detail: 'Import annullato, nessuna modifica.' };
       decisions = choice;
     }
@@ -869,12 +872,12 @@ export default function DipendentiPage() {
           <div role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-line">
               <h2 className="text-base font-medium">{missingAsk.length} persone del CSV non trovate in anagrafica</h2>
-              <p className="text-sm text-muted mt-1">Per ognuna scegli: collegarla a una scheda simile già presente, crearne una nuova o non importare i suoi contratti.</p>
+              <p className="text-sm text-muted mt-1">Per ognuna scegli: collegarla a una scheda simile già presente (il nome Team System resta salvato e la volta dopo si abbina da solo), crearne una nuova o non importare i suoi contratti.</p>
             </div>
             <div className="overflow-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-stone-50 text-left text-xs font-medium text-muted uppercase tracking-wide">
-                  <tr><th className="px-5 py-2">Nel CSV</th><th className="px-3 py-2 text-right">Contratti</th><th className="px-3 py-2">Cosa fare</th></tr>
+                  <tr><th className="px-5 py-2">Nome Team System (CSV)</th><th className="px-3 py-2 text-right">Contratti</th><th className="px-3 py-2">Cosa fare</th></tr>
                 </thead>
                 <tbody>
                   {missingAsk.map(m => (
@@ -890,9 +893,18 @@ export default function DipendentiPage() {
                             setMissingChoice(c => ({ ...c, [m.key]: v === 'new' || v === 'skip' ? v : Number(v) }));
                           }}
                         >
-                          {m.suggestions.map(x => <option key={x.id} value={x.id}>Collega a: {x.label}</option>)}
-                          <option value="new">Crea nuova scheda interinale</option>
-                          <option value="skip">Non importare</option>
+                          {m.suggestions.length > 0 && (
+                            <optgroup label="Più simili (il primo è il più vicino)">
+                              {m.suggestions.map(x => <option key={x.id} value={x.id}>Collega a: {x.label}</option>)}
+                            </optgroup>
+                          )}
+                          <optgroup label="Altro">
+                            <option value="skip">Non è nessuno / non l'abbiamo (non importare)</option>
+                            <option value="new">Crea nuova scheda interinale</option>
+                          </optgroup>
+                          <optgroup label="Collega a un'altra persona">
+                            {missingEmployees.filter(x => !m.suggestions.some(s => s.id === x.id)).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+                          </optgroup>
                         </select>
                       </td>
                     </tr>
@@ -1072,7 +1084,7 @@ export default function DipendentiPage() {
             <div>Società</div><div>Nazionalità</div><div>Extra UE / Italia</div>
             <div>Data nascita</div><div>Email</div><div>Indirizzo</div><div>Città</div><div>Prov.</div><div>CAP</div>
             <div>Funzione</div><div>Reparto</div><div>Plant</div>
-            <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Gruppo orario</div><div>Nome Osti</div>
+            <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Gruppo orario</div><div>Nome Osti</div><div>Nome Team System</div>
             <div>Assunzione</div><div>Cessazione</div>
             <div className="text-right">Giorni totale</div><div className="text-right">Giorni interinale</div><div className="text-right">Giorni STR</div>
             <div className="text-center">Prova</div>
@@ -1165,6 +1177,7 @@ export default function DipendentiPage() {
               <div className="text-sm text-muted truncate">{e.tipo_contratto ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.gruppo_orario ?? '—'}</div>
               <div className="text-sm text-muted truncate" title={e.nome_osti ?? undefined}>{e.nome_osti ?? '—'}</div>
+              <div className="text-sm text-muted truncate" title={e.nome_teamsystem ?? undefined}>{e.nome_teamsystem ?? '—'}</div>
               <div className="text-sm text-muted truncate">{dmy(e.data_assunzione)}</div>
               <div className="text-sm text-muted truncate">{dmy(e.data_cessazione)}</div>
               <div className="text-sm text-muted text-right tabular-nums">{e.giorni_totale || '—'}</div>
