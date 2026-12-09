@@ -203,7 +203,7 @@ export interface WebthronEvent {
   commessa:         string | null;
   esito_delibera:   string | null;
   data_inserimento: Date;
-  nuova_commessa?:   string | null;   // campo 174: commessa nuova, già ripulita (vedi normalizzaNuovaCommessa)
+  nuova_commessa?:   string | null;   // campo 174, com'è in iKnow (anche 'XXXXXX'); vedi pulisciNuovaCommessa
   // Campi extra (opzionali: le righe lette dallo storico locale prima della migrazione 0087 non li hanno)
   versione?:         string | null;   // campo 44
   operatore?:        string | null;   // campo 21
@@ -213,14 +213,14 @@ export interface WebthronEvent {
 }
 
 /**
- * «Nuova commessa» (campo 174): in iKnow vuoto o 'XXXXXX' vuol dire «nessun cambio».
- * Ritorna la commessa nuova ripulita (senza spazi), oppure null se non c'è un cambio.
+ * «Nuova commessa» (campo 174): si copia com'è da iKnow, anche 'XXXXXX' (= nessun cambio). Si toglie solo
+ * lo spazio e il vuoto diventa null. Quando vale davvero una commessa nuova lo decide il backend
+ * (vedi NUOVA_VALIDA in pg-webthron-sync.ts).
  */
-export function normalizzaNuovaCommessa(v: unknown): string | null {
+export function pulisciNuovaCommessa(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   const t = v.trim();
-  if (t === '' || /^x+$/i.test(t)) return null;
-  return t;
+  return t === '' ? null : t;
 }
 
 export type Combo = { modello: string; componente: string };
@@ -356,7 +356,7 @@ export async function queryWebthronEvents(
       componente:       r.componente       as string,
       cod_seriale:      r.cod_seriale      as string,
       commessa:         (r.commessa         as string | null) ?? null,
-      nuova_commessa:   normalizzaNuovaCommessa(r.nuova_commessa),
+      nuova_commessa:   pulisciNuovaCommessa(r.nuova_commessa),
       esito_delibera:   r.esito_delibera   as string | null,
       data_inserimento: r.data_inserimento as Date,
       versione:         (r.versione         as string | null) ?? null,
