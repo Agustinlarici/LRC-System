@@ -46,7 +46,7 @@ export async function sincronizzaGiaAvviata(periodo?: { da?: string; a?: string 
         const s = info.get(r.shipment_id);
         return s ? [{ shipment_id: r.shipment_id, line_no: r.line_no, shipment_date: s.shipment_date, customer_account: s.customer_account,
                       article_code: r.article_code, quantity: r.quantity, order_no: r.order_no, descrizione: r.descrizione,
-                      descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model }] : [];
+                      descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa }] : [];
       });
       await db.begin(async raw => {
         const tx = raw as unknown as typeof db;

@@ -18,6 +18,7 @@ export default function DespachoPage() {
   const [fTesto, setFTesto] = useState('');
   const [fDescArt, setFDescArt] = useState('');
   const [fModel, setFModel] = useState('');
+  const [fCommessa, setFCommessa] = useState('');
   const [soloSenza, setSoloSenza] = useState(false);
 
   const carica = useCallback(async () => {
@@ -30,14 +31,15 @@ export default function DespachoPage() {
   const righe = useMemo(() => {
     if (!det) return [];
     const c = fCodice.trim().toLowerCase(), t = fTesto.trim().toLowerCase();
-    const da = fDescArt.trim().toLowerCase(), m = fModel.trim().toLowerCase();
+    const da = fDescArt.trim().toLowerCase(), m = fModel.trim().toLowerCase(), cm = fCommessa.trim().toLowerCase();
     return det.righe.filter(l =>
       (!c || l.article_code.toLowerCase().includes(c)) &&
       (!t || l.descrizione.toLowerCase().includes(t)) &&
       (!da || l.descrizione_articolo.toLowerCase().includes(da)) &&
       (!m || l.lsa_model.toLowerCase().includes(m)) &&
+      (!cm || l.commessa.toLowerCase().includes(cm)) &&
       (!soloSenza || l.regole.length === 0));
-  }, [det, fCodice, fTesto, fDescArt, fModel, soloSenza]);
+  }, [det, fCodice, fTesto, fDescArt, fModel, fCommessa, soloSenza]);
 
   const senza = det ? det.righe.filter(l => l.regole.length === 0).length : 0;
 
@@ -55,6 +57,7 @@ export default function DespachoPage() {
           <div><label className="label">Codice</label><input className="input" placeholder="Filtra codice" value={fCodice} onChange={e => setFCodice(e.target.value)} /></div>
           <div><label className="label">Descrizione articolo</label><input className="input" placeholder="Filtra descrizione articolo" value={fDescArt} onChange={e => setFDescArt(e.target.value)} /></div>
           <div><label className="label">LSA Model</label><input className="input" placeholder="Filtra LSA Model" value={fModel} onChange={e => setFModel(e.target.value)} /></div>
+          <div><label className="label">Commessa</label><input className="input" placeholder="Filtra commessa" value={fCommessa} onChange={e => setFCommessa(e.target.value)} /></div>
           <div><label className="label">Descrizione ordine</label><input className="input" placeholder="Filtra descrizione ordine" value={fTesto} onChange={e => setFTesto(e.target.value)} /></div>
           <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={soloSenza} onChange={e => setSoloSenza(e.target.checked)} />Solo righe senza regola</label>
           {det && <div className="ml-auto pb-2 text-sm text-muted">Totale STR stimato: <span className="font-semibold text-ink-900">{eur(det.totale_str)}</span></div>}

@@ -35,7 +35,7 @@ async function leggiConti(): Promise<string[]> {
 const DataSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
-interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string }
+interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string; commessa: string }
 
 // Stato dell'ultima sincronizzazione da BC.
 fatturazioneRoutes.get('/stato', requireModule('fatturazione'), async (c) => {
@@ -61,7 +61,7 @@ fatturazioneRoutes.post('/sincronizza', requireManage('fatturazione'), async (c)
 fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => {
   const q = z.object({ from: DataSchema.optional(), to: DataSchema.optional(), search: z.string().max(60).optional(),
     articolo: z.string().max(60).optional(), testo: z.string().max(60).optional(),
-    descart: z.string().max(60).optional(), model: z.string().max(60).optional() }).parse(c.req.query());
+    descart: z.string().max(60).optional(), model: z.string().max(60).optional(), commessa: z.string().max(60).optional() }).parse(c.req.query());
   const like = (v: string) => '%' + v.replace(/[%_\\]/g, m => '\\' + m) + '%';
   const righe = await db<RigaDb[]>`
     SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione
@@ -70,11 +70,12 @@ fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => 
       ${q.from ? db`AND shipment_date >= ${q.from}` : db``}
       ${q.to ? db`AND shipment_date <= ${q.to}` : db``}
       ${q.search ? db`AND shipment_id ILIKE ${like(q.search)}` : db``}
-      ${q.articolo || q.testo || q.descart || q.model ? db`AND shipment_id IN (SELECT shipment_id FROM fatt_riga WHERE true
+      ${q.articolo || q.testo || q.descart || q.model || q.commessa ? db`AND shipment_id IN (SELECT shipment_id FROM fatt_riga WHERE true
         ${q.articolo ? db`AND article_code ILIKE ${like(q.articolo)}` : db``}
         ${q.testo ? db`AND descrizione ILIKE ${like(q.testo)}` : db``}
         ${q.descart ? db`AND descrizione_articolo ILIKE ${like(q.descart)}` : db``}
-        ${q.model ? db`AND lsa_model ILIKE ${like(q.model)}` : db``})` : db``}
+        ${q.model ? db`AND lsa_model ILIKE ${like(q.model)}` : db``}
+        ${q.commessa ? db`AND commessa ILIKE ${like(q.commessa)}` : db``})` : db``}
     ORDER BY shipment_date DESC NULLS LAST, shipment_id DESC, line_no
     LIMIT 20000`;
   const [regole, gruppi] = await Promise.all([leggiRegole(), leggiGruppi()]);
@@ -95,7 +96,7 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const id = c.req.param('id');
   if (!id || id.length > 50) throw new HTTPException(400, { message: 'Despacho non valido' });
   const righe = await db<RigaDb[]>`
-    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa
     FROM fatt_riga WHERE shipment_id = ${id} AND customer_account IN (SELECT conto FROM fatt_conto) ORDER BY line_no`;   // solo i conti configurati
   if (righe.length === 0) throw new HTTPException(404, { message: 'Despacho non trovato' });
   const [regole, gruppi] = await Promise.all([leggiRegole(), leggiGruppi()]);
@@ -104,7 +105,7 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const out = righe.map(r => {
     const calc = calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g);
     const quantity = Number(r.quantity);
-    return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione, descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model,
+    return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione, descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa,
              prezzo_str: calc.totale, totale_riga: arrotonda(calc.totale * quantity), regole: calc.applicate };
   });
   return c.json({ shipment_id: id, shipment_date: righe[0]!.shipment_date, customer_account: righe[0]!.customer_account, righe: out, totale_str: arrotonda(out.reduce((s, r) => s + r.totale_riga, 0)) });

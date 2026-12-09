@@ -33,6 +33,7 @@ export default function FatturazionePage() {
   const [testo, setTesto] = useState('');
   const [descArt, setDescArt] = useState('');
   const [model, setModel] = useState('');
+  const [commessa, setCommessa] = useState('');
   const [cliente, setCliente] = useState('');
   const [stato_, setStato_] = useState<'' | 'senza' | 'ok'>('');
   const [loading, setLoading] = useState(true);
@@ -48,10 +49,11 @@ export default function FatturazionePage() {
     if (testo.trim()) q.set('testo', testo.trim());
     if (descArt.trim()) q.set('descart', descArt.trim());
     if (model.trim()) q.set('model', model.trim());
+    if (commessa.trim()) q.set('commessa', commessa.trim());
     try { setRows(await api.get<Despacho[]>(`/api/fatturazione/despachi?${q}`, 60000)); }
     catch (e) { setError(errMsg(e)); }
     finally { setLoading(false); }
-  }, [from, to, search, articolo, testo, descArt, model]);
+  }, [from, to, search, articolo, testo, descArt, model, commessa]);
   useEffect(() => { load(); }, [load]);
 
   const leggiStato = useCallback(async () => {
@@ -117,6 +119,7 @@ export default function FatturazionePage() {
           <div><label className="label">Codice articolo</label><input className="input" placeholder="Cerca…" value={articolo} onChange={e => setArticolo(e.target.value)} /></div>
           <div><label className="label">Descrizione articolo</label><input className="input" placeholder="Cerca…" value={descArt} onChange={e => setDescArt(e.target.value)} /></div>
           <div><label className="label">LSA Model</label><input className="input" placeholder="Cerca…" value={model} onChange={e => setModel(e.target.value)} /></div>
+          <div><label className="label">Commessa</label><input className="input" placeholder="Cerca…" value={commessa} onChange={e => setCommessa(e.target.value)} /></div>
           <div><label className="label">Descrizione ordine</label><input className="input" placeholder="Cerca…" value={testo} onChange={e => setTesto(e.target.value)} /></div>
           <div><label className="label">Cliente</label>
             <select className="input" value={cliente} onChange={e => setCliente(e.target.value)}>

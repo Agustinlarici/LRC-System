@@ -5,6 +5,9 @@ import sql from 'mssql';
 import { getDynamicsConfig } from '../edi/dynamics-client.js';
 
 const LINE_TABLE       = 'STR$EOS CWS Shipment Line$a879d9e1-a8d9-4dc8-87d8-69d278c5e003';
+// Tabella "$ext" della riga di spedizione: LSA Task No_ = commessa (come in edi/dynamics-client.ts).
+const LINE_LSA_TABLE = 'STR$EOS CWS Shipment Line$a879d9e1-a8d9-4dc8-87d8-69d278c5e003$ext';
+const LSA_TASK_NO = 'LSA Task No_$34bccc94-c43f-4899-8aa8-c820f9e64421';
 const SALES_LINE_TABLE = 'STR$Sales Line$437dbf0e-84ff-417a-965d-ed2bb9650972';
 const SALES_LINE_LSA_TABLE = 'STR$Sales Line$437dbf0e-84ff-417a-965d-ed2bb9650972$ext';
 const LSA_DESC_EXT = 'LSA Description Extension$34bccc94-c43f-4899-8aa8-c820f9e64421';
@@ -20,6 +23,7 @@ export interface RigaDespacho {
   descrizione:  string;
   descrizione_articolo: string;
   lsa_model:    string;
+  commessa:     string;
 }
 
 export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespacho[]> {
@@ -33,8 +37,11 @@ export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespa
              l.[Quantity (Base)] AS quantity, l.[Order No_] AS order_no,
              LTRIM(RTRIM(ISNULL(lsa.[${LSA_DESC_EXT}], ''))) AS descrizione,
              LTRIM(RTRIM(ISNULL(sl.[Description], ''))) AS descrizione_articolo,
-             LTRIM(RTRIM(ISNULL(lsa.[${LSA_MODEL_EXT}], ''))) AS lsa_model
+             LTRIM(RTRIM(ISNULL(lsa.[${LSA_MODEL_EXT}], ''))) AS lsa_model,
+             LTRIM(RTRIM(ISNULL(lsc.[${LSA_TASK_NO}], ''))) AS commessa
       FROM [${LINE_TABLE}] l
+      LEFT JOIN [${LINE_LSA_TABLE}] lsc
+        ON lsc.[Document No_] = l.[Document No_] AND lsc.[Line No_] = l.[Line No_]
       LEFT JOIN [${SALES_LINE_TABLE}] sl
         ON sl.[Document Type] = ${DOC_TYPE_ORDER} AND sl.[Document No_] = l.[Order No_] AND sl.[Line No_] = l.[Order Line No_]
       LEFT JOIN [${SALES_LINE_LSA_TABLE}] lsa
@@ -52,6 +59,7 @@ export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespa
       descrizione:  String(r.descrizione ?? '').trim(),
       descrizione_articolo: String(r.descrizione_articolo ?? '').trim(),
       lsa_model:    String(r.lsa_model ?? '').trim(),
+      commessa:     String(r.commessa ?? '').trim(),
     }));
   } finally {
     await pool.close();
