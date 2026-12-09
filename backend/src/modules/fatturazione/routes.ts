@@ -35,7 +35,7 @@ async function leggiConti(): Promise<string[]> {
 const DataSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
-interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string }
+interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string }
 
 // Stato dell'ultima sincronizzazione da BC.
 fatturazioneRoutes.get('/stato', requireModule('fatturazione'), async (c) => {
@@ -92,7 +92,7 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const id = c.req.param('id');
   if (!id || id.length > 50) throw new HTTPException(400, { message: 'Despacho non valido' });
   const righe = await db<RigaDb[]>`
-    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo
     FROM fatt_riga WHERE shipment_id = ${id} AND customer_account IN (SELECT conto FROM fatt_conto) ORDER BY line_no`;   // solo i conti configurati
   if (righe.length === 0) throw new HTTPException(404, { message: 'Despacho non trovato' });
   const [regole, gruppi] = await Promise.all([leggiRegole(), leggiGruppi()]);
@@ -101,7 +101,7 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const out = righe.map(r => {
     const calc = calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g);
     const quantity = Number(r.quantity);
-    return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione,
+    return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione, descrizione_articolo: r.descrizione_articolo,
              prezzo_str: calc.totale, totale_riga: arrotonda(calc.totale * quantity), regole: calc.applicate };
   });
   return c.json({ shipment_id: id, shipment_date: righe[0]!.shipment_date, customer_account: righe[0]!.customer_account, righe: out, totale_str: arrotonda(out.reduce((s, r) => s + r.totale_riga, 0)) });

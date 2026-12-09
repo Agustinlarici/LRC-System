@@ -17,6 +17,7 @@ export interface RigaDespacho {
   quantity:     number;
   order_no:     string;
   descrizione:  string;
+  descrizione_articolo: string;
 }
 
 export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespacho[]> {
@@ -28,7 +29,8 @@ export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespa
     const res = await req.query(`
       SELECT l.[Document No_] AS shipment_id, l.[Line No_] AS line_no, l.[No_] AS article_code,
              l.[Quantity (Base)] AS quantity, l.[Order No_] AS order_no,
-             LTRIM(RTRIM(ISNULL(lsa.[${LSA_DESC_EXT}], ''))) AS descrizione
+             LTRIM(RTRIM(ISNULL(lsa.[${LSA_DESC_EXT}], ''))) AS descrizione,
+             LTRIM(RTRIM(ISNULL(sl.[Description], ''))) AS descrizione_articolo
       FROM [${LINE_TABLE}] l
       LEFT JOIN [${SALES_LINE_TABLE}] sl
         ON sl.[Document Type] = ${DOC_TYPE_ORDER} AND sl.[Document No_] = l.[Order No_] AND sl.[Line No_] = l.[Order Line No_]
@@ -45,6 +47,7 @@ export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespa
       quantity:     Number(r.quantity ?? 0),
       order_no:     String(r.order_no ?? '').trim(),
       descrizione:  String(r.descrizione ?? '').trim(),
+      descrizione_articolo: String(r.descrizione_articolo ?? '').trim(),
     }));
   } finally {
     await pool.close();
