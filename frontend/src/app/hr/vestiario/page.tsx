@@ -68,6 +68,7 @@ export default function VestiarioPage() {
   const [errore, setErrore] = useState('');
   const [gilet, setGilet] = useState<Set<number>>(new Set());
   const [modal, setModal] = useState<'import' | 'gestisci' | null>(null);
+  const [modificaTaglie, setModificaTaglie] = useState(false);
 
   async function loadCapi() {
     try {
@@ -400,6 +401,11 @@ export default function VestiarioPage() {
               <button onClick={() => void azioneConsegna(true)} disabled={saving || !selVisibili.length} className="btn-secondary text-sm">
                 Annulla consegna
               </button>
+              {capi.length > 0 && (
+                <button onClick={() => setModificaTaglie(v => !v)} className={`${modificaTaglie ? 'btn-primary' : 'btn-secondary'} text-sm sm:ml-auto`}>
+                  {modificaTaglie ? 'Fine modifica taglie' : 'Modifica taglie'}
+                </button>
+              )}
               {errore && <span className="text-sm text-danger">{errore}</span>}
             </div>
           )}
@@ -410,8 +416,10 @@ export default function VestiarioPage() {
               <thead>
                 <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
                   {manage && (
-                    <th className="w-10 px-4 py-2">
-                      <input type="checkbox" checked={tuttiSel} onChange={toggleTutti} aria-label="Seleziona tutti" />
+                    <th className="w-14 p-0">
+                      <label className="flex cursor-pointer items-center justify-center px-4 py-3">
+                        <input type="checkbox" className="h-6 w-6 cursor-pointer" checked={tuttiSel} onChange={toggleTutti} aria-label="Seleziona tutti" />
+                      </label>
                     </th>
                   )}
                   <th className="px-4 py-2 font-medium">Dipendente</th>
@@ -429,8 +437,10 @@ export default function VestiarioPage() {
                   return (
                     <tr key={e.id} className="border-b border-line last:border-0 hover:bg-stone-50">
                       {manage && (
-                        <td className="px-4 py-2">
-                          <input type="checkbox" checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} aria-label={`Seleziona ${e.cognome} ${e.nome}`} />
+                        <td className="p-0">
+                          <label className="flex cursor-pointer items-center justify-center px-4 py-3">
+                            <input type="checkbox" className="h-6 w-6 cursor-pointer" checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} aria-label={`Seleziona ${e.cognome} ${e.nome}`} />
+                          </label>
                         </td>
                       )}
                       <td className="px-4 py-2">
@@ -443,7 +453,7 @@ export default function VestiarioPage() {
                         const taglia = tagliaOf.get(`${e.id}:${k.id}`) ?? '';
                         return (
                           <td key={k.id} className="px-3 py-2">
-                            {manage ? (
+                            {manage && modificaTaglie ? (
                               <select
                                 className="input !w-20 !px-2 !py-1 text-sm" value={taglia}
                                 aria-label={`Taglia ${k.nome} ${k.colore} di ${e.cognome} ${e.nome}`}
