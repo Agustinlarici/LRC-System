@@ -10,13 +10,14 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/Toast';
 import { TabRegole } from '../_components/TabRegole';
+import { TabRegoleFornitore } from '../_components/TabRegoleFornitore';
 
 interface Gruppo { nome: string; parole: string[] }
 interface Prova { totale: number; applicate: { id: number; nome: string; prezzo: number }[] }
 
-type Scheda = 'regole' | 'gruppi' | 'prova';
-const SCHEDE: readonly Scheda[] = ['regole', 'gruppi', 'prova'];
-const ETICHETTE: Record<Scheda, string> = { regole: 'Regole', gruppi: 'Gruppi di parole', prova: 'Clienti e prova' };
+type Scheda = 'regole' | 'fornitori' | 'gruppi' | 'prova';
+const SCHEDE: readonly Scheda[] = ['regole', 'fornitori', 'gruppi', 'prova'];
+const ETICHETTE: Record<Scheda, string> = { regole: 'Regole', fornitori: 'Regole per fornitore', gruppi: 'Gruppi di parole', prova: 'Clienti e prova' };
 
 const eur = (n: number) => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 const lista = (t: string) => t.split(',').map(x => x.trim()).filter(Boolean);
@@ -67,6 +68,7 @@ export default function FatturazioneImpostazioniPage() {
       ) : (
         <>
           {tab === 'regole' && <TabRegole manage={manage} />}
+          {tab === 'fornitori' && <TabRegoleFornitore manage={manage} />}
 
           {tab === 'gruppi' && (
             <div className="card max-w-3xl space-y-3">

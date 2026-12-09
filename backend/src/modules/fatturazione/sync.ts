@@ -3,7 +3,8 @@
 import { db } from '../../db/client.js';
 import { logger } from '../../lib/logger.js';
 import { getShipments } from '../edi/dynamics-client.js';
-import { getRigheDespachi } from './bc.js';
+import { getRigheDespachi, getFornitoriRiceventi } from './bc.js';
+import { haMarca } from './regole-forn.js';
 
 const GIORNI = 90;
 const PAGINA = 500;           // despachi per pagina letta da BC
@@ -37,16 +38,24 @@ export async function sincronizzaGiaAvviata(periodo?: { da?: string; a?: string 
       spedizioni.push(...pagina);
       if (pagina.length < PAGINA) break;
     }
+    // Regole per fornitore attive: solo se ce ne sono si interroga BC per distinta base e ricevimenti.
+    const regoleForn = await db<{ marca: string; fornitore: string }[]>`SELECT marca, fornitore FROM fatt_regola_forn WHERE attiva`;
+    const marche = [...new Set(regoleForn.map(r => r.marca))];
+    const fornitoriCercati = [...new Set(regoleForn.map(r => r.fornitore))];
     let n = 0;
     for (let i = 0; i < spedizioni.length; i += BLOCCO) {
       const parte = spedizioni.slice(i, i + BLOCCO);
       const righe = await getRigheDespachi(parte.map(s => s.shipment_id));
       const info = new Map(parte.map(s => [s.shipment_id, s]));
+      const forn = marche.length === 0 ? new Map<string, string[]>() : await getFornitoriRiceventi(
+        righe.filter(r => r.commessa && marche.some(m => haMarca(r.descrizione, m))).map(r => ({ article_code: r.article_code, commessa: r.commessa })),
+        fornitoriCercati);
       const dati = righe.flatMap(r => {
         const s = info.get(r.shipment_id);
         return s ? [{ shipment_id: r.shipment_id, line_no: r.line_no, shipment_date: s.shipment_date, customer_account: s.customer_account,
                       article_code: r.article_code, quantity: r.quantity, order_no: r.order_no, descrizione: r.descrizione,
-                      descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa }] : [];
+                      descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa,
+                      fornitori: (forn.get(`${r.commessa}|${r.article_code}`) ?? []).join(',') }] : [];
       });
       await db.begin(async raw => {
         const tx = raw as unknown as typeof db;
