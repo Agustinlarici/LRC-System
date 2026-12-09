@@ -203,12 +203,24 @@ export interface WebthronEvent {
   commessa:         string | null;
   esito_delibera:   string | null;
   data_inserimento: Date;
+  nuova_commessa?:   string | null;   // campo 174: commessa nuova, già ripulita (vedi normalizzaNuovaCommessa)
   // Campi extra (opzionali: le righe lette dallo storico locale prima della migrazione 0087 non li hanno)
   versione?:         string | null;   // campo 44
   operatore?:        string | null;   // campo 21
   colore?:           string | null;   // campo 28
   protocollo_cesta?: string | null;   // campo 554
   lastup?:           Date | null;     // ultima modifica della scheda in iKnow (serve a scegliere la commessa più recente)
+}
+
+/**
+ * «Nuova commessa» (campo 174): in iKnow vuoto o 'XXXXXX' vuol dire «nessun cambio».
+ * Ritorna la commessa nuova ripulita (senza spazi), oppure null se non c'è un cambio.
+ */
+export function normalizzaNuovaCommessa(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  if (t === '' || /^x+$/i.test(t)) return null;
+  return t;
 }
 
 export type Combo = { modello: string; componente: string };
@@ -281,6 +293,7 @@ export async function queryWebthronEvents(
       ikExtra45Tab.stringa  AS componente,
       Extra186.stringa      AS cod_seriale,
       Extra30.stringa       AS commessa,
+      Extra174.stringa      AS nuova_commessa,
       CASE WHEN ikExtra62Tab.stringa = 'DELIBERA VERNICIATURA'
         THEN COALESCE(ikExtra71Tab.stringa, ikExtra41Tab.stringa)
         ELSE ikExtra136Tab.stringa
@@ -297,6 +310,7 @@ export async function queryWebthronEvents(
     LEFT JOIN ikExtra    Extra45    ON ubi.iddocu = Extra45.iddocu    AND Extra45.idcampo  = 45  AND Extra45.idcomm = 0 AND Extra45.seq = 0
     LEFT JOIN ikExtra    Extra186   ON ubi.iddocu = Extra186.iddocu   AND Extra186.idcampo = 186 AND Extra186.idcomm = 0 AND Extra186.seq = 0
     LEFT JOIN ikExtra    Extra30    ON ubi.iddocu = Extra30.iddocu    AND Extra30.idcampo  = 30  AND Extra30.idcomm  = 0 AND Extra30.seq  = 0
+    LEFT JOIN ikExtra    Extra174   ON ubi.iddocu = Extra174.iddocu   AND Extra174.idcampo = 174 AND Extra174.idcomm = 0 AND Extra174.seq = 0
     LEFT JOIN ikExtra    Extra136   ON ubi.iddocu = Extra136.iddocu   AND Extra136.idcampo = 136 AND Extra136.idcomm = 0 AND Extra136.seq = 0
     LEFT JOIN ikExtra    Extra71    ON ubi.iddocu = Extra71.iddocu    AND Extra71.idcampo  = 71  AND Extra71.idcomm = 0 AND Extra71.seq  = 0
     LEFT JOIN ikExtra    Extra41    ON ubi.iddocu = Extra41.iddocu    AND Extra41.idcampo  = 41  AND Extra41.idcomm = 0 AND Extra41.seq  = 0
@@ -342,6 +356,7 @@ export async function queryWebthronEvents(
       componente:       r.componente       as string,
       cod_seriale:      r.cod_seriale      as string,
       commessa:         (r.commessa         as string | null) ?? null,
+      nuova_commessa:   normalizzaNuovaCommessa(r.nuova_commessa),
       esito_delibera:   r.esito_delibera   as string | null,
       data_inserimento: r.data_inserimento as Date,
       versione:         (r.versione         as string | null) ?? null,
