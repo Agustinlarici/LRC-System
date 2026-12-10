@@ -400,17 +400,13 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
 
           {error && <p className="text-sm text-danger bg-danger-soft border border-danger/30 rounded-ctl px-3 py-2">{error}</p>}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2">
+            {fullManage && (
+              <button type="button" onClick={deleteEmployee} disabled={deleting || saving} className="btn-danger text-sm mr-auto" title="Elimina la scheda e tutti i dati collegati. Non si può annullare.">{deleting ? 'Eliminazione…' : 'Elimina scheda'}</button>
+            )}
             <button type="button" onClick={onClose} className="btn-secondary text-sm">Annulla</button>
             <button type="submit" disabled={saving} className="btn-primary text-sm">{saving ? 'Salvataggio…' : 'Salva'}</button>
           </div>
-
-          {fullManage && (
-            <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-              <p className="text-xs text-muted">Elimina la scheda e tutti i dati collegati. Non si può annullare.</p>
-              <button type="button" onClick={deleteEmployee} disabled={deleting} className="btn-danger text-sm shrink-0">{deleting ? 'Eliminazione…' : 'Elimina scheda'}</button>
-            </div>
-          )}
         </form>
         </div>
       </div>
