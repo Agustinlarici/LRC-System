@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { requireModule, requireModuleAny, requireManage, type Env, type AuthUser } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
+import { todayRome } from '../../lib/date.js';
 import { hrAnalyticsRoutes } from './analytics.js';
 import { hrDocumentRoutes } from './documents.js';
 import { hrOstiRoutes } from './osti.js';
@@ -207,7 +208,7 @@ hrRoutes.post('/requests/:id/decide', requireModuleAny('hr', 'hr_team'), async (
           note: r.motivo, created_by_user_id: user.id, created_by_name: user.display_name,
         })}
       `;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayRome();
       const fine = new Date(r.data_fine).toISOString().slice(0, 10);
       if (r.tipo === 'malattia' && fine >= today) {
         await tx`UPDATE hr_employee SET stato = 'malattia' WHERE id = ${r.employee_id} AND stato <> 'cessato'`;
@@ -844,27 +845,35 @@ const employeeFieldsSchema = z.object({
   import_warning:       z.string().optional().nullable(),
 });
 
+// Campi che non diventano NULL quando svuotati
+const CAMPI_OBBLIGATORI = new Set(['nome', 'cognome', 'data_assunzione']);
+
 hrRoutes.post('/employees', requireManage('hr'), async (c) => {
   const body = await parseBody(c, employeeFieldsSchema);
   const user = c.get('user');
   if (body.user_id) await assertAccountFree(body.user_id);
   const plantFields = body.plant_ids ? { plant_id: body.plant_ids[0] ?? null } : {};
+  // Come nel PATCH: campo opzionale vuoto → NULL (due '' in matricola violerebbero l'UNIQUE)
+  const campi = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v === '' && !CAMPI_OBBLIGATORI.has(k) ? null : v]));
 
-  const [employee] = await db`
-    INSERT INTO hr_employee ${db({ ...body, ...plantFields, email: body.email || null })}
-    RETURNING id
-  `;
-
-  await db`
-    INSERT INTO hr_employee_event ${db({
-      employee_id: employee.id,
-      event_type: 'assunzione',
-      event_date: body.data_assunzione,
-      to_value: body.mansione ?? null,
-      created_by_user_id: user.id,
-      created_by_name: user.display_name,
-    })}
-  `;
+  // Scheda ed evento di assunzione insieme: niente schede senza evento
+  const employee = await db.begin(async (tx) => {
+    const [emp] = await tx`
+      INSERT INTO hr_employee ${tx({ ...campi, ...plantFields })}
+      RETURNING id
+    `;
+    await tx`
+      INSERT INTO hr_employee_event ${tx({
+        employee_id: emp.id,
+        event_type: 'assunzione',
+        event_date: body.data_assunzione,
+        to_value: body.mansione ?? null,
+        created_by_user_id: user.id,
+        created_by_name: user.display_name,
+      })}
+    `;
+    return emp;
+  });
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.employee.create', entity: 'hr_employee', entityId: employee.id });
 
@@ -895,12 +904,11 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
 
   const body = await parseBody(c, employeePatchSchema);
 
-  const REQUIRED_FIELDS = new Set(['nome', 'cognome', 'data_assunzione']);
   const updates: Record<string, any> = {};
   for (const [k, v] of Object.entries(body)) {
     // Campo di testo opzionale svuotato dall'utente → NULL, non stringa vuota
     // (altrimenti la ficha mostrerebbe un vuoto invece di "—").
-    updates[k] = v === '' && !REQUIRED_FIELDS.has(k) ? null : v;
+    updates[k] = v === '' && !CAMPI_OBBLIGATORI.has(k) ? null : v;
   }
   if (updates.plant_ids) updates.plant_id = updates.plant_ids[0] ?? null;
   if (!Object.keys(updates).length) throw new HTTPException(400, { message: 'Nessun campo modificabile fornito' });
@@ -1013,7 +1021,7 @@ hrRoutes.post('/employees/:id/events', requireModule('hr'), async (c) => {
   // Un evento con stato associato (malattia, maternità/paternità) ancora in corso
   // — nessuna end_date, o end_date non ancora trascorsa — aggiorna lo stato del
   // dipendente, così compare subito nei filtri senza bisogno di un intervento manuale.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
   const newStato = EVENT_TYPE_TO_STATO[body.event_type];
   if (newStato && existing.stato !== 'cessato' && (!body.end_date || body.end_date >= today)) {
     await db`UPDATE hr_employee SET stato = ${newStato} WHERE id = ${id}`;

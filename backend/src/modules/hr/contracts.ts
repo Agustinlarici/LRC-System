@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { requireManage, type Env } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
+import { todayRome } from '../../lib/date.js';
 import { applyEmployeeUpdate } from './employee-update.js';
 
 // Import massivo dei contratti interinali (CSV del gestionale paghe: una riga = un contratto).
@@ -141,7 +142,7 @@ function mergeNome(current: string | null | undefined, name: string): string {
 hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
   const { rows, decisions, dry_run } = await parseBody(c, importSchema);
   const user = c.get('user');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
   const issues: Issue[] = [];
   let skipped = 0;
   let ignoredCount = 0, laterCount = 0, laterContracts = 0;
@@ -349,7 +350,7 @@ hrContractRoutes.post('/employee/:id', requireManage('hr'), async (c) => {
   if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
   const { contratti } = await parseBody(c, contrattiOstiSchema);
   const user = c.get('user');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
 
   const [emp] = await db`SELECT id FROM hr_employee WHERE id = ${id}`;
   if (!emp) throw new HTTPException(404, { message: 'Dipendente non trovato' });
@@ -403,7 +404,7 @@ interface Attore { id: number | null; display_name: string }
 export type RisultatoAllineamento = { esito: EsitoAllineamento | 'duplicato'; id?: number; prima?: string | null; dopo?: string | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false): Promise<RisultatoAllineamento> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
   const [ultimo] = await tx<{ id: number; matricola: string | null; qualifica: string | null; tipo: string | null; data_inizio: string; data_fine: string | null }[]>`
     SELECT id, matricola, qualifica, tipo, data_inizio::text AS data_inizio, data_fine::text AS data_fine
     FROM hr_employee_contract WHERE employee_id = ${employeeId}
@@ -491,7 +492,7 @@ hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
   const b = await parseBody(c, editSchema);
   const user = c.get('user');
   const fine = b.data_fine || null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
 
   // Scrittura del contratto e allineamento della scheda nella stessa transazione
   const out = await db.begin(async (tx) => {
