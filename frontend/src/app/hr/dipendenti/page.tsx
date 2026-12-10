@@ -63,7 +63,7 @@ const IMPORT_COLUMNS = [
 
 interface MissingPerson { key: string; name: string; contracts: number; suggestions: { id: number; label: string }[]; best: number | null }
 // Scelta per ogni persona non trovata: 'new' crea la scheda, 'skip' non importa, numero = collega a quella scheda
-type MissingDecision = 'new' | 'skip' | number;
+type MissingDecision = 'new' | 'skip' | 'later' | number;
 
 // CSV del gestionale paghe: una riga = un contratto interinale
 const CONTRACT_COLUMNS = ['MATRICOLA', 'COGNOME', 'NOME', 'QUALIFICA', 'DATA ASSUNZIONE', 'DATA LICENZIAMENTO'];
@@ -180,14 +180,16 @@ export default function DipendentiPage() {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   // Finestra con la tabella delle persone del CSV che non sono in anagrafica (import contratti)
   const [missingAsk, setMissingAsk] = useState<MissingPerson[] | null>(null);
+  const [missingIgnored, setMissingIgnored] = useState(0);
   const [missingEmployees, setMissingEmployees] = useState<{ id: number; label: string }[]>([]);
   const [missingChoice, setMissingChoice] = useState<Record<string, MissingDecision>>({});
   const missingResolver = useRef<((c: Record<string, MissingDecision> | null) => void) | null>(null);
-  const askMissing = (list: MissingPerson[], all: { id: number; label: string }[]) => new Promise<Record<string, MissingDecision> | null>(resolve => {
+  const askMissing = (list: MissingPerson[], all: { id: number; label: string }[], ignored: number) => new Promise<Record<string, MissingDecision> | null>(resolve => {
     missingResolver.current = resolve;
-    // Preselezione: la scheda suggerita se è una sola e coincide bene, altrimenti non importare (creare è una scelta esplicita)
-    setMissingChoice(Object.fromEntries(list.map(m => [m.key, m.best ?? 'skip' as MissingDecision])));
+    // Preselezione: la scheda suggerita se è una sola e coincide bene, altrimenti in sospeso (creare è una scelta esplicita)
+    setMissingChoice(Object.fromEntries(list.map(m => [m.key, m.best ?? 'later' as MissingDecision])));
     setMissingEmployees(all);
+    setMissingIgnored(ignored);
     setMissingAsk(list);
   });
   const answerMissing = (c: Record<string, MissingDecision> | null) => { setMissingAsk(null); missingResolver.current?.(c); missingResolver.current = null; };
@@ -391,7 +393,7 @@ export default function DipendentiPage() {
     const missing: MissingPerson[] = dryData.new_people ?? [];
     let decisions: Record<string, MissingDecision> = {};
     if (missing.length) {
-      const choice = await askMissing(missing, dryData.employees ?? []);
+      const choice = await askMissing(missing, dryData.employees ?? [], dryData.ignored_count ?? 0);
       if (!choice) return { inserted: 0, skipped: 0, errors: 0, detail: 'Import annullato, nessuna modifica.' };
       decisions = choice;
     }
@@ -875,8 +877,10 @@ export default function DipendentiPage() {
           <div role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-line">
               <h2 className="text-base font-medium">{missingAsk.length} persone del CSV non trovate in anagrafica</h2>
-              <p className="text-sm text-muted mt-1">Per ognuna scegli: collegarla a una scheda simile già presente (il nome Team System resta salvato e la volta dopo si abbina da solo), crearne una nuova o non importare i suoi contratti.</p>
+              <p className="text-sm text-muted mt-1">Le persone già abbinate sono importate in automatico. Qui correggi solo quelle che vuoi: collega a una scheda simile (il nome Team System resta salvato e la volta dopo si abbina da solo), crea una scheda nuova o «Non importare più». Quelle che lasci «in sospeso» non vengono importate e ricompaiono al prossimo import.</p>
             </div>
+            {/* Un solo elenco condiviso da tutte le righe: ripeterlo per ogni riga (1000 × 1000 opzioni) blocca il browser */}
+            <datalist id="hr-missing-employees">{missingEmployees.map(x => <option key={x.id} value={x.label} />)}</datalist>
             <div className="overflow-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-stone-50 text-left text-xs font-medium text-muted uppercase tracking-wide">
@@ -893,7 +897,7 @@ export default function DipendentiPage() {
                           value={String(missingChoice[m.key] ?? 'skip')}
                           onChange={e => {
                             const v = e.target.value;
-                            setMissingChoice(c => ({ ...c, [m.key]: v === 'new' || v === 'skip' ? v : Number(v) }));
+                            setMissingChoice(c => ({ ...c, [m.key]: v === 'new' || v === 'skip' || v === 'later' ? v : Number(v) }));
                           }}
                         >
                           {m.suggestions.length > 0 && (
@@ -902,20 +906,39 @@ export default function DipendentiPage() {
                             </optgroup>
                           )}
                           <optgroup label="Altro">
-                            <option value="skip">Non è nessuno / non l'abbiamo (non importare)</option>
+                            <option value="later">Lascia in sospeso (riappare al prossimo import)</option>
+                            <option value="skip">Non importare più (non è nessuno / non l'abbiamo)</option>
                             <option value="new">Crea nuova scheda interinale</option>
                           </optgroup>
-                          <optgroup label="Collega a un'altra persona">
-                            {missingEmployees.filter(x => !m.suggestions.some(s => s.id === x.id)).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
-                          </optgroup>
+                          {/* Persona scelta con la ricerca (non tra i suggeriti): serve l'opzione perché il select la mostri */}
+                          {typeof missingChoice[m.key] === 'number' && !m.suggestions.some(x => x.id === missingChoice[m.key]) && (
+                            <option value={String(missingChoice[m.key])}>Collega a: {missingEmployees.find(x => x.id === missingChoice[m.key])?.label}</option>
+                          )}
                         </select>
+                        <input
+                          list="hr-missing-employees"
+                          className="input text-xs w-full mt-1"
+                          placeholder="Cerca un'altra persona…"
+                          onChange={e => {
+                            const hit = missingEmployees.find(x => x.label === e.target.value);
+                            if (hit) { setMissingChoice(c => ({ ...c, [m.key]: hit.id })); e.target.value = ''; }
+                          }}
+                        />
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="flex justify-end gap-2 px-5 py-3 border-t border-line">
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-line">
+              {missingIgnored > 0 && (
+                <button type="button" className="mr-auto text-xs text-accent-ink hover:underline" onClick={async () => {
+                  const res = await fetch(`${BACKEND}/api/hr/contracts/ignored`, { method: 'DELETE', credentials: 'include' });
+                  if (res.ok) setMissingIgnored(0);
+                }}>
+                  {missingIgnored} persone «Non importare più» nascoste: ripristina (ricompaiono al prossimo import)
+                </button>
+              )}
               <button type="button" onClick={() => answerMissing(null)} className="btn-secondary text-sm">Annulla import</button>
               <button type="button" onClick={() => answerMissing(missingChoice)} className="btn-primary text-sm">Conferma e importa</button>
             </div>
