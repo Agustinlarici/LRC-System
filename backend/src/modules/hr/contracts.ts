@@ -421,3 +421,34 @@ hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
   await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.edit', entity: 'hr_employee_contract', entityId: id, details: { ...out, dopo: { inizio: b.data_inizio, fine } } });
   return c.json({ ok: true });
 });
+
+// Eliminazione di un contratto (es. registrato per errore). Toglie anche gli eventi della timeline creati
+// da quel contratto (assunzione/fine contratto), se nessun altro contratto li usa, così «Ricostruisci eventi»
+// non li fa riapparire. Attenzione: se la fonte (import interinali / sync Osti) contiene ancora la riga,
+// al prossimo import il contratto viene ricreato.
+hrContractRoutes.delete('/:id', requireManage('hr'), async (c) => {
+  const id = parseInt(c.req.param('id') ?? '', 10);
+  if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
+  const user = c.get('user');
+
+  const out = await db.begin(async (tx) => {
+    const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; tipo: string | null }[]>`
+      DELETE FROM hr_employee_contract WHERE id = ${id}
+      RETURNING employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, tipo`;
+    if (!old) throw new HTTPException(404, { message: 'Contratto non trovato' });
+    await tx`
+      DELETE FROM hr_employee_event
+      WHERE employee_id = ${old.employee_id} AND event_type = 'assunzione' AND event_date = ${old.data_inizio}::date
+        AND NOT EXISTS (SELECT 1 FROM hr_employee_contract x WHERE x.employee_id = ${old.employee_id} AND x.data_inizio = ${old.data_inizio}::date)`;
+    if (old.data_fine) {
+      await tx`
+        DELETE FROM hr_employee_event
+        WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${old.data_fine}::date AND note LIKE 'Fine %'
+          AND NOT EXISTS (SELECT 1 FROM hr_employee_contract x WHERE x.employee_id = ${old.employee_id} AND x.data_fine = ${old.data_fine}::date)`;
+    }
+    return { employee_id: old.employee_id, inizio: old.data_inizio, fine: old.data_fine, tipo: old.tipo };
+  });
+
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.delete', entity: 'hr_employee_contract', entityId: id, details: out });
+  return c.json({ ok: true });
+});
