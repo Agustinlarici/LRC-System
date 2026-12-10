@@ -70,7 +70,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
   const chiavi = [...new Set(lista.map(chiaveCommessa).filter(Boolean))];
   const [schede, righe, cat, gruppi, tutte] = await Promise.all([
     db<{ chiave: string; canonico: Canonico }[]>`
-      SELECT DISTINCT ON (ltrim(commessa, '0')) ltrim(commessa, '0') AS chiave, canonico
+      SELECT DISTINCT ON (ltrim(commessa, '0')) ltrim(commessa, '0') AS chiave, canonico - 'celle' AS canonico   -- senza le celle grezze: non servono e pesano
       FROM ferrari_file
       WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO')
       ORDER BY ltrim(commessa, '0'), caricato_at DESC`,

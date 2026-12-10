@@ -1,0 +1,47 @@
+# Ordini produzione
+
+Sezione nuova che legge le **schede Excel** e la **nota ordine** (descrizioni degli ordini, già in `prod_order_unified`), le confronta e
+avvisa quando non coincidono. Convive con «Programma produzione (schede)» (`/ferrari`) finché questo non si spegne.
+Oggi sta nel menu **IT**; è pensata per passare ad **Amministrazione**.
+
+## Pagine (`/ordini-produzione`)
+
+| Pagina | Cosa fa | Permesso |
+|---|---|---|
+| Commesse | Carica schede (stessa rotta di `/ferrari`: analisi IA, sigle ereditate), tabella commessa × sigle delle regole, Stato | `ferrari_schede` |
+| Componenti | Per commessa: pezzi (Spoiler…) con i valori e l'origine (scheda+nota / solo scheda / solo nota / non coincide) | `ferrari_schede` |
+| Regole | Una regola, scritta una volta, assegnata a uno o più componenti; «Colori e varianti» (`@COLORI`) | `ferrari_schede` |
+| Catalogo componenti | Componenti per modello (proposti dai pedidi, approvati da una persona) | `ferrari_schede` |
+| Prezzi (prova) | Confronto riga per riga fra fatturazione attuale e prezzo calcolato dai componenti; regole di prezzo | **`fatturazione`** |
+
+I prezzi non si vedono con il solo permesso delle schede: le rotte `/api/ferrari/prezzi/*` usano `requireModule/requireManage('fatturazione')`.
+
+## Come passare ad Amministrazione
+
+1. `frontend/src/lib/modules.ts`: cambiare `group: 'IT'` in `group: 'Amministrazione'` nella voce `/ordini-produzione`. Nient'altro: le rotte, i permessi e
+   la mappa del menu (`Sidebar.tsx`) non dipendono dal gruppo.
+2. Permessi (decisione di chi amministra): oggi chi ha `ferrari_schede` vede Commesse/Regole/Catalogo e chi ha `fatturazione` vede anche Prezzi.
+   Se si vuole un permesso proprio per la sezione: nuovo `ModuleKey` in `backend/src/lib/auth.ts` + migrazione dei permessi + cambio delle rotte
+   `/api/ferrari/{ordini-*,regole-ordini,catalogo,valori}` (oggi `VISTA = ferrari_schede`) e di `Sidebar.tsx`. Da fare in una PR a parte.
+3. Quando «Prezzi (prova)» coincide con la fatturazione e si decide di adottarlo, la fatturazione si cambia in una PR a parte (non in questa sezione).
+
+## Prezzi (prova): come funziona
+
+- Regola di prezzo = articolo (o `*`) + fino a 3 condizioni sui valori di un componente (es. `Colore` = `ROSSO`) + prezzo. I prezzi di **tutte** le regole
+  che coincidono si **sommano** (come la fatturazione di oggi, così il confronto è alla pari).
+- Per ogni riga di `fatt_riga`: prezzo attuale (stesse funzioni e stesse query della pagina Fatturazione, in sola lettura) e prezzo nuovo
+  (valori dei componenti della commessa: vale la nota, altrimenti la scheda; se scheda e nota non coincidono la riga si segnala).
+- Esito: `uguale`, `diverso`, `senza dati` (la riga non ha un componente: ordini non arrivati o codice articolo fuori catalogo).
+- Non scrive niente in `fatt_*`. Nessun dato di fatturazione cambia.
+
+## Ipotesi da verificare con dati reali
+
+- Il codice di vendita del despacho (`fatt_riga.article_code`) coincide con il `codice_articolo` degli ordini/catalogo.
+- Il modello nei pedidi (`F171`) e nella scheda (`F171VS`) si confrontano per prefisso.
+- Le commesse si confrontano senza zeri iniziali.
+
+## Prima di spegnere i sistemi vecchi
+
+- Prezzi (prova) senza «diverso» né «senza dati» su un periodo significativo, o con differenze spiegate una per una.
+- Le schede caricate dalla pagina nuova passano dalla stessa analisi IA e dallo stesso controllo della vecchia.
+- Revisione, sigle da decidere e modifiche dalla PC IA vivono ancora in `/ferrari/*`: vanno portate prima di spegnere `/ferrari`.

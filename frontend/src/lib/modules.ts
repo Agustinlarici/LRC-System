@@ -113,9 +113,10 @@ export const MODULES: ModuleConfig[] = [
     description: 'Validazione degli Excel di allestimento Ferrari: analisi con IA locale e VM, confronto e revisione',
     sidebar: 'IconClipboard', hidden: false, moduleKey: 'ferrari_schede',
   },
+  // Per spostare «Ordini produzione» in Amministrazione basta cambiare `group` qui sotto (vedi docs/ORDINI-PRODUZIONE.md).
   {
     href: '/ordini-produzione', label: 'Ordini produzione', group: 'IT',
-    description: 'Componenti per modello, lettura di schede e descrizioni degli ordini (in costruzione; usa il permesso di Programma produzione schede)',
+    description: 'Schede Excel e nota ordine: componenti, regole, confronto e alert; Prezzi (prova) a confronto con la fatturazione (permesso Fatturazione). Usa il permesso di Programma produzione schede',
     sidebar: 'IconFactory', hidden: false, moduleKey: 'ferrari_schede',
   },
   {

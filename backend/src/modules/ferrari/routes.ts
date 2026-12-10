@@ -27,6 +27,8 @@ import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce,
 import { aggiornaRegola, componentiCommesse, tabellaOrdini, creaRegola, elencoRegole, eliminaRegola } from './ordini-regole.js';
 import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
+import { aggiornaRegolaPrezzo, confrontoPrezzi, creaRegolaPrezzo, elencoRegolePrezzo, eliminaRegolaPrezzo } from './prezzi.js';
+import { RegolaPrezzoSchema } from './prezzi-base.js';
 import { logger } from '../../lib/logger.js';
 import {
   cercaComponenti, copiaComponenti, eliminaComponente, elencoComponenti, risolviProposteComponenti, salvaComponente, suggerisciTermini,
@@ -154,6 +156,25 @@ ferrariRoutes.get('/ordini-componenti', requireModule(VISTA), async (c) => {
   const lista = (c.req.query('commesse') ?? '').split(',').map(x => x.trim().slice(0, 30)).filter(Boolean);
   if (lista.length > MAX_COMMESSE_STATO) throw new HTTPException(400, { message: `Al massimo ${MAX_COMMESSE_STATO} commesse` });
   return c.json({ commesse: await componentiCommesse(lista) });
+});
+
+// Prezzi (prova): regole di prezzo e confronto con la fatturazione attuale. Non modifica la fatturazione. Permesso 'fatturazione' (i prezzi non
+// si vedono con il solo permesso delle schede).
+ferrariRoutes.get('/prezzi/regole', requireModule('fatturazione'), async (c) => c.json({ regole: await elencoRegolePrezzo() }));
+ferrariRoutes.post('/prezzi/regole', requireManage('fatturazione'), async (c) =>
+  c.json({ id: await creaRegolaPrezzo(utente(c), await parseBody(c, RegolaPrezzoSchema)) }));
+ferrariRoutes.put('/prezzi/regole/:id', requireManage('fatturazione'), async (c) => {
+  await aggiornaRegolaPrezzo(utente(c), parseId(c.req.param('id')), await parseBody(c, RegolaPrezzoSchema));
+  return c.json({ ok: true });
+});
+ferrariRoutes.delete('/prezzi/regole/:id', requireManage('fatturazione'), async (c) => { await eliminaRegolaPrezzo(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
+ferrariRoutes.get('/prezzi/confronto', requireModule('fatturazione'), async (c) => {
+  const q = z.object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    commessa: z.string().max(30).optional(), solo: z.enum(['diverse', 'tutte']).optional(),
+  }).safeParse(c.req.query());
+  if (!q.success) throw new HTTPException(400, { message: 'Filtri non validi (date AAAA-MM-GG)' });
+  return c.json(await confrontoPrezzi(q.data));
 });
 
 ferrariRoutes.get('/cartella', requireModule(VISTA), async (c) =>
