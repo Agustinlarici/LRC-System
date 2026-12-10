@@ -55,10 +55,13 @@ export async function registraContratto(
       AND (orig_inizio = ${r.inizio}::date OR data_inizio = ${r.inizio}::date)
     LIMIT 1`;
   if (bloccato) return false;
-  // Contratto eliminato a mano: la fonte non lo ricrea (stesso inizio, attuale o d'origine)
+  // Contratto eliminato a mano: la fonte non lo ricrea. Stesso inizio e stessa fine (attuali o d'origine, se
+  // erano state corrette); una fine vuota da una delle due parti = contratto aperto poi chiuso dalla fonte.
   const [eliminato] = await tx<{ id: number }[]>`
     SELECT id FROM hr_contract_eliminato
-    WHERE employee_id = ${employeeId} AND (orig_inizio = ${r.inizio}::date OR data_inizio = ${r.inizio}::date)
+    WHERE employee_id = ${employeeId}
+      AND ((orig_inizio = ${r.inizio}::date AND (orig_fine IS NULL OR ${r.fine}::date IS NULL OR orig_fine = ${r.fine}::date))
+        OR (data_inizio = ${r.inizio}::date AND (data_fine IS NULL OR ${r.fine}::date IS NULL OR data_fine = ${r.fine}::date)))
     LIMIT 1`;
   if (eliminato) return false;
   let chiuso = false;
@@ -430,7 +433,7 @@ hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
 
 // Eliminazione di un contratto (es. registrato per errore). Toglie anche gli eventi della timeline creati
 // da quel contratto (assunzione/fine contratto), se nessun altro contratto li usa, così «Ricostruisci eventi»
-// non li fa riapparire. Le date si salvano in hr_contract_eliminato: import interinali e sync Osti
+// non li fa riapparire. Inizio e fine (anche d'origine) si salvano in hr_contract_eliminato: import interinali e sync Osti
 // (entrambi via registraContratto) non ricreano il contratto.
 hrContractRoutes.delete('/:id', requireManage('hr'), async (c) => {
   const id = parseInt(c.req.param('id') ?? '', 10);
@@ -438,14 +441,15 @@ hrContractRoutes.delete('/:id', requireManage('hr'), async (c) => {
   const user = c.get('user');
 
   const out = await db.begin(async (tx) => {
-    const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; tipo: string | null; orig_inizio: string | null }[]>`
+    const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; tipo: string | null; orig_inizio: string | null; orig_fine: string | null; modificato: boolean }[]>`
       DELETE FROM hr_employee_contract WHERE id = ${id}
-      RETURNING employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, tipo, orig_inizio::text AS orig_inizio`;
+      RETURNING employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, tipo, orig_inizio::text AS orig_inizio, orig_fine::text AS orig_fine, modificato`;
     if (!old) throw new HTTPException(404, { message: 'Contratto non trovato' });
     // Si ricordano le date: import CSV e sync Osti non lo ricreano (come per i contratti modificati)
     await tx`
-      INSERT INTO hr_contract_eliminato (employee_id, data_inizio, orig_inizio, data_fine)
-      VALUES (${old.employee_id}, ${old.data_inizio}::date, ${(old.orig_inizio ?? old.data_inizio)}::date, ${old.data_fine}::date)`;
+      INSERT INTO hr_contract_eliminato (employee_id, data_inizio, data_fine, orig_inizio, orig_fine)
+      VALUES (${old.employee_id}, ${old.data_inizio}::date, ${old.data_fine}::date,
+              ${(old.modificato ? old.orig_inizio : null) ?? old.data_inizio}::date, ${old.modificato ? old.orig_fine : old.data_fine}::date)`;
     await tx`
       DELETE FROM hr_employee_event
       WHERE employee_id = ${old.employee_id} AND event_type = 'assunzione' AND event_date = ${old.data_inizio}::date
