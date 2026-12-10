@@ -203,7 +203,7 @@ export interface WebthronEvent {
   commessa:         string | null;
   esito_delibera:   string | null;
   data_inserimento: Date;
-  nuova_commessa?:   string | null;   // campo 174, com'è in iKnow (anche 'XXXXXX'); vedi pulisciNuovaCommessa
+  nuova_commessa?:   string | null;   // campo 174, com'è in iKnow (anche 'XXXXXX'); vuoto = null
   // Campi extra (opzionali: le righe lette dallo storico locale prima della migrazione 0087 non li hanno)
   versione?:         string | null;   // campo 44
   operatore?:        string | null;   // campo 21
@@ -213,9 +213,8 @@ export interface WebthronEvent {
 }
 
 /**
- * «Nuova commessa» (campo 174): si copia com'è da iKnow, anche 'XXXXXX' (= nessun cambio). Si toglie solo
- * lo spazio e il vuoto diventa null. Quando vale davvero una commessa nuova lo decide il backend
- * (vedi NUOVA_VALIDA in pg-webthron-sync.ts).
+ * «Nuova commessa» (campo 174): si copia com'è da iKnow. 'XXXXXX' è una commessa come le altre e vale
+ * per tutto il seriale. Si toglie solo lo spazio e il vuoto diventa null (= nessuna commessa nuova).
  */
 export function pulisciNuovaCommessa(v: unknown): string | null {
   if (typeof v !== 'string') return null;

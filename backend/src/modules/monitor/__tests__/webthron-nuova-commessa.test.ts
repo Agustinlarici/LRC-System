@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { pulisciNuovaCommessa } from '../mysql-client.js';
 
 describe('pulisciNuovaCommessa', () => {
-  it("copia 'XXXXXX' com'è: è il valore di iKnow per «nessun cambio» e deve restare visibile nello storico", () => {
+  it("copia 'XXXXXX' com'è: è una commessa come le altre", () => {
     expect(pulisciNuovaCommessa('XXXXXX')).toBe('XXXXXX');
   });
 
