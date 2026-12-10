@@ -63,6 +63,14 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
     setReload(n => n + 1);
   }
 
+  async function remove(c: HrEmployeeContract) {
+    const periodo = `${fmtDate(c.data_inizio)} → ${c.data_fine ? fmtDate(c.data_fine) : 'indeterminato'}`;
+    if (!window.confirm(`Eliminare il contratto ${periodo}?\nL'azione non si può annullare.`)) return;
+    const res = await fetch(`${BACKEND}/api/hr/contracts/${c.id}`, { method: 'DELETE', credentials: 'include' });
+    if (!res.ok) { window.alert((await res.json().catch(() => ({}))).message ?? 'Eliminazione rifiutata'); return; }
+    setReload(n => n + 1);
+  }
+
   // Senza contratti registrati (personale diretto) la card non serve
   if (!items || items.length === 0) return null;
 
@@ -116,6 +124,7 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
                     {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-[11px] text-muted">Modificato</span>}
                     {ongoing && <StatusBadge tone="success">In corso</StatusBadge>}
                     {manage && <button type="button" onClick={() => openEdit(c)} className="text-xs text-accent-ink hover:underline">Modifica</button>}
+                    {manage && <button type="button" onClick={() => remove(c)} className="text-xs text-danger hover:underline">Elimina</button>}
                   </span></td>
               </tr>
             );
