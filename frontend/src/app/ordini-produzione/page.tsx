@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { iaApi, leggiRiprova, STATI_IN_CORSO, type StatoIa } from '@/lib/ferrari-ia';
+import type { StatoCartella } from '@/components/ferrari/InfoCartella';
 import { inviaFile } from '@/lib/ferrari';
 import Link from 'next/link';
 import { commesseApi, type TabellaCommesse } from '@/lib/ordini-produzione';
@@ -26,6 +29,11 @@ export default function CommessePage() {
   const [msg, setMsg] = useState('');
   const [occupato, setOccupato] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const [ia, setIa] = useState<StatoIa | null>(null);
+  const [cartella, setCartella] = useState<StatoCartella | null>(null);
+  const [riprova, setRiprova] = useState(false);              // modalita' prova (Impostazioni, Avanzate): un file gia' caricato si rimanda alla IA
+  const [trascina, setTrascina] = useState(false);
+  const trascinando = useRef(0);
 
   const carica = useCallback(async (mod: string, testo: string) => {
     try {
@@ -41,17 +49,74 @@ export default function CommessePage() {
     return () => clearTimeout(id);
   }, [modello, q, carica]);
 
-  async function carico(files: FileList | null) {
-    if (!files?.length) return;
+  useEffect(() => { setRiprova(leggiRiprova()); }, []);
+  const caricaCartella = useCallback(async () => {
+    try { setCartella(await api.get<StatoCartella>('/api/ferrari/cartella')); } catch { /* la cartella e' un di piu' */ }
+  }, []);
+  useEffect(() => { void caricaCartella(); }, [caricaCartella]);
+  // stato dell'analisi IA (pallino e contatore): si aggiorna ogni 10 secondi
+  useEffect(() => {
+    const leggi = () => { iaApi.stato().then(setIa).catch(() => {}); };
+    leggi();
+    const t = setInterval(leggi, 10_000);
+    return () => clearInterval(t);
+  }, []);
+  // mentre la cartella viene letta si controlla lo stato; a fine lettura la tabella si aggiorna da sola
+  const inCorso = !!cartella?.in_corso;
+  useEffect(() => {
+    if (!inCorso) return;
+    const t = setInterval(() => { void caricaCartella(); }, 2000);
+    return () => clearInterval(t);
+  }, [inCorso, caricaCartella]);
+  const ultimaLettura = cartella?.letture[0]?.id;
+  useEffect(() => { if (ultimaLettura) void carica(modello, q.trim()); }, [ultimaLettura]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Stesso caricamento di «Programma produzione (schede)»: stessa rotta, quindi stessa analisi con IA, stesse sigle ereditate, stessi controlli.
+  async function carico(files: File[]) {
+    if (!files.length) return;
     setOccupato(true); setMsg(''); setErrore(null);
     try {
-      const r = await inviaFile<{ risultati: { filename: string; errore?: string; duplicato?: boolean }[] }>('/api/ferrari/files', 'files', [...files]);
-      const errori = r.risultati.filter(x => x.errore);
-      const doppie = r.risultati.filter(x => x.duplicato).length;
-      setMsg(`${r.risultati.length - errori.length - doppie} schede caricate` + (doppie ? `, ${doppie} già presenti` : '') + (errori.length ? `, ${errori.length} con errore: ${errori.map(x => `${x.filename} (${x.errore})`).join('; ')}` : '.'));
+      const prova = leggiRiprova();                          // si rilegge al momento: la casella e' in un'altra pagina
+      const r = await inviaFile<{ risultati: { filename: string; stato?: string; duplicato?: boolean; motivo?: string; errore?: string; riprova?: string }[] }>(
+        `/api/ferrari/files${prova ? '?riprova=1' : ''}`, 'files', files);
+      const giaCaricata = (x: { riprova?: string }) => x.riprova === 'accodata' ? 'già caricata, rimandata alla IA'
+        : x.riprova === 'gia_in_corso' ? 'già caricata, analisi IA già in corso'
+        : x.riprova === 'ia_spenta' ? 'già caricata (IA spenta: niente da rimandare)'
+        : x.riprova === 'non_analizzabile' ? 'già caricata (versione sostituita: non si analizza)'
+        : 'già caricata';
+      setMsg(r.risultati.map(x => x.errore ? `${x.filename}: ${x.errore}` : x.stato === 'QUARANTENA' ? `${x.filename}: non è una scheda (${x.motivo})`
+        : x.duplicato ? `${x.filename}: ${giaCaricata(x)}` : `${x.filename}: caricata`).join(' · '));
       await carica(modello, q.trim());
     } catch (e) { setErrore((e as Error).message); } finally { setOccupato(false); if (file.current) file.current.value = ''; }
   }
+
+  async function leggiCartella() {
+    try { await api.post('/api/ferrari/cartella/leggi', {}); setErrore(null); await caricaCartella(); } catch (e) { setErrore((e as Error).message); }
+  }
+
+  // Un file lasciato per sbaglio fuori dall'area della pagina non deve farsi aprire dal browser
+  useEffect(() => {
+    if (!puoCaricare) return;
+    const blocca = (e: DragEvent) => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault(); };
+    window.addEventListener('dragover', blocca);
+    window.addEventListener('drop', blocca);
+    return () => { window.removeEventListener('dragover', blocca); window.removeEventListener('drop', blocca); };
+  }, [puoCaricare]);
+  const haFile = (e: React.DragEvent) => puoCaricare && Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  function rilascia(e: React.DragEvent) {
+    if (!haFile(e)) return;
+    e.preventDefault();
+    trascinando.current = 0;
+    setTrascina(false);
+    if (occupato) return;
+    const tutti = Array.from(e.dataTransfer.files);
+    const excel = tutti.filter(f => /\.(xls|xlsx)$/i.test(f.name));
+    if (excel.length === 0) { setErrore('Trascina file Excel (.xls o .xlsx)'); return; }
+    setErrore(null);
+    if (excel.length < tutti.length) setMsg(`${tutti.length - excel.length} file ignorati: non sono Excel`);
+    void carico(excel);
+  }
+  const inElaborazione = ia ? Object.entries(ia.contatori).filter(([k]) => STATI_IN_CORSO.includes(k)).reduce((a, [, n]) => a + n, 0) : 0;
 
   const righe = t?.righe ?? [];
   const termini = t?.termini ?? [];
@@ -59,14 +124,40 @@ export default function CommessePage() {
   const td = 'whitespace-nowrap px-3 py-2 align-top';
 
   return (
-    <div>
+    <div
+      onDragEnter={e => { if (haFile(e)) { e.preventDefault(); trascinando.current++; setTrascina(true); } }}
+      onDragOver={e => { if (haFile(e)) e.preventDefault(); }}
+      onDragLeave={e => { if (haFile(e) && --trascinando.current <= 0) { trascinando.current = 0; setTrascina(false); } }}
+      onDrop={rilascia}
+    >
+      {trascina && (
+        <div className="d-print-none pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-white/80 p-6" role="status" aria-live="polite">
+          <div className="rounded-card border-2 border-dashed border-accent bg-white px-10 py-8 text-center shadow-float">
+            <p className="text-base font-semibold text-ink">Rilascia i file Excel per caricarli</p>
+            <p className="mt-1 text-sm text-muted">.xls o .xlsx{riprova ? ' · i file già caricati vengono rimandati alla IA' : ''}</p>
+          </div>
+        </div>
+      )}
       <PageHeader
         title="Ordini produzione"
         description="Commesse: schede lette e stato degli ordini"
-        actions={puoCaricare && (
+        actions={(
           <>
-            <input ref={file} type="file" multiple accept=".xls,.xlsx" className="hidden" onChange={e => void carico(e.target.files)} />
-            <button className="btn-primary" disabled={occupato} onClick={() => file.current?.click()}>{occupato ? 'Carico…' : 'Carica schede Excel'}</button>
+            <Link href="/ferrari/elaborazione" className="btn-secondary" title={ia ? (ia.config.attiva ? (ia.connessione.stato === 'non_raggiungibile' ? 'PC IA non raggiungibile' : 'Analisi con IA accesa') : 'Analisi con IA spenta') : undefined}>
+              <span className={`mr-2 inline-block h-2 w-2 rounded-full ${!ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-amber-500' : 'bg-green-600'}`} aria-hidden />
+              Elaborazione
+              {inElaborazione > 0 && <span className="ml-2 rounded-full bg-accent px-1.5 text-[11px] font-bold leading-4 text-white">{inElaborazione}</span>}
+            </Link>
+            {puoCaricare && <Link href="/ferrari/impostazioni" className="btn-secondary" title="Sigle da decidere, revisione e modifiche dalla PC IA (finché i due sistemi convivono)">Revisione e impostazioni</Link>}
+            {puoCaricare && cartella?.config.percorso && (
+              <button className="btn-secondary" disabled={inCorso} title={`Legge ${cartella.config.percorso}`} onClick={() => void leggiCartella()}>{inCorso ? 'Lettura cartella…' : 'Leggi cartella'}</button>
+            )}
+            {puoCaricare && (
+              <>
+                <input ref={file} type="file" multiple accept=".xls,.xlsx" className="hidden" onChange={e => void carico(Array.from(e.target.files ?? []))} />
+                <button className="btn-primary" disabled={occupato} onClick={() => file.current?.click()}>{occupato ? 'Carico…' : 'Carica schede Excel'}</button>
+              </>
+            )}
           </>
         )}
       />
