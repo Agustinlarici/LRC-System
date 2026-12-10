@@ -263,10 +263,14 @@ const BULK_ROW_LIMIT = 150_000;
 // 'versione' (44) e 'colore' (28) sono liste (id → testo in ikExtraTab);
 // 'operatore' (21) e 'protocollo_cesta' (554) sono testo libero.
 
+/** Esito di una lettura a giorni interi: `troncato` = una rebanadina è arrivata al limite di righe e mancano dati. */
+export interface LetturaEsito { troncato: boolean }
+
 export async function queryWebthronEvents(
   prodCombos:   LineaCombo[],
   deliberaFasi: string[],
   dateFilter:   DateFilter,
+  esito?:       LetturaEsito,
 ): Promise<WebthronEvent[]> {
   if (prodCombos.length === 0) return [];
 
@@ -431,6 +435,7 @@ export async function queryWebthronEvents(
         return [...await readSlice(halves[0]), ...await readSlice(halves[1])];
       }
       logger.warn(`[WebThron] Rebanadina ${slice.from} → ${slice.to} al limite di ${limit} righe: dati troncati`);
+      if (esito) esito.troncato = true;
     }
     return rows;
   };
