@@ -29,8 +29,8 @@ const importSchema = z.object({
     data_fine:   z.string().optional().nullable(),
   })).max(20000),
   // Scelta dell'utente per chi non è in anagrafica, per chiave persona: 'new' = crea scheda,
-  // 'skip' = non importare, numero = collega a quella scheda. Senza scelta non si fa nulla.
-  decisions: z.record(z.string(), z.union([z.literal('new'), z.literal('skip'), z.number().int()])).default({}),
+  // 'skip' = non importare più (si ricorda), 'later' = in sospeso (riappare al prossimo import), numero = collega a quella scheda. Senza scelta non si fa nulla.
+  decisions: z.record(z.string(), z.union([z.literal('new'), z.literal('skip'), z.literal('later'), z.number().int()])).default({}),
   // dry_run: calcola l'esito e annulla tutto (nessuna scrittura)
   dry_run: z.boolean().default(false),
 });
@@ -134,6 +134,7 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
   const today = new Date().toISOString().slice(0, 10);
   const issues: Issue[] = [];
   let skipped = 0;
+  let ignoredCount = 0, laterCount = 0, laterContracts = 0;
 
   // Righe valide
   const valid: { matricola: string | null; cognome: string; nome: string; qualifica: string | null; inizio: string; fine: string | null }[] = [];
@@ -184,6 +185,7 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
       for (const n of `${e.nome_osti ?? ''}|${e.nome_teamsystem ?? ''}`.split('|')) if (n.trim()) addKey(sortedKey(n), e);
     };
     employees.forEach(indexPerson);
+    const ignored = new Set((await tx<{ chiave: string }[]>`SELECT chiave FROM hr_contract_ignored`).map(x => x.chiave));
     allEmployees = employees.map(e => ({ id: e.id, label: `${e.cognome} ${e.nome}` })).sort((a, b) => a.label.localeCompare(b.label));
 
     // Persona della riga: stesse parole (in qualsiasi ordine); altrimenti nome troncato da una parte o dall'altra
@@ -258,10 +260,16 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
         }
       } else {
         if (decision !== 'new') {
+          // «Non importare più» scelto in un import precedente: non si ripropone
+          if (decision === undefined && ignored.has(key)) { skipped += list.length; ignoredCount++; continue; }
+          if (decision === 'skip' && !dry_run) {
+            await tx`INSERT INTO hr_contract_ignored (chiave, nome) VALUES (${key}, ${label.slice(0, 200)}) ON CONFLICT (chiave) DO NOTHING`;
+          }
           // Senza scelta (o "non importare"): si propone all'utente con i suggerimenti, nessuna scrittura
           skipped += list.length;
           const sug = suggest(canon);
-          if (decision === undefined) newPeople.push({ key, name: label, contracts: list.length, suggestions: sug.list, best: sug.best });
+          if (decision === undefined || decision === 'later') newPeople.push({ key, name: label, contracts: list.length, suggestions: sug.list, best: sug.best });
+          if (decision === 'later') { laterCount++; laterContracts += list.length; continue; }
           issues.push({ type: 'Non in anagrafica', name: label, note: `${list.length} contratti non importati${sug.list.length ? ` · simile a: ${sug.list.map(x => x.label).join('; ')}` : ''}` });
           continue;
         }
@@ -293,16 +301,25 @@ hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
         else duplicates++;
       }
     }
+    if (laterCount) issues.push({ type: 'In sospeso', name: `${laterCount} persone`, note: `${laterContracts} contratti non importati: ricompaiono al prossimo import` });
     if (dry_run) throw new DryRun();
     return { created, linked, contracts, duplicates };
   });
   } catch (err) {
     if (!(err instanceof DryRun)) throw err;
-    return c.json({ dry_run: true, new_people: newPeople, employees: allEmployees, skipped, issues });
+    return c.json({ dry_run: true, new_people: newPeople, employees: allEmployees, ignored_count: ignoredCount, skipped, issues });
   }
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.import', entity: 'hr_employee_contract', details: result });
-  return c.json({ ...result, skipped, issues, new_people: newPeople });
+  return c.json({ ...result, skipped, ignored_count: ignoredCount, issues, new_people: newPeople });
+});
+
+// Svuota l'elenco delle persone «Non importare più»: al prossimo import ricompaiono
+hrContractRoutes.delete('/ignored', requireManage('hr'), async (c) => {
+  const user = c.get('user');
+  const rows = await db`DELETE FROM hr_contract_ignored RETURNING chiave`;
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.ignored_reset', entity: 'hr_contract_ignored', details: { count: rows.length } });
+  return c.json({ ripristinate: rows.length });
 });
 
 // Contratti di una persona già abbinata (import elenco Osti: più righe di Osti per la stessa persona =
