@@ -877,6 +877,8 @@ export default function DipendentiPage() {
               <h2 className="text-base font-medium">{missingAsk.length} persone del CSV non trovate in anagrafica</h2>
               <p className="text-sm text-muted mt-1">Per ognuna scegli: collegarla a una scheda simile già presente (il nome Team System resta salvato e la volta dopo si abbina da solo), crearne una nuova o non importare i suoi contratti.</p>
             </div>
+            {/* Un solo elenco condiviso da tutte le righe: ripeterlo per ogni riga (1000 × 1000 opzioni) blocca il browser */}
+            <datalist id="hr-missing-employees">{missingEmployees.map(x => <option key={x.id} value={x.label} />)}</datalist>
             <div className="overflow-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-stone-50 text-left text-xs font-medium text-muted uppercase tracking-wide">
@@ -905,10 +907,20 @@ export default function DipendentiPage() {
                             <option value="skip">Non è nessuno / non l'abbiamo (non importare)</option>
                             <option value="new">Crea nuova scheda interinale</option>
                           </optgroup>
-                          <optgroup label="Collega a un'altra persona">
-                            {missingEmployees.filter(x => !m.suggestions.some(s => s.id === x.id)).map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
-                          </optgroup>
+                          {/* Persona scelta con la ricerca (non tra i suggeriti): serve l'opzione perché il select la mostri */}
+                          {typeof missingChoice[m.key] === 'number' && !m.suggestions.some(x => x.id === missingChoice[m.key]) && (
+                            <option value={String(missingChoice[m.key])}>Collega a: {missingEmployees.find(x => x.id === missingChoice[m.key])?.label}</option>
+                          )}
                         </select>
+                        <input
+                          list="hr-missing-employees"
+                          className="input text-xs w-full mt-1"
+                          placeholder="Cerca un'altra persona…"
+                          onChange={e => {
+                            const hit = missingEmployees.find(x => x.label === e.target.value);
+                            if (hit) { setMissingChoice(c => ({ ...c, [m.key]: hit.id })); e.target.value = ''; }
+                          }}
+                        />
                       </td>
                     </tr>
                   ))}
