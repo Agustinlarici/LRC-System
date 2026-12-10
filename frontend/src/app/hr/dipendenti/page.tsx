@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { MultiSelectDropdown } from '@/components/ui/MultiSelectDropdown';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -97,6 +98,9 @@ function parseItalianDate(s: string | undefined): string | null {
 // aaaa-mm-gg (anche con l'ora in coda) → gg-mm-aaaa per la tabella; vuoto → «—»
 const dmy = (d: string | null | undefined) => d ? d.slice(0, 10).split('-').reverse().join('-') : '—';
 
+// Evidenzia il menu a scelta multipla quando ha un filtro attivo (come i campi singoli)
+const hl = (sel: string[]) => (sel.length ? '[&>button]:!border-accent [&>button]:ring-2 [&>button]:ring-accent/40' : '');
+
 export default function DipendentiPage() {
   const router = useRouter();
   const { canManage } = useAuth();
@@ -110,19 +114,19 @@ export default function DipendentiPage() {
   const [loading,      setLoading]      = useState(true);
   const [fNominativo, setFNominativo] = useState('');
   const [fMatricola, setFMatricola] = useState('');
-  const [fMansione, setFMansione] = useState('');
-  const [fResp, setFResp] = useState('');
-  const [fSesso, setFSesso] = useState('');
-  const [fCategoria, setFCategoria] = useState('');
-  const [fNazionalita, setFNazionalita] = useState('');
-  const [fTipoNaz, setFTipoNaz] = useState('');
-  const [fLivello, setFLivello] = useState('');
-  const [fTipoContratto, setFTipoContratto] = useState('');
-  const [funzioneFilter, setFunzioneFilter] = useState('');
-  const [repartoFilter, setRepartoFilter] = useState<number | ''>('');
-  const [plantFilter, setPlantFilter] = useState<number | ''>('');
-  const [societaFilter, setSocietaFilter] = useState<number | ''>('');
-  const [tagFilter, setTagFilter] = useState<number | ''>('');
+  const [fMansione, setFMansione] = useState<string[]>([]);
+  const [fResp, setFResp] = useState<string[]>([]);
+  const [fSesso, setFSesso] = useState<string[]>([]);
+  const [fCategoria, setFCategoria] = useState<string[]>([]);
+  const [fNazionalita, setFNazionalita] = useState<string[]>([]);
+  const [fTipoNaz, setFTipoNaz] = useState<string[]>([]);
+  const [fLivello, setFLivello] = useState<string[]>([]);
+  const [fTipoContratto, setFTipoContratto] = useState<string[]>([]);
+  const [funzioneFilter, setFunzioneFilter] = useState<string[]>([]);
+  const [repartoFilter, setRepartoFilter] = useState<string[]>([]);
+  const [plantFilter, setPlantFilter] = useState<string[]>([]);
+  const [societaFilter, setSocietaFilter] = useState<string[]>([]);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [inProvaFilter, setInProvaFilter] = useState<'' | 'si' | 'no'>('');
   const [avvisoFilter, setAvvisoFilter] = useState<'' | 'si' | 'no'>('');
   // Filtri delle altre colonne: testo (contiene), elenco (valore esatto) e intervalli di date (dal / al)
@@ -135,15 +139,15 @@ export default function DipendentiPage() {
   const [fCap, setFCap] = useState('');
   const [fNomeOsti, setFNomeOsti] = useState('');
   const [fOstiSync, setFOstiSync] = useState<'' | 'si' | 'no'>('');   // abbinato a Osti (ha il Nome Osti) o no
-  const [fProv, setFProv] = useState('');
-  const [fGruppo, setFGruppo] = useState('');
+  const [fProv, setFProv] = useState<string[]>([]);
+  const [fGruppo, setFGruppo] = useState<string[]>([]);
   const [fNascitaDa, setFNascitaDa] = useState('');
   const [fNascitaA, setFNascitaA] = useState('');
   const [fAssunzioneDa, setFAssunzioneDa] = useState('');
   const [fAssunzioneA, setFAssunzioneA] = useState('');
   const [fCessazioneDa, setFCessazioneDa] = useState('');
   const [fCessazioneA, setFCessazioneA] = useState('');
-  const [statoFilter,   setStatoFilter]   = useState<string>('attivo');
+  const [statoFilter,   setStatoFilter]   = useState<string[]>(['attivo']);
   const [showFilters,   setShowFilters]   = useState(true);
   const [showNew,       setShowNew]       = useState(false);
   const [showTags,      setShowTags]      = useState(false);
@@ -257,16 +261,16 @@ export default function DipendentiPage() {
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
   const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv, fGruppo, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
-  const hasFilters = !!(fNominativo || fMatricola || fMansione || fResp || fSesso || fCategoria
-    || fNazionalita || fTipoNaz || fLivello || fTipoContratto || funzioneFilter || repartoFilter || plantFilter
-    || societaFilter || tagFilter || inProvaFilter || avvisoFilter || statoFilter !== 'attivo'
+  const hasFilters = !!(fNominativo || fMatricola || fMansione.length || fResp.length || fSesso.length || fCategoria.length
+    || fNazionalita.length || fTipoNaz.length || fLivello.length || fTipoContratto.length || funzioneFilter.length || repartoFilter.length || plantFilter.length
+    || societaFilter.length || tagFilter.length || inProvaFilter || avvisoFilter || !(statoFilter.length === 1 && statoFilter[0] === 'attivo')
     || extraCount > 0);
   function resetFilters() {
-    setFNominativo(''); setFMatricola(''); setFMansione(''); setFResp('');
-    setFSesso(''); setFCategoria(''); setFNazionalita(''); setFTipoNaz(''); setFLivello(''); setFTipoContratto('');
-    setFunzioneFilter(''); setRepartoFilter(''); setPlantFilter(''); setSocietaFilter('');
-    setTagFilter(''); setInProvaFilter(''); setAvvisoFilter(''); setStatoFilter('attivo');
-    setFMese(''); setFGiorno(''); setFEmail(''); setFIndirizzo(''); setFCitta(''); setFCap(''); setFNomeOsti(''); setFOstiSync(''); setFProv(''); setFGruppo('');
+    setFNominativo(''); setFMatricola(''); setFMansione([]); setFResp([]);
+    setFSesso([]); setFCategoria([]); setFNazionalita([]); setFTipoNaz([]); setFLivello([]); setFTipoContratto([]);
+    setFunzioneFilter([]); setRepartoFilter([]); setPlantFilter([]); setSocietaFilter([]);
+    setTagFilter([]); setInProvaFilter(''); setAvvisoFilter(''); setStatoFilter(['attivo']);
+    setFMese(''); setFGiorno(''); setFEmail(''); setFIndirizzo(''); setFCitta(''); setFCap(''); setFNomeOsti(''); setFOstiSync(''); setFProv([]); setFGruppo([]);
     setFNascitaDa(''); setFNascitaA(''); setFAssunzioneDa(''); setFAssunzioneA(''); setFCessazioneDa(''); setFCessazioneA('');
   }
   // `skip` esclude un filtro dal confronto: serve a calcolare le opzioni di quel menu
@@ -275,6 +279,8 @@ export default function DipendentiPage() {
     | 'mansione' | 'livello' | 'resp' | 'tipoContratto' | 'tag' | 'inProva' | 'avviso' | 'stato' | 'prov' | 'gruppo';
   const matches = (e: HrEmployee, skip?: FilterKey) => {
     const has = (v: string | null | undefined, q: string) => !q.trim() || (v ?? '').toLowerCase().includes(q.trim().toLowerCase());
+    // Filtro a scelta multipla: lista vuota = nessun filtro, altrimenti il valore deve essere tra quelli scelti
+    const sel = (list: string[], v: string | number | null | undefined) => list.length === 0 || list.includes(v == null ? '' : String(v));
     const inRange = (v: string | null | undefined, da: string, a: string) =>
       (!da && !a) || (!!v && (!da || v.slice(0, 10) >= da) && (!a || v.slice(0, 10) <= a));
     // Nome e cognome in un solo filtro: ogni parola digitata deve comparire, in qualunque ordine
@@ -283,30 +289,30 @@ export default function DipendentiPage() {
       && has(e.matricola, fMatricola)
       && has(e.email, fEmail) && has(e.indirizzo, fIndirizzo) && has(e.citta, fCitta) && has(e.cap, fCap) && has(e.nome_osti, fNomeOsti)
       && (!fOstiSync || (fOstiSync === 'si') === !!e.nome_osti)
-      && (skip === 'prov' || !fProv || (e.provincia ?? '') === fProv)
-      && (skip === 'gruppo' || !fGruppo || (e.gruppo_orario ?? '') === fGruppo)
+      && (skip === 'prov' || sel(fProv, e.provincia))
+      && (skip === 'gruppo' || sel(fGruppo, e.gruppo_orario))
       && inRange(e.data_nascita, fNascitaDa, fNascitaA)
       && ((!fMese && !fGiorno) || (!!e.data_nascita
         && (!fMese || Number(e.data_nascita.slice(5, 7)) === Number(fMese))
         && (!fGiorno || Number(e.data_nascita.slice(8, 10)) === Number(fGiorno))))
       && inRange(e.data_assunzione, fAssunzioneDa, fAssunzioneA)
       && inRange(e.data_cessazione, fCessazioneDa, fCessazioneA)
-      && (skip === 'mansione' || !fMansione || e.mansione === fMansione)
-      && (skip === 'resp' || !fResp || e.capo_nome === fResp)
-      && (skip === 'nazionalita' || !fNazionalita || e.nazionalita === fNazionalita)
-      && (skip === 'tipoNaz' || !fTipoNaz || e.tipo_nazionalita === fTipoNaz)
-      && (skip === 'livello' || !fLivello || e.livello === fLivello)
-      && (skip === 'sesso' || !fSesso || e.sesso === fSesso)
-      && (skip === 'categoria' || !fCategoria || e.categoria === fCategoria)
-      && (skip === 'tipoContratto' || !fTipoContratto || e.tipo_contratto === fTipoContratto)
-      && (skip === 'plant' || !plantFilter || (e.plant_ids ?? []).includes(Number(plantFilter)))
-      && (skip === 'societa' || !societaFilter || e.contract_company_id === Number(societaFilter))
-      && (skip === 'tag' || !tagFilter || e.tag_id === Number(tagFilter))
+      && (skip === 'mansione' || sel(fMansione, e.mansione))
+      && (skip === 'resp' || sel(fResp, e.capo_nome))
+      && (skip === 'nazionalita' || sel(fNazionalita, e.nazionalita))
+      && (skip === 'tipoNaz' || sel(fTipoNaz, e.tipo_nazionalita))
+      && (skip === 'livello' || sel(fLivello, e.livello))
+      && (skip === 'sesso' || sel(fSesso, e.sesso))
+      && (skip === 'categoria' || sel(fCategoria, e.categoria))
+      && (skip === 'tipoContratto' || sel(fTipoContratto, e.tipo_contratto))
+      && (skip === 'plant' || !plantFilter.length || (e.plant_ids ?? []).some(id => plantFilter.includes(String(id))))
+      && (skip === 'societa' || sel(societaFilter, e.contract_company_id))
+      && (skip === 'tag' || sel(tagFilter, e.tag_id))
       && (skip === 'inProva' || !inProvaFilter || (inProvaFilter === 'si' ? e.in_prova : !e.in_prova))
       && (skip === 'avviso' || !avvisoFilter || (avvisoFilter === 'si' ? !!e.import_warning : !e.import_warning))
-      && (skip === 'funzione' || !funzioneFilter || (e.funzione_aziendale ?? '') === funzioneFilter)
-      && (skip === 'reparto' || !repartoFilter || e.reparto_id === Number(repartoFilter))
-      && (skip === 'stato' || !statoFilter || e.stato === statoFilter);
+      && (skip === 'funzione' || sel(funzioneFilter, e.funzione_aziendale))
+      && (skip === 'reparto' || sel(repartoFilter, e.reparto_id))
+      && (skip === 'stato' || sel(statoFilter, e.stato));
   };
   const visible = employees.filter(e => matches(e));
   // Finestra di righe da disegnare (vedi ROW_H)
@@ -316,8 +322,8 @@ export default function DipendentiPage() {
   // Opzioni di ogni menu: solo quelle con almeno un dipendente tra gli altri filtri attivi
   // (il valore già selezionato resta sempre, così si può togliere).
   const pool = (skip: FilterKey) => employees.filter(e => matches(e, skip));
-  const distinctOf = (list: HrEmployee[], pick: (e: HrEmployee) => string | null | undefined, selected: string) =>
-    Array.from(new Set([...list.map(pick).filter((v): v is string => !!v), ...(selected ? [selected] : [])])).sort((a, b) => a.localeCompare(b));
+  const distinctOf = (list: HrEmployee[], pick: (e: HrEmployee) => string | null | undefined, selected: string[]) =>
+    Array.from(new Set([...list.map(pick).filter((v): v is string => !!v), ...selected])).sort((a, b) => a.localeCompare(b));
   const categorie = distinctOf(pool('categoria'), e => e.categoria, fCategoria);
   const province = distinctOf(pool('prov'), e => e.provincia, fProv);
   const gruppiOrari = distinctOf(pool('gruppo'), e => e.gruppo_orario, fGruppo);
@@ -329,19 +335,19 @@ export default function DipendentiPage() {
   const tipiContratto = distinctOf(pool('tipoContratto'), e => e.tipo_contratto, fTipoContratto);
   const sessoDisponibili = new Set(pool('sesso').map(e => e.sesso));
   const societaDisponibili = new Set(pool('societa').map(e => e.contract_company_id));
-  const companiesShown = companies.filter(c => societaDisponibili.has(c.id) || c.id === Number(societaFilter));
+  const companiesShown = companies.filter(c => societaDisponibili.has(c.id) || societaFilter.includes(String(c.id)));
   const repartiDisponibili = new Set(pool('reparto').map(e => e.reparto_id));
-  const departmentsShown = departments.filter(d => repartiDisponibili.has(d.id) || d.id === Number(repartoFilter));
+  const departmentsShown = departments.filter(d => repartiDisponibili.has(d.id) || repartoFilter.includes(String(d.id)));
   const plantDisponibili = new Set(pool('plant').flatMap(e => e.plant_ids ?? []));
-  const plantsShown = plants.filter(p => plantDisponibili.has(p.id) || p.id === Number(plantFilter));
+  const plantsShown = plants.filter(p => plantDisponibili.has(p.id) || plantFilter.includes(String(p.id)));
   const tagDisponibili = new Set(pool('tag').map(e => e.tag_id));
-  const tagsShown = tags.filter(t => tagDisponibili.has(t.id) || t.id === Number(tagFilter));
+  const tagsShown = tags.filter(t => tagDisponibili.has(t.id) || tagFilter.includes(String(t.id)));
   const provaPool = pool('inProva');
   const provaSi = provaPool.some(e => e.in_prova), provaNo = provaPool.some(e => !e.in_prova);
   const avvisoPool = pool('avviso');
   const avvisoSi = avvisoPool.some(e => e.import_warning), avvisoNo = avvisoPool.some(e => !e.import_warning);
   const statiDisponibili = new Set(pool('stato').map(e => e.stato));
-  const statiShown = STATO_FILTER_OPTIONS.filter(o => statiDisponibili.has(o.value as HrEmployee['stato']) || o.value === statoFilter);
+  const statiShown = STATO_FILTER_OPTIONS.filter(o => statiDisponibili.has(o.value as HrEmployee['stato']) || statoFilter.includes(o.value));
 
   function exportExcel() {
     const rows = visible.map(e => ({
@@ -977,59 +983,19 @@ export default function DipendentiPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 px-4 py-3">
           <input value={fNominativo} onChange={e => setFNominativo(e.target.value)} placeholder="Nome e cognome" className={`input text-sm min-w-0 ${fNominativo ? '!border-accent ring-2 ring-accent/40' : ''}`} />
           <input value={fMatricola} onChange={e => setFMatricola(e.target.value)} placeholder="Matricola" className={`input text-sm min-w-0 ${fMatricola ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-          <select value={fSesso} onChange={e => setFSesso(e.target.value)} className={`input text-sm min-w-0 ${fSesso ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Sesso</option>
-            {(sessoDisponibili.has('M') || fSesso === 'M') && <option value="M" className="text-ink-900">M</option>}
-            {(sessoDisponibili.has('F') || fSesso === 'F') && <option value="F" className="text-ink-900">F</option>}
-          </select>
-          <select value={fCategoria} onChange={e => setFCategoria(e.target.value)} className={`input text-sm min-w-0 ${fCategoria ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Categoria</option>
-            {categorie.map(c => <option key={c} value={c} className="text-ink-900">{c}</option>)}
-          </select>
-          <select value={societaFilter} onChange={e => setSocietaFilter(e.target.value ? Number(e.target.value) : '')} className={`input text-sm min-w-0 ${societaFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Società contratto</option>
-            {companiesShown.map(c => <option key={c.id} value={c.id} className="text-ink-900">{c.name}</option>)}
-          </select>
-          <select value={fNazionalita} onChange={e => setFNazionalita(e.target.value)} className={`input text-sm min-w-0 ${fNazionalita ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Nazionalità</option>
-            {nazionalita.map(v => <option key={v} value={v} className="text-ink-900">{v.toUpperCase()}</option>)}
-          </select>
-          <select value={fTipoNaz} onChange={e => setFTipoNaz(e.target.value)} className={`input text-sm min-w-0 ${fTipoNaz ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Extra UE / Italia</option>
-            {['ITALIANO', 'UE', 'EXTRA UE'].map(v => <option key={v} value={v} className="text-ink-900">{tipoNazLabel(v)}</option>)}
-          </select>
-          <select value={funzioneFilter} onChange={e => setFunzioneFilter(e.target.value)} className={`input text-sm min-w-0 ${funzioneFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Funzione</option>
-            {funzioni.map(f => <option key={f} value={f} className="text-ink-900">{f}</option>)}
-          </select>
-          <select value={repartoFilter} onChange={e => setRepartoFilter(e.target.value ? Number(e.target.value) : '')} className={`input text-sm min-w-0 ${repartoFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Reparto</option>
-            {departmentsShown.map(d => <option key={d.id} value={d.id} className="text-ink-900">{d.name}</option>)}
-          </select>
-          <select value={plantFilter} onChange={e => setPlantFilter(e.target.value ? Number(e.target.value) : '')} className={`input text-sm min-w-0 ${plantFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Plant</option>
-            {plantsShown.map(p => <option key={p.id} value={p.id} className="text-ink-900">{p.name}</option>)}
-          </select>
-          <select value={fMansione} onChange={e => setFMansione(e.target.value)} className={`input text-sm min-w-0 ${fMansione ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Mansione</option>
-            {mansioni.map(v => <option key={v} value={v} className="text-ink-900">{v}</option>)}
-          </select>
-          <select value={fLivello} onChange={e => setFLivello(e.target.value)} className={`input text-sm min-w-0 ${fLivello ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Livello</option>
-            {livelli.map(v => <option key={v} value={v} className="text-ink-900">{v}</option>)}
-          </select>
-          <select value={fResp} onChange={e => setFResp(e.target.value)} className={`input text-sm min-w-0 ${fResp ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Responsabile</option>
-            {responsabili.map(v => <option key={v} value={v} className="text-ink-900">{v}</option>)}
-          </select>
-          <select value={fTipoContratto} onChange={e => setFTipoContratto(e.target.value)} className={`input text-sm min-w-0 ${fTipoContratto ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Tipo contratto</option>
-            {tipiContratto.map(t => <option key={t} value={t} className="text-ink-900">{t}</option>)}
-          </select>
-          <select value={tagFilter} onChange={e => setTagFilter(e.target.value ? Number(e.target.value) : '')} className={`input text-sm min-w-0 ${tagFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Etichetta</option>
-            {tagsShown.map(t => <option key={t.id} value={t.id} className="text-ink-900">{t.name}</option>)}
-          </select>
+          <MultiSelectDropdown options={['M', 'F'].filter(v => sessoDisponibili.has(v) || fSesso.includes(v)).map(v => ({ value: v, label: v }))} selected={fSesso} onChange={setFSesso} allLabel="Sesso" className={`w-full min-w-0 ${hl(fSesso)}`} />
+          <MultiSelectDropdown options={categorie.map(v => ({ value: v, label: v }))} selected={fCategoria} onChange={setFCategoria} allLabel="Categoria" className={`w-full min-w-0 ${hl(fCategoria)}`} />
+          <MultiSelectDropdown options={companiesShown.map(c => ({ value: String(c.id), label: c.name }))} selected={societaFilter} onChange={setSocietaFilter} allLabel="Società contratto" className={`w-full min-w-0 ${hl(societaFilter)}`} />
+          <MultiSelectDropdown options={nazionalita.map(v => ({ value: v, label: v.toUpperCase() }))} selected={fNazionalita} onChange={setFNazionalita} allLabel="Nazionalità" className={`w-full min-w-0 ${hl(fNazionalita)}`} />
+          <MultiSelectDropdown options={['ITALIANO', 'UE', 'EXTRA UE'].map(v => ({ value: v, label: tipoNazLabel(v) }))} selected={fTipoNaz} onChange={setFTipoNaz} allLabel="Extra UE / Italia" className={`w-full min-w-0 ${hl(fTipoNaz)}`} />
+          <MultiSelectDropdown options={funzioni.map(v => ({ value: v, label: v }))} selected={funzioneFilter} onChange={setFunzioneFilter} allLabel="Funzione" className={`w-full min-w-0 ${hl(funzioneFilter)}`} />
+          <MultiSelectDropdown options={departmentsShown.map(d => ({ value: String(d.id), label: d.name }))} selected={repartoFilter} onChange={setRepartoFilter} allLabel="Reparto" className={`w-full min-w-0 ${hl(repartoFilter)}`} />
+          <MultiSelectDropdown options={plantsShown.map(p => ({ value: String(p.id), label: p.name }))} selected={plantFilter} onChange={setPlantFilter} allLabel="Plant" className={`w-full min-w-0 ${hl(plantFilter)}`} />
+          <MultiSelectDropdown options={mansioni.map(v => ({ value: v, label: v }))} selected={fMansione} onChange={setFMansione} allLabel="Mansione" className={`w-full min-w-0 ${hl(fMansione)}`} />
+          <MultiSelectDropdown options={livelli.map(v => ({ value: v, label: v }))} selected={fLivello} onChange={setFLivello} allLabel="Livello" className={`w-full min-w-0 ${hl(fLivello)}`} />
+          <MultiSelectDropdown options={responsabili.map(v => ({ value: v, label: v }))} selected={fResp} onChange={setFResp} allLabel="Responsabile" className={`w-full min-w-0 ${hl(fResp)}`} />
+          <MultiSelectDropdown options={tipiContratto.map(v => ({ value: v, label: v }))} selected={fTipoContratto} onChange={setFTipoContratto} allLabel="Tipo contratto" className={`w-full min-w-0 ${hl(fTipoContratto)}`} />
+          <MultiSelectDropdown options={tagsShown.map(t => ({ value: String(t.id), label: t.name }))} selected={tagFilter} onChange={setTagFilter} allLabel="Etichetta" className={`w-full min-w-0 ${hl(tagFilter)}`} />
           <select value={inProvaFilter} onChange={e => setInProvaFilter(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${inProvaFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
             <option value="">In prova</option>
             {(provaSi || inProvaFilter === 'si') && <option value="si" className="text-ink-900">Sì</option>}
@@ -1040,24 +1006,15 @@ export default function DipendentiPage() {
             {(avvisoSi || avvisoFilter === 'si') && <option value="si" className="text-ink-900">Con errori</option>}
             {(avvisoNo || avvisoFilter === 'no') && <option value="no" className="text-ink-900">Senza errori</option>}
           </select>
-          <select value={statoFilter} onChange={e => setStatoFilter(e.target.value)} className={`input text-sm min-w-0 ${statoFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Stato</option>
-            {statiShown.map(o => <option key={o.value} value={o.value} className="text-ink-900">{o.label}</option>)}
-          </select>
+          <MultiSelectDropdown options={statiShown} selected={statoFilter} onChange={setStatoFilter} allLabel="Stato" className={`w-full min-w-0 ${hl(statoFilter)}`} />
           {showExtraFilters && (
             <>
               <input value={fEmail} onChange={e => setFEmail(e.target.value)} placeholder="Email" className={`input text-sm min-w-0 ${fEmail ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <input value={fIndirizzo} onChange={e => setFIndirizzo(e.target.value)} placeholder="Indirizzo" className={`input text-sm min-w-0 ${fIndirizzo ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <input value={fCitta} onChange={e => setFCitta(e.target.value)} placeholder="Città" className={`input text-sm min-w-0 ${fCitta ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-              <select value={fProv} onChange={e => setFProv(e.target.value)} className={`input text-sm min-w-0 ${fProv ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-                <option value="">Provincia</option>
-                {province.map(v => <option key={v} value={v} className="text-ink-900">{v}</option>)}
-              </select>
+              <MultiSelectDropdown options={province.map(v => ({ value: v, label: v }))} selected={fProv} onChange={setFProv} allLabel="Provincia" className={`w-full min-w-0 ${hl(fProv)}`} />
               <input value={fCap} onChange={e => setFCap(e.target.value)} placeholder="CAP" className={`input text-sm min-w-0 ${fCap ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-              <select value={fGruppo} onChange={e => setFGruppo(e.target.value)} className={`input text-sm min-w-0 ${fGruppo ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-                <option value="">Gruppo orario</option>
-                {gruppiOrari.map(v => <option key={v} value={v} className="text-ink-900">{v}</option>)}
-              </select>
+              <MultiSelectDropdown options={gruppiOrari.map(v => ({ value: v, label: v }))} selected={fGruppo} onChange={setFGruppo} allLabel="Gruppo orario" className={`w-full min-w-0 ${hl(fGruppo)}`} />
               <select value={fOstiSync} onChange={e => setFOstiSync(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${fOstiSync ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
                 <option value="">Sincronizzato con Osti</option>
                 <option value="si" className="text-ink-900">Sincronizzati con Osti</option>
