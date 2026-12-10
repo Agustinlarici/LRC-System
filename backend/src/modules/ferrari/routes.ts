@@ -24,7 +24,7 @@ import { aggiungiCategorieEsempio, eliminaCategoria, elencoCategorie, riordinaCa
 import { leggiCartella, leggiConfig, salvaConfig, statoLettura, ultimeLetture } from './cartella.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO, statoOrdini } from './ordini-stato.js';
 import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce, salvaVoce, scartaVoce } from './catalogo.js';
-import { aggiornaRegola, componentiCommesse, creaRegola, elencoRegole, eliminaRegola } from './ordini-regole.js';
+import { aggiornaRegola, componentiCommesse, tabellaOrdini, creaRegola, elencoRegole, eliminaRegola } from './ordini-regole.js';
 import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
 import { logger } from '../../lib/logger.js';
@@ -144,6 +144,10 @@ ferrariRoutes.post('/regole-ordini/prova', requireModule(VISTA), async (c) => {
   const [r] = await componentiCommesse([b.commessa], [{ ...b.regola, attiva: true, id: 0 }]);
   return c.json(r);
 });
+
+// Tabella commesse × siglas: le colonne sono quelle delle regole attive (non dipendono dalla configurazione del programma «schede»).
+ferrariRoutes.get('/ordini-tabella', requireModule(VISTA), async (c) =>
+  c.json(await tabellaOrdini(c.req.query('modello')?.slice(0, 30), c.req.query('q')?.slice(0, 100))));
 
 // Componenti di una o piu' commesse, letti dalla scheda e dalla nota ordine con le regole attive; serve anche per lo «Stato» delle commesse.
 ferrariRoutes.get('/ordini-componenti', requireModule(VISTA), async (c) => {

@@ -10,7 +10,7 @@ export interface TabellaCommesse {
 
 export const commesseApi = {
   tabella: (modello = '', q = '') =>
-    api.get<TabellaCommesse>(`/api/ferrari/matrice?modello=${encodeURIComponent(modello)}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+    api.get<TabellaCommesse>(`/api/ferrari/ordini-tabella?modello=${encodeURIComponent(modello)}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
   /** commessa → quanti articoli hanno gli ordini (0 = non ancora arrivati). */
   ordini: async (commesse: string[]) =>
     commesse.length === 0 ? {} as Record<string, number>
