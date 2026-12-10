@@ -120,11 +120,28 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     [attivi],
   );
 
-  const rows = useMemo(() => attivi.filter(e => {
-    if (funzioneSel.length && !funzioneSel.includes(funzioneOf(e))) return false;
-    if (respSel.length && !(e.capo_id != null && respSel.includes(String(e.capo_id)))) return false;
-    return true;
-  }), [attivi, funzioneSel, respSel]);
+  // Consegna del vestiario: una data per dipendente
+  const consegnaOf = useMemo(() => new Map(consegne.map(c => [c.employee_id, c])), [consegne]);
+  const minG = minGiorni.trim() === '' ? null : Math.max(0, parseInt(minGiorni, 10) || 0);
+
+  // Le stesse persone filtrate valgono per le due pagine: l'elenco e il riepilogo da ordinare
+  const rows = useMemo(() => {
+    const parole = norm(cerca).split(/\s+/).filter(Boolean);
+    return attivi.filter(e => {
+      const c = consegnaOf.get(e.id);
+      if (parole.length) {
+        const nomeCompleto = norm(`${e.cognome} ${e.nome}`);
+        if (!parole.every(p => nomeCompleto.includes(p))) return false;
+      }
+      if (funzioneSel.length && !funzioneSel.includes(funzioneOf(e))) return false;
+      if (respSel.length && !(e.capo_id != null && respSel.includes(String(e.capo_id)))) return false;
+      if (statoSel === 'consegnato' && !c) return false;
+      if (statoSel === 'da_consegnare' && (c || esclusi.has(e.id))) return false;
+      if (statoSel === 'non_consegnare' && !esclusi.has(e.id)) return false;
+      if (minG != null && (!c || c.giorni <= minG)) return false;   // «più di N giorni»
+      return true;
+    });
+  }, [attivi, cerca, funzioneSel, respSel, statoSel, minG, consegnaOf, esclusi]);
 
   const groupOf = (e: HrEmployee) => (dividi === 'responsabile' ? respOf(e) : funzioneOf(e));
 
@@ -159,31 +176,15 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const tagliaOf = useMemo(() => new Map(taglie.map(t => [`${t.employee_id}:${t.capo_id}`, t.taglia])), [taglie]);
   const nSenzaTaglie = useMemo(() => rows.filter(e => !capi.some(k => tagliaOf.has(`${e.id}:${k.id}`))).length, [rows, capi, tagliaOf]);
 
-  // Consegna del vestiario: una data per dipendente
-  const consegnaOf = useMemo(() => new Map(consegne.map(c => [c.employee_id, c])), [consegne]);
-  const minG = minGiorni.trim() === '' ? null : Math.max(0, parseInt(minGiorni, 10) || 0);
-
   const perNome = (a: HrEmployee, b: HrEmployee) => a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome);
   const elenco = useMemo(
     () => [...rows].sort((a, b) => funzioneOf(a).localeCompare(funzioneOf(b)) || perNome(a, b)),
     [rows],
   );
 
-  // Elenco unico: persone, taglie e consegna, con i filtri (nome, stato, giorni) e l'ordine scelto
+  // Elenco persone nell'ordine scelto (i filtri sono già applicati in `rows`)
   const righePersone = useMemo(() => {
-    const parole = norm(cerca).split(/\s+/).filter(Boolean);
-    const list = rows.filter(e => {
-      const c = consegnaOf.get(e.id);
-      if (parole.length) {
-        const nomeCompleto = norm(`${e.cognome} ${e.nome}`);
-        if (!parole.every(p => nomeCompleto.includes(p))) return false;
-      }
-      if (statoSel === 'consegnato' && !c) return false;
-      if (statoSel === 'da_consegnare' && (c || esclusi.has(e.id))) return false;
-      if (statoSel === 'non_consegnare' && !esclusi.has(e.id)) return false;
-      if (minG != null && (!c || c.giorni < minG)) return false;
-      return true;
-    });
+    const list = [...rows];
     return list.sort((a, b) => {
       if (ordine === 'nome') return perNome(a, b);
       if (ordine === 'funzione') return funzioneOf(a).localeCompare(funzioneOf(b)) || perNome(a, b);
@@ -192,7 +193,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       if (ga == null || gb == null) return ga == null && gb == null ? perNome(a, b) : ga == null ? 1 : -1;
       return (ordine === 'vecchie' ? gb - ga : ga - gb) || perNome(a, b);
     });
-  }, [rows, consegnaOf, esclusi, cerca, statoSel, minG, ordine]);
+  }, [rows, consegnaOf, ordine]);
 
   const nConsegnati = useMemo(() => righePersone.filter(e => consegnaOf.has(e.id)).length, [righePersone, consegnaOf]);
   const nEsclusi = useMemo(() => righePersone.filter(e => esclusi.has(e.id) && !consegnaOf.has(e.id)).length, [righePersone, esclusi, consegnaOf]);
@@ -305,6 +306,10 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       <div className="card space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-56">
+            <label className="label">Nome o cognome</label>
+            <input type="search" className="input" value={cerca} onChange={e => setCerca(e.target.value)} placeholder="es. rossi mario" />
+          </div>
+          <div className="w-56">
             <label className="label">Funzione</label>
             <MultiSelectDropdown options={funzioneOptions} selected={funzioneSel} onChange={setFunzioneSel} allLabel="Tutte le funzioni" />
           </div>
@@ -312,24 +317,16 @@ export function VestiarioView({ tab }: { tab: Tab }) {
             <label className="label">Responsabile</label>
             <MultiSelectDropdown options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
           </div>
-          {tab === 'persone' && (<>
-            <div className="w-56">
-              <label className="label">Nome o cognome</label>
-              <input type="search" className="input" value={cerca} onChange={e => setCerca(e.target.value)} placeholder="es. rossi mario" />
-            </div>
-            <div className="w-44">
-              <label className="label">Stato consegna</label>
-              <select className="input" value={statoSel} onChange={e => setStatoSel(e.target.value as StatoConsegna)}>
-                <option value="">Tutti</option>
-                <option value="consegnato">Consegnato</option>
-                <option value="da_consegnare">Da consegnare</option>
-                <option value="non_consegnare">Non consegnare</option>
-              </select>
-            </div>
-            <div className="w-44">
-              <label className="label">Consegnato da almeno (giorni)</label>
-              <input type="number" min={0} className="input" value={minGiorni} onChange={e => setMinGiorni(e.target.value)} placeholder="es. 180" />
-            </div>
+          <div className="w-44">
+            <label className="label">Stato consegna</label>
+            <select className="input" value={statoSel} onChange={e => setStatoSel(e.target.value as StatoConsegna)}>
+              <option value="">Tutti</option>
+              <option value="consegnato">Consegnato</option>
+              <option value="da_consegnare">Da consegnare</option>
+              <option value="non_consegnare">Non consegnare</option>
+            </select>
+          </div>
+          {tab === 'persone' && (
             <div className="w-52">
               <label className="label">Ordina per</label>
               <select className="input" value={ordine} onChange={e => setOrdine(e.target.value as OrdinePersone)}>
@@ -339,7 +336,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
                 <option value="recenti">Consegna più recente</option>
               </select>
             </div>
-          </>)}
+          )}
           {tab === 'riepilogo' && (
             <div className="w-48">
               <label className="label">Dividi per</label>
@@ -350,6 +347,10 @@ export function VestiarioView({ tab }: { tab: Tab }) {
               </select>
             </div>
           )}
+          <div className="w-60">
+            <label className="label">Consegnato da più di (giorni)</label>
+            <input type="number" min={0} className="input" value={minGiorni} onChange={e => setMinGiorni(e.target.value)} placeholder="es. 365 = oltre un anno fa" />
+          </div>
         </div>
         <p className="text-sm text-muted">
           {tab === 'persone' ? righePersone.length : rows.length} {(tab === 'persone' ? righePersone.length : rows.length) === 1 ? 'persona' : 'persone'}
