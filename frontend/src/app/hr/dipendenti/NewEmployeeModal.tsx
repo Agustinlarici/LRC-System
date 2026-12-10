@@ -210,7 +210,7 @@ export function NewEmployeeModal({ departments: initialDepartments, plants: init
               </div>
             </div>
             <div className="col-span-full"><label className="label">Plant / Sede (anche più di una)<OstiMark /></label>
-              <PlantMultiSelect plants={plants} value={plantIds} onChange={setPlantIds} onAdd={() => addCatalogEntry('plants', 'plant', setPlants, 'plant_id')} />
+              <PlantMultiSelect plants={plants.filter(p => p.is_active)} value={plantIds} onChange={setPlantIds} onAdd={() => addCatalogEntry('plants', 'plant', setPlants, 'plant_id')} />
             </div>
             <div><label className="label">Mansione<OstiMark /></label><input className="input" value={form.mansione} onChange={e => set('mansione', e.target.value)} /></div>
             <label className="flex items-center gap-2 text-sm text-ink-800 cursor-pointer self-end pb-2">
