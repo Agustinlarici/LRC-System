@@ -781,7 +781,9 @@ hrRoutes.delete('/employees/:id', requireManage('hr'), async (c) => {
   if (!existing) throw new HTTPException(404, { message: 'Dipendente non trovato' });
   try {
     await db`DELETE FROM hr_employee WHERE id = ${id}`;
-  } catch {
+  } catch (err) {
+    // Solo la violazione di chiave esterna è «collegata ad altri dati»: un errore di rete o di DB non si maschera da 409
+    if ((err as { code?: string }).code !== '23503') throw err;
     throw new HTTPException(409, { message: 'La scheda è collegata ad altri dati (es. è responsabile di qualcuno) e non si può eliminare' });
   }
   await auditLog({ userId: user.id, username: user.username, action: 'hr.employee.delete', entity: 'hr_employee', entityId: id, details: { nome: existing.nome, cognome: existing.cognome } });
@@ -933,8 +935,11 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
   // (a mano o da Excel) ⇒ l'ultimo contratto prende la stessa data. ?storico=0: nessun evento nemmeno per il contratto.
   const senzaStorico = c.req.query('storico') === '0';
   const allineamento = await db.begin(async (tx) => {
+    // Rilettura con lock: due modifiche insieme (o una col sync Osti) non calcolano gli eventi «da → a» su un valore vecchio
+    const [attuale] = await tx`SELECT * FROM hr_employee WHERE id = ${id} FOR UPDATE`;
+    if (!attuale) throw new HTTPException(404, { message: 'Dipendente non trovato' });
     const prima = await dataCessazioneOf(tx, id);
-    await applyEmployeeUpdate(id, existing, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
+    await applyEmployeeUpdate(id, attuale, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
     const dopo = await dataCessazioneOf(tx, id);
     return dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
   });
@@ -1005,29 +1010,33 @@ hrRoutes.post('/employees/:id/events', requireModule('hr'), async (c) => {
     throw new HTTPException(403, { message: 'Solo HR registra eventi: usa "Richieste" per malattia e infortunio' });
   }
 
-  const [existing] = await db`SELECT id, stato FROM hr_employee WHERE id = ${id}`;
-  if (!existing) throw new HTTPException(404, { message: 'Dipendente non trovato' });
+  // Evento e cambio di stato insieme (con lock sulla scheda): niente evento senza lo stato, né il contrario
+  const event = await db.begin(async (tx) => {
+    const [existing] = await tx`SELECT id, stato FROM hr_employee WHERE id = ${id} FOR UPDATE`;
+    if (!existing) throw new HTTPException(404, { message: 'Dipendente non trovato' });
 
-  const [event] = await db`
-    INSERT INTO hr_employee_event ${db({
-      employee_id: id,
-      ...body,
-      created_by_user_id: user.id,
-      created_by_name: user.display_name,
-    })}
-    RETURNING id, employee_id, event_type, event_date, end_date, from_value, to_value, note, created_by_name, created_at
-  `;
+    const [ev] = await tx`
+      INSERT INTO hr_employee_event ${tx({
+        employee_id: id,
+        ...body,
+        created_by_user_id: user.id,
+        created_by_name: user.display_name,
+      })}
+      RETURNING id, employee_id, event_type, event_date, end_date, from_value, to_value, note, created_by_name, created_at
+    `;
 
-  // Un evento con stato associato (malattia, maternità/paternità) ancora in corso
-  // — nessuna end_date, o end_date non ancora trascorsa — aggiorna lo stato del
-  // dipendente, così compare subito nei filtri senza bisogno di un intervento manuale.
-  const today = todayRome();
-  const newStato = EVENT_TYPE_TO_STATO[body.event_type];
-  if (newStato && existing.stato !== 'cessato' && (!body.end_date || body.end_date >= today)) {
-    await db`UPDATE hr_employee SET stato = ${newStato} WHERE id = ${id}`;
-  } else if (body.event_type === 'rientro' && (existing.stato === 'malattia' || existing.stato === 'maternita_paternita')) {
-    await db`UPDATE hr_employee SET stato = 'attivo' WHERE id = ${id}`;
-  }
+    // Un evento con stato associato (malattia, maternità/paternità) ancora in corso
+    // — nessuna end_date, o end_date non ancora trascorsa — aggiorna lo stato del
+    // dipendente, così compare subito nei filtri senza bisogno di un intervento manuale.
+    const today = todayRome();
+    const newStato = EVENT_TYPE_TO_STATO[body.event_type];
+    if (newStato && existing.stato !== 'cessato' && (!body.end_date || body.end_date >= today)) {
+      await tx`UPDATE hr_employee SET stato = ${newStato} WHERE id = ${id}`;
+    } else if (body.event_type === 'rientro' && (existing.stato === 'malattia' || existing.stato === 'maternita_paternita')) {
+      await tx`UPDATE hr_employee SET stato = 'attivo' WHERE id = ${id}`;
+    }
+    return ev;
+  });
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.event.create', entity: 'hr_employee_event', entityId: event.id, details: { employee_id: id, event_type: body.event_type } });
 
