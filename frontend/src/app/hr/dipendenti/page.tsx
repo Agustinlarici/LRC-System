@@ -154,7 +154,7 @@ export default function DipendentiPage() {
   const [showNew,       setShowNew]       = useState(false);
   const [showTags,      setShowTags]      = useState(false);
   const [showPlants,    setShowPlants]    = useState(false);
-  const [anteprimaCess, setAnteprimaCess] = useState<{ voci: ImportIssue[]; nDaFare: number; done: (ok: boolean) => void } | null>(null);
+  const [anteprimaCess, setAnteprimaCess] = useState<{ voci: ImportIssue[]; done: (scelte: Set<number> | null) => void } | null>(null);
   const [tagMenuFor,    setTagMenuFor]    = useState<number | null>(null);
   const [showMore,      setShowMore]      = useState(false);
   const [showAvanzate,  setShowAvanzate]  = useState(false);   // sottosezione «Avanzate» del menu Altro
@@ -486,7 +486,7 @@ export default function DipendentiPage() {
       const empRes = await fetch(`${BACKEND}/api/hr/employees`, { credentials: 'include' });
       if (!empRes.ok) return { inserted: 0, skipped: 0, errors: 1, detail: 'Impossibile leggere i dipendenti.' };
       return runCessazioniImport(rows, { backend: BACKEND, employees: await empRes.json(),
-        anteprima: (voci, nDaFare) => new Promise<boolean>(resolve => setAnteprimaCess({ voci, nDaFare, done: resolve })),
+        anteprima: voci => new Promise<Set<number> | null>(resolve => setAnteprimaCess({ voci, done: resolve })),
       });
     }
     // 'storico': i cambiamenti compaiono nella timeline con la data di oggi.
@@ -1267,8 +1267,8 @@ export default function DipendentiPage() {
       )}
 
       {anteprimaCess && (
-        <CessazioniAnteprimaModal voci={anteprimaCess.voci} nDaFare={anteprimaCess.nDaFare}
-          onChoice={ok => { anteprimaCess.done(ok); setAnteprimaCess(null); }} />
+        <CessazioniAnteprimaModal voci={anteprimaCess.voci}
+          onChoice={scelte => { anteprimaCess.done(scelte); setAnteprimaCess(null); }} />
       )}
       {showPlants && (
         <PlantsSettingsModal plants={plants} onClose={() => setShowPlants(false)} onChanged={load} />

@@ -74,8 +74,8 @@ export async function runCessazioniImport(
   rows: Row[],
   deps: {
     backend: string; employees: HrEmployee[];
-    // Anteprima con le persone divise per situazione: true = applica, false = annulla
-    anteprima: (voci: ImportIssue[], nDaFare: number) => Promise<boolean>;
+    // Anteprima con le persone divise per situazione: null = annulla, altrimenti gli indici (in `voci`) delle righe «Impostata» da applicare
+    anteprima: (voci: ImportIssue[]) => Promise<Set<number> | null>;
   },
 ): Promise<ImportResult> {
   const { backend, employees, anteprima } = deps;
@@ -99,20 +99,22 @@ export async function runCessazioniImport(
   if (daFare.length === 0) {
     return { inserted: 0, updated: 0, skipped: nonApplicate, errors: 0, issues: voci, detail: 'Nessuna data da impostare.' };
   }
-  if (!(await anteprima(voci, daFare.length))) {
+  const scelte = await anteprima(voci);
+  if (!scelte) {
     return { inserted: 0, updated: 0, skipped: piano.length, errors: 0, issues: voci, detail: 'Annullato: nessuna scheda modificata.' };
   }
 
-  let updated = 0, errors = 0;
+  let updated = 0, errors = 0, saltate = 0;
   for (const p of daFare) {
+    const voce = voci[piano.indexOf(p)];
+    if (!scelte.has(piano.indexOf(p))) { saltate++; voce.type = 'Saltata'; voce.note = 'esclusa dall\'utente: nessuna modifica'; continue; }
     const res = await fetch(`${backend}/api/hr/employees/${p.emp.id}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
       body: JSON.stringify({ data_cessazione: p.data }),
     });
     if (res.ok) { updated++; continue; }
     errors++;
-    const voce = voci[piano.indexOf(p)];
     voce.type = 'Errore'; voce.note = 'aggiornamento rifiutato dal server';
   }
-  return { inserted: 0, updated, skipped: nonApplicate, errors, issues: voci };
+  return { inserted: 0, updated, skipped: nonApplicate + saltate, errors, issues: voci };
 }
