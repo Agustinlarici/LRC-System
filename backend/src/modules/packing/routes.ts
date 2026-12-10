@@ -182,6 +182,8 @@ packingRoutes.post('/pallets', async (c) => {
 
   const result = await db.begin(async (txRaw) => {
     const tx = txRaw as unknown as typeof db;
+    // Due operatori insieme sulla stessa spedizione non devono leggere lo stesso massimo (numero di bancale doppio)
+    await tx`SELECT pg_advisory_xact_lock(hashtext('pack:pallet'), ${body.dispatchId})`;
     const [maxRow] = await tx`
       SELECT COALESCE(MAX(p.number), 0) AS max_num
       FROM pack_dispatch_pallet dp

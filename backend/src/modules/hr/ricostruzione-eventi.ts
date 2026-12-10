@@ -76,23 +76,28 @@ export async function eventiMancanti(q: typeof db = db): Promise<EventoMancante[
 }
 
 export async function ricostruisciEventi(esegui: boolean): Promise<EsitoRicostruzione> {
-  const eventi = await eventiMancanti();
+  // Simulazione: solo conta. Esecuzione: lock + calcolo + inserimenti nella stessa transazione, così due «Esegui»
+  // insieme non calcolano lo stesso elenco e non duplicano gli eventi.
+  const eventi = esegui
+    ? await db.begin(async (txRaw) => {
+        const tx = txRaw as unknown as typeof db;
+        await tx`SELECT pg_advisory_xact_lock(hashtext('hr:ricostruisci-eventi'))`;
+        const daCreare = await eventiMancanti(tx);
+        for (const e of daCreare) {
+          await tx`
+            INSERT INTO hr_employee_event ${tx({
+              employee_id: e.employee_id, event_type: e.event_type, event_date: e.event_date, end_date: e.end_date,
+              from_value: e.from_value, to_value: e.to_value, note: e.note,
+              created_by_user_id: null, created_by_name: AUTORE,
+            })}
+          `;
+        }
+        return daCreare;
+      })
+    : await eventiMancanti();
   const per_tipo: Record<string, number> = {};
   for (const e of eventi) per_tipo[e.event_type] = (per_tipo[e.event_type] ?? 0) + 1;
 
-  if (esegui && eventi.length) {
-    await db.begin(async (tx) => {
-      for (const e of eventi) {
-        await tx`
-          INSERT INTO hr_employee_event ${tx({
-            employee_id: e.employee_id, event_type: e.event_type, event_date: e.event_date, end_date: e.end_date,
-            from_value: e.from_value, to_value: e.to_value, note: e.note,
-            created_by_user_id: null, created_by_name: AUTORE,
-          })}
-        `;
-      }
-    });
-  }
   return {
     eseguito: esegui,
     totale: eventi.length,

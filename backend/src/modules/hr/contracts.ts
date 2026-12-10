@@ -50,6 +50,9 @@ export async function registraContratto(
   tx: any, employeeId: number, r: Contratto,
   user: { id: number | null; display_name: string }, today: string, etichetta: string,
 ): Promise<boolean> {
+  // Una persona alla volta: sync Osti, import e ricostruzione insieme passerebbero tutti il controllo «esiste già»
+  // e creerebbero contratti ed eventi doppi (il lock dura fino alla fine della transazione del chiamante)
+  await tx`SELECT pg_advisory_xact_lock(hashtext('hr:contratti'), ${employeeId})`;
   // Contratto corretto a mano (stesse date d'origine o stesso inizio): la fonte non lo sovrascrive né lo duplica
   const [bloccato] = await tx<{ id: number }[]>`
     SELECT id FROM hr_employee_contract
