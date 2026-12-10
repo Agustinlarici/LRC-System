@@ -29,9 +29,18 @@ function ticketLine(r: TimelineRow): string {
   return `${r.ticket_number} · ${action}${r.body ? `: ${r.body}` : ''}`;
 }
 
-function Timeline({ rows, onlyVisible }: { rows: TimelineRow[]; onlyVisible?: boolean }) {
-  const list = onlyVisible ? rows.filter(r => r.source === 'log' && r.visible) : rows;
-  if (list.length === 0) return <p className="py-1 text-sm text-muted">{onlyVisible ? 'Ancora nessuna novità.' : 'Ancora nessun movimento.'}</p>;
+// Filtri della cronologia sugli eventi di sistema delle attività (testi scritti dal backend in writeLog)
+type TimelineFilter = 'tutto' | 'fatte' | 'aggiunte';
+const FILTER_LABEL: Record<TimelineFilter, string> = { tutto: 'Tutto', fatte: 'Fatte', aggiunte: 'Aggiunte' };
+function matchesFilter(r: TimelineRow, f: TimelineFilter): boolean {
+  if (f === 'tutto') return true;
+  if (r.source !== 'log' || r.kind !== 'sistema' || !r.body) return false;
+  return f === 'fatte' ? /^Attività «[\s\S]*» → fatta$/.test(r.body) : /^Attività «[\s\S]*» aggiunta$/.test(r.body);
+}
+
+function Timeline({ rows, onlyVisible, filter = 'tutto' }: { rows: TimelineRow[]; onlyVisible?: boolean; filter?: TimelineFilter }) {
+  const list = onlyVisible ? rows.filter(r => r.source === 'log' && r.visible) : rows.filter(r => matchesFilter(r, filter));
+  if (list.length === 0) return <p className="py-1 text-sm text-muted">{onlyVisible ? 'Ancora nessuna novità.' : filter === 'fatte' ? 'Nessuna attività completata.' : filter === 'aggiunte' ? 'Nessuna attività aggiunta.' : 'Ancora nessun movimento.'}</p>;
   return (
     <ol className="relative ml-2 border-l border-line">
       {list.map(r => {
@@ -82,6 +91,7 @@ export default function ProgettoPage() {
   const [visible, setVisible] = useState(true);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<TicketHit[]>([]);
+  const [tlFilter, setTlFilter] = useState<TimelineFilter>('tutto');
 
   const load = useCallback(() => {
     api.get<ProjectDetail>(`/api/progetti/${id}`).then(setP).catch(() => setNotFound(true));
@@ -229,7 +239,17 @@ export default function ProgettoPage() {
           Visibile al richiedente
         </label>
       </form>
-      <div className="mt-5"><Timeline rows={timeline} /></div>
+      <div role="group" aria-label="Filtra la cronologia" className="mt-5 mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-muted">Avanzamento:</span>
+        {(Object.keys(FILTER_LABEL) as TimelineFilter[]).map(f => (
+          <button key={f} type="button" aria-pressed={tlFilter === f} onClick={() => setTlFilter(f)}
+            className={`rounded-full border px-3 py-0.5 text-xs font-medium transition-colors ${
+              tlFilter === f ? 'border-ink-800 bg-ink-800 text-white' : 'border-line bg-white text-ink-800 hover:bg-stone-50'}`}>
+            {FILTER_LABEL[f]}
+          </button>
+        ))}
+      </div>
+      <Timeline rows={timeline} filter={tlFilter} />
     </section>
   );
 
