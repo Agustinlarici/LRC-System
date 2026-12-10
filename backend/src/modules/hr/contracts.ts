@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { requireManage, type Env } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
+import { applyEmployeeUpdate } from './employee-update.js';
 
 // Import massivo dei contratti interinali (CSV del gestionale paghe: una riga = un contratto).
 // Per ogni contratto nuovo si registra: la riga in hr_employee_contract (scheda → "Contratti")
@@ -380,6 +381,110 @@ const editSchema = z.object({
   data_fine:   z.string().regex(ISO).optional().nullable(),
 }).refine(r => !r.data_fine || r.data_fine >= r.data_inizio, { message: 'La data di fine è prima della data di inizio' });
 
+// ─── Allineamento «Fine contratto / cessazione» della scheda ⇄ fine dell'ultimo contratto ───
+// L'ultimo contratto è il più recente per data di inizio. Scheda → contratto: quando la data di cessazione
+// della scheda cambia a mano (scheda, import Excel date). Contratto → scheda: quando si modifica o elimina un contratto.
+
+export type EsitoAllineamento = 'nessun_contratto' | 'gia_uguale' | 'incompatibile' | 'allinea';
+
+// Cosa fare con l'ultimo contratto quando la scheda ha la data `fine` (null = nessuna cessazione)
+export function decidiAllineamento(ultimo: { data_inizio: string; data_fine: string | null } | undefined, fine: string | null): EsitoAllineamento {
+  if (!ultimo) return 'nessun_contratto';
+  if ((ultimo.data_fine ?? null) === (fine ?? null)) return 'gia_uguale';
+  if (fine && fine < ultimo.data_inizio) return 'incompatibile';   // la fine non può precedere l'inizio del contratto
+  return 'allinea';
+}
+
+interface Attore { id: number | null; display_name: string }
+
+// Scheda → contratto. Chi non ha contratti non cambia. Il contratto resta «corretto a mano» (come dalla modifica
+// del contratto): né l'import interinali né la sync Osti lo duplicano; da quel momento non ne seguono più le date.
+// Gira nella transazione del chiamante. senzaEventi = import «senza storico»: nessun evento in timeline.
+export type RisultatoAllineamento = { esito: EsitoAllineamento | 'duplicato'; id?: number; prima?: string | null; dopo?: string | null };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false): Promise<RisultatoAllineamento> {
+  const today = new Date().toISOString().slice(0, 10);
+  const [ultimo] = await tx<{ id: number; matricola: string | null; qualifica: string | null; tipo: string | null; data_inizio: string; data_fine: string | null }[]>`
+    SELECT id, matricola, qualifica, tipo, data_inizio::text AS data_inizio, data_fine::text AS data_fine
+    FROM hr_employee_contract WHERE employee_id = ${employeeId}
+    ORDER BY data_inizio DESC, id DESC LIMIT 1 FOR UPDATE`;
+  const esito = decidiAllineamento(ultimo, fine);
+  if (esito !== 'allinea') return { esito };
+  const [dup] = await tx`
+    SELECT id FROM hr_employee_contract
+    WHERE employee_id = ${employeeId} AND id <> ${ultimo.id} AND data_inizio = ${ultimo.data_inizio}::date
+      AND COALESCE(data_fine, 'infinity'::date) = COALESCE(${fine}::date, 'infinity'::date)`;
+  if (dup) return { esito: 'duplicato', id: ultimo.id };
+  await scriviCorrezioneContratto(tx, ultimo.id, { ...ultimo, data_fine: fine }, user, today, senzaEventi);
+  return { esito, id: ultimo.id, prima: ultimo.data_fine, dopo: fine };
+}
+
+// Contratto → scheda (solo dopo la modifica dell'ultimo contratto): la scheda prende la sua fine.
+// Non si tocca: data bloccata da HR, persona senza contratti, persona già cessata se l'ultimo contratto
+// è aperto o finisce in futuro (non si riattiva né si lascia «cessato» con data futura). Elimina un contratto
+// NON allinea la scheda: cancellare l'ultimo contratto non deve poter mettere a «cessato» chi è in servizio.
+// Silenzioso: l'evento di fine contratto lo ha già scritto la modifica del contratto (niente doppioni).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function allineaSchedaAlContratto(tx: any, employeeId: number, user: Attore, today: string) {
+  const [ultimo] = await tx<{ data_inizio: string; data_fine: string | null }[]>`
+    SELECT data_inizio::text AS data_inizio, data_fine::text AS data_fine FROM hr_employee_contract
+    WHERE employee_id = ${employeeId} ORDER BY data_inizio DESC, id DESC LIMIT 1`;
+  if (!ultimo) return;
+  const [emp] = await tx`SELECT *, data_cessazione::text AS cessazione_txt FROM hr_employee WHERE id = ${employeeId} FOR UPDATE`;
+  if (!emp || emp.data_cessazione_bloccata) return;
+  if ((emp.cessazione_txt ?? null) === ultimo.data_fine) return;
+  if (emp.stato === 'cessato' && (!ultimo.data_fine || ultimo.data_fine > today)) return;
+  await applyEmployeeUpdate(employeeId, emp, { data_cessazione: ultimo.data_fine }, { silent: true, actor: user, tx });
+}
+
+export interface DatiContratto {
+  matricola?: string | null; qualifica?: string | null; tipo?: string | null;
+  data_inizio: string; data_fine?: string | null;
+}
+
+// Scrive la correzione a mano di un contratto (con eventi della timeline). Usata dalla modifica dalla scheda
+// e dall'allineamento con la data di cessazione della scheda.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function scriviCorrezioneContratto(tx: any, id: number, b: DatiContratto, user: { id: number | null; display_name: string }, today: string, senzaEventi = false) {
+  const fine = b.data_fine || null;
+  const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; orig_inizio: string | null; modificato: boolean }[]>`
+    SELECT employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, orig_inizio::text AS orig_inizio, modificato
+    FROM hr_employee_contract WHERE id = ${id} FOR UPDATE`;
+  if (!old) throw new HTTPException(404, { message: 'Contratto non trovato' });
+  const [dup] = await tx`
+    SELECT id FROM hr_employee_contract
+    WHERE employee_id = ${old.employee_id} AND id <> ${id} AND data_inizio = ${b.data_inizio}::date
+      AND COALESCE(data_fine, 'infinity'::date) = COALESCE(${fine}::date, 'infinity'::date)`;
+  if (dup) throw new HTTPException(409, { message: 'Esiste già un contratto con queste date' });
+  await tx`
+    UPDATE hr_employee_contract SET
+      matricola = ${b.matricola?.trim() || null}, qualifica = ${b.qualifica?.trim() || null}, tipo = ${b.tipo ?? null},
+      data_inizio = ${b.data_inizio}::date, data_fine = ${fine}::date,
+      modificato = true,
+      orig_inizio = CASE WHEN modificato THEN orig_inizio ELSE ${old.data_inizio}::date END,
+      orig_fine   = CASE WHEN modificato THEN orig_fine   ELSE ${old.data_fine}::date END
+    WHERE id = ${id}`;
+  // Timeline: gli eventi creati da questo contratto seguono le nuove date (altrimenti «Ricostruisci eventi» li duplicherebbe)
+  if (!senzaEventi && (old.data_inizio !== b.data_inizio || old.data_fine !== fine)) {
+    await tx`
+      UPDATE hr_employee_event SET event_date = ${b.data_inizio}::date, end_date = ${fine}::date
+      WHERE employee_id = ${old.employee_id} AND event_type = 'assunzione' AND event_date = ${old.data_inizio}::date
+        AND NOT EXISTS (SELECT 1 FROM hr_employee_event x WHERE x.employee_id = ${old.employee_id} AND x.event_type = 'assunzione' AND x.event_date = ${b.data_inizio}::date AND x.id <> hr_employee_event.id)`;
+    if (old.data_fine && old.data_fine !== fine) {
+      await tx`
+        DELETE FROM hr_employee_event
+        WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${old.data_fine}::date AND note LIKE 'Fine %'`;
+    }
+    if (fine && fine <= today) {
+      await tx`
+        INSERT INTO hr_employee_event (employee_id, event_type, event_date, note, created_by_user_id, created_by_name)
+        SELECT ${old.employee_id}::int, 'cessazione'::hr_event_type, ${fine}::date, 'Fine contratto (corretto a mano)'::text, ${user.id}::int, ${user.display_name}::text
+        WHERE NOT EXISTS (SELECT 1 FROM hr_employee_event WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${fine}::date)`;
+    }
+  }
+  return { employee_id: old.employee_id, prima: { inizio: old.data_inizio, fine: old.data_fine } };
+}
+
 hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
   const id = parseInt(c.req.param('id') ?? '', 10);
   if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
@@ -388,43 +493,17 @@ hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
   const fine = b.data_fine || null;
   const today = new Date().toISOString().slice(0, 10);
 
+  // Scrittura del contratto e allineamento della scheda nella stessa transazione
   const out = await db.begin(async (tx) => {
-    const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; orig_inizio: string | null; modificato: boolean }[]>`
-      SELECT employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, orig_inizio::text AS orig_inizio, modificato
-      FROM hr_employee_contract WHERE id = ${id} FOR UPDATE`;
-    if (!old) throw new HTTPException(404, { message: 'Contratto non trovato' });
-    const [dup] = await tx`
+    const ultimoId = async () => (await tx<{ id: number }[]>`
       SELECT id FROM hr_employee_contract
-      WHERE employee_id = ${old.employee_id} AND id <> ${id} AND data_inizio = ${b.data_inizio}::date
-        AND COALESCE(data_fine, 'infinity'::date) = COALESCE(${fine}::date, 'infinity'::date)`;
-    if (dup) throw new HTTPException(409, { message: 'Esiste già un contratto con queste date' });
-    await tx`
-      UPDATE hr_employee_contract SET
-        matricola = ${b.matricola?.trim() || null}, qualifica = ${b.qualifica?.trim() || null}, tipo = ${b.tipo ?? null},
-        data_inizio = ${b.data_inizio}::date, data_fine = ${fine}::date,
-        modificato = true,
-        orig_inizio = CASE WHEN modificato THEN orig_inizio ELSE ${old.data_inizio}::date END,
-        orig_fine   = CASE WHEN modificato THEN orig_fine   ELSE ${old.data_fine}::date END
-      WHERE id = ${id}`;
-    // Timeline: gli eventi creati da questo contratto seguono le nuove date (altrimenti «Ricostruisci eventi» li duplicherebbe)
-    if (old.data_inizio !== b.data_inizio || old.data_fine !== fine) {
-      await tx`
-        UPDATE hr_employee_event SET event_date = ${b.data_inizio}::date, end_date = ${fine}::date
-        WHERE employee_id = ${old.employee_id} AND event_type = 'assunzione' AND event_date = ${old.data_inizio}::date
-          AND NOT EXISTS (SELECT 1 FROM hr_employee_event x WHERE x.employee_id = ${old.employee_id} AND x.event_type = 'assunzione' AND x.event_date = ${b.data_inizio}::date AND x.id <> hr_employee_event.id)`;
-      if (old.data_fine && old.data_fine !== fine) {
-        await tx`
-          DELETE FROM hr_employee_event
-          WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${old.data_fine}::date AND note LIKE 'Fine %'`;
-      }
-      if (fine && fine <= today) {
-        await tx`
-          INSERT INTO hr_employee_event (employee_id, event_type, event_date, note, created_by_user_id, created_by_name)
-          SELECT ${old.employee_id}::int, 'cessazione'::hr_event_type, ${fine}::date, 'Fine contratto (corretto a mano)'::text, ${user.id}::int, ${user.display_name}::text
-          WHERE NOT EXISTS (SELECT 1 FROM hr_employee_event WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${fine}::date)`;
-      }
-    }
-    return { employee_id: old.employee_id, prima: { inizio: old.data_inizio, fine: old.data_fine } };
+      WHERE employee_id = (SELECT employee_id FROM hr_employee_contract WHERE id = ${id})
+      ORDER BY data_inizio DESC, id DESC LIMIT 1`)[0]?.id;
+    const eraUltimo = (await ultimoId()) === id;
+    const r = await scriviCorrezioneContratto(tx, id, b, user, today);
+    // La scheda segue solo se questo contratto era o è diventato l'ultimo (correggerne uno vecchio non la cambia)
+    if (eraUltimo || (await ultimoId()) === id) await allineaSchedaAlContratto(tx, r.employee_id, user, today);
+    return r;
   });
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.edit', entity: 'hr_employee_contract', entityId: id, details: { ...out, dopo: { inizio: b.data_inizio, fine } } });

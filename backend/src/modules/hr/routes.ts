@@ -8,7 +8,7 @@ import { auditLog } from '../../lib/audit.js';
 import { hrAnalyticsRoutes } from './analytics.js';
 import { hrDocumentRoutes } from './documents.js';
 import { hrOstiRoutes } from './osti.js';
-import { hrContractRoutes } from './contracts.js';
+import { hrContractRoutes, allineaUltimoContratto } from './contracts.js';
 import { hrVestiarioRoutes } from './vestiario-routes.js';
 import { applyEmployeeUpdate, cessaScaduti } from './employee-update.js';
 import { ricostruisciEventi } from './ricostruzione-eventi.js';
@@ -874,6 +874,12 @@ hrRoutes.post('/employees', requireManage('hr'), async (c) => {
 
 const employeePatchSchema = employeeFieldsSchema.partial();
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function dataCessazioneOf(q: any, id: number): Promise<string | null> {
+  const [r] = await q<{ d: string | null }[]>`SELECT data_cessazione::text AS d FROM hr_employee WHERE id = ${id}`;
+  return r?.d ?? null;
+}
+
 hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
   const id = parseInt(c.req.param('id') ?? '', 10);
   if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
@@ -915,7 +921,19 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
 
   // Eventi in timeline (cambi strutturali, cessazione) e scrittura: vedi employee-update.ts
   // ?storico=0 (import da Excel "sostituisci tutto"): i dati cambiano senza lasciare eventi in timeline
-  await applyEmployeeUpdate(id, existing, updates, { silent: c.req.query('storico') === '0', actor: user });
+  // Scheda e ultimo contratto si scrivono nella stessa transazione: «Fine contratto / cessazione» cambiata
+  // (a mano o da Excel) ⇒ l'ultimo contratto prende la stessa data. ?storico=0: nessun evento nemmeno per il contratto.
+  const senzaStorico = c.req.query('storico') === '0';
+  const allineamento = await db.begin(async (tx) => {
+    const prima = await dataCessazioneOf(tx, id);
+    await applyEmployeeUpdate(id, existing, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
+    const dopo = await dataCessazioneOf(tx, id);
+    return dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
+  });
+  // Esiti che non allineano nulla (fine prima dell'inizio del contratto, contratto doppione) restano nel registro azioni
+  if (allineamento && (allineamento.esito === 'allinea' || allineamento.esito === 'incompatibile' || allineamento.esito === 'duplicato')) {
+    await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.allinea', entity: 'hr_employee_contract', entityId: allineamento.id ?? null, details: allineamento });
+  }
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.employee.update', entity: 'hr_employee', entityId: id, details: updates });
 
