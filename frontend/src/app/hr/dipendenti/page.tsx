@@ -154,6 +154,7 @@ export default function DipendentiPage() {
   const [showPlants,    setShowPlants]    = useState(false);
   const [tagMenuFor,    setTagMenuFor]    = useState<number | null>(null);
   const [showMore,      setShowMore]      = useState(false);
+  const [showAvanzate,  setShowAvanzate]  = useState(false);   // sottosezione «Avanzate» del menu Altro
   const importRef = useRef<ImportExcelHandle>(null);
   const contractsRef = useRef<ImportExcelHandle>(null);
   const [tagMenuPos,    setTagMenuPos]    = useState<{ top: number; left: number } | null>(null);
@@ -803,7 +804,7 @@ export default function DipendentiPage() {
   }
 
   return (
-    <div className="space-y-4" onClick={() => { if (tagMenuFor !== null) setTagMenuFor(null); if (showMore) setShowMore(false); }}>
+    <div className="space-y-4" onClick={() => { if (tagMenuFor !== null) setTagMenuFor(null); if (showMore) { setShowMore(false); setShowAvanzate(false); } }}>
       <PageHeader
         title="Dipendenti"
         badge={!loading && (
@@ -815,7 +816,7 @@ export default function DipendentiPage() {
           <div className="relative">
             <button
               type="button" aria-haspopup="menu" aria-expanded={showMore} title="Altre azioni"
-              onClick={ev => { ev.stopPropagation(); setShowMore(v => !v); }}
+              onClick={ev => { ev.stopPropagation(); setShowMore(v => !v); setShowAvanzate(false); }}
               className="btn-secondary text-sm flex items-center gap-1"
             >
               Altro
@@ -823,56 +824,63 @@ export default function DipendentiPage() {
             </button>
             {showMore && (
               <div role="menu" className="absolute right-0 top-full mt-1 z-30 w-72 bg-white border border-line rounded-ctl shadow-lg py-1 text-sm">
-                <button type="button" role="menuitem" disabled={loading || visible.length === 0}
-                  onClick={() => { setShowMore(false); exportExcel(); }}
-                  className="w-full text-left px-3 py-1.5 hover:bg-stone-50 disabled:text-stone-300 disabled:hover:bg-transparent">Esporta Excel</button>
                 {manage && (
                   <>
                     <button type="button" role="menuitem"
-                      title={`Da Excel: File → Salva con nome → CSV UTF-8. Colonne attese: ${IMPORT_COLUMNS.join(', ')}`}
-                      onClick={() => { setShowMore(false); importRef.current?.open('storico'); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Importa da Excel (registra evento)
-                    </button>
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); setShowTags(true); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">Etichette</button>
                     <button type="button" role="menuitem"
-                      title={`Da Excel: File → Salva con nome → CSV UTF-8. Colonne attese: ${IMPORT_COLUMNS.join(', ')}`}
-                      onClick={() => { setShowMore(false); importRef.current?.open('sostituisci'); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Importa da Excel (senza eventi)
-                    </button>
-                    <button type="button" role="menuitem"
-                      title={`CSV del gestionale paghe, una riga per contratto. Colonne attese: ${CONTRACT_COLUMNS.join(', ')}`}
-                      onClick={() => { setShowMore(false); contractsRef.current?.open(); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Import massivo contratti interinali
-                    </button>
-                    <button type="button" role="menuitem"
-                      title="Elenco dipendenti di Osti (CSV): abbina per cognome e nome (o Nome Osti) e aggiorna le schede"
-                      onClick={() => { setShowMore(false); importRef.current?.open('osti'); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Importa CSV (Osti)
-                    </button>
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); setShowPlants(true); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">Plant</button>
                     <button type="button" role="menuitem"
                       title="Legge l'elenco dipendenti direttamente dal database di Osti (sola lettura) e aggiorna le schede"
-                      onClick={() => { setShowMore(false); importRef.current?.open('osti-db'); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Sincronizza con Osti
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('osti-db'); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">Sincronizza con Osti</button>
+                  </>
+                )}
+                <button type="button" role="menuitem" disabled={loading || visible.length === 0}
+                  onClick={() => { setShowMore(false); setShowAvanzate(false); exportExcel(); }}
+                  className="w-full text-left px-3 py-1.5 hover:bg-stone-50 disabled:text-stone-300 disabled:hover:bg-transparent">Esporta Excel</button>
+                {manage && (
+                  <>
+                    <div className="my-1 border-t border-line" />
+                    <button type="button" role="menuitem" aria-expanded={showAvanzate}
+                      onClick={() => setShowAvanzate(v => !v)}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 flex items-center justify-between">
+                      Avanzate
+                      <svg className={`w-3.5 h-3.5 transition-transform ${showAvanzate ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
                     </button>
-                    <button type="button" role="menuitem"
+                    {showAvanzate && (
+                      <div className="bg-stone-50 border-y border-line py-1">
+                        <button type="button" role="menuitem"
+                      title={`Da Excel: File → Salva con nome → CSV UTF-8. Colonne attese: ${IMPORT_COLUMNS.join(', ')}`}
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('storico'); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Importa da Excel (registra evento)</button>
+                        <button type="button" role="menuitem"
+                      title={`Da Excel: File → Salva con nome → CSV UTF-8. Colonne attese: ${IMPORT_COLUMNS.join(', ')}`}
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('sostituisci'); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Importa da Excel (senza eventi)</button>
+                        <button type="button" role="menuitem"
+                      title={`CSV del gestionale paghe, una riga per contratto. Colonne attese: ${CONTRACT_COLUMNS.join(', ')}`}
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); contractsRef.current?.open(); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Import massivo contratti interinali</button>
+                        <button type="button" role="menuitem"
+                      title="Elenco dipendenti di Osti (CSV): abbina per cognome e nome (o Nome Osti) e aggiorna le schede"
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('osti'); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Importa CSV (Osti)</button>
+                        <button type="button" role="menuitem"
                       title="Crea gli eventi che mancano nello storico (contratti, date della scheda, malattie/infortuni). Prima mostra quanti sono; non cancella nulla"
-                      onClick={() => { setShowMore(false); void ricostruisciEventi(); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Ricostruisci eventi mancanti
-                    </button>
-                    <button type="button" role="menuitem"
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); void ricostruisciEventi(); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Ricostruisci eventi mancanti</button>
+                        <button type="button" role="menuitem"
                       title="Lancia ora l'aggiornamento automatico orario (schede, contratti, cessazioni), senza domande"
-                      onClick={() => { setShowMore(false); void syncOra(); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">
-                      Esegui sync automatica ora
-                    </button>
-                    <button type="button" role="menuitem"
-                      onClick={() => { setShowMore(false); router.push('/hr/dipendenti/foto-massiva'); }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50">Carica foto</button>
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); void syncOra(); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Esegui sync automatica ora</button>
+                        <button type="button" role="menuitem"
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); router.push('/hr/dipendenti/foto-massiva'); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Carica foto</button>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -881,8 +889,6 @@ export default function DipendentiPage() {
           {manage && (
             <>
               <button onClick={openMatricole} className="btn-secondary text-sm">Prossima matricola</button>
-              <button onClick={() => setShowTags(true)} className="btn-secondary text-sm">Etichette</button>
-              <button onClick={() => setShowPlants(true)} className="btn-secondary text-sm">Plant</button>
               <button onClick={() => setShowNew(true)} className="btn-primary text-sm">+ Nuovo dipendente</button>
             </>
           )}
