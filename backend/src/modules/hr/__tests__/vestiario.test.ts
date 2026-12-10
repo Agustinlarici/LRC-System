@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCapoHeader, parseTaglia, parseSiNo, isGiletHeader, buildImportPlan, dataConsegnaValida, modificaTagliaSchema, type EmpLite } from '../vestiario.js';
+import { parseCapoHeader, parseTaglia, parseSiNo, isGiletHeader, buildImportPlan, dataConsegnaValida, modificaTagliaSchema, modificaGiletSchema, modificaEsclusoSchema, isEsclusoHeader, type EmpLite } from '../vestiario.js';
 
 describe('modificaTagliaSchema (cambio manuale della taglia)', () => {
   it('accetta una taglia valida e null (toglie la taglia)', () => {
@@ -11,6 +11,29 @@ describe('modificaTagliaSchema (cambio manuale della taglia)', () => {
     expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2, taglia: '' }).success).toBe(false);
     expect(modificaTagliaSchema.safeParse({ employee_id: 0, capo_id: 2, taglia: 'M' }).success).toBe(false);
     expect(modificaTagliaSchema.safeParse({ employee_id: 1, capo_id: 2 }).success).toBe(false);
+  });
+});
+
+describe('gilet / non consegnare (cambio manuale e import)', () => {
+  it('gli schemi accettano solo booleani e id validi', () => {
+    expect(modificaGiletSchema.safeParse({ employee_id: 1, gilet: true }).success).toBe(true);
+    expect(modificaGiletSchema.safeParse({ employee_id: 1, gilet: 'si' }).success).toBe(false);
+    expect(modificaEsclusoSchema.safeParse({ employee_id: 1, escluso: false }).success).toBe(true);
+    expect(modificaEsclusoSchema.safeParse({ employee_id: 0, escluso: true }).success).toBe(false);
+  });
+  it('riconosce la colonna NON CONSEGNARE e la legge come sì/no, senza trattarla da capo', () => {
+    expect(isEsclusoHeader(' non consegnare ')).toBe(true);
+    expect(isEsclusoHeader('NON CONSEGNARE (X)')).toBe(false);
+    const emps: EmpLite[] = [
+      { id: 1, nome: 'Anna', cognome: 'Verdi', stato: 'attivo' },
+      { id: 2, nome: 'Luca', cognome: 'Rossi', stato: 'attivo' },
+      { id: 3, nome: 'Eva', cognome: 'Neri', stato: 'attivo' },
+    ];
+    const plan = buildImportPlan(['COGNOME E NOME', 'T-SHIRT R040 (GRIGIO CHIARO)', 'NON CONSEGNARE'],
+      [['Verdi Anna', 'M', 'SI'], ['Rossi Luca', 'L', 'no'], ['Neri Eva', 'S', '']], emps);
+    expect(plan.capi).toHaveLength(1);
+    expect(plan.esclusi).toEqual([{ employee_id: 1, valore: true }, { employee_id: 2, valore: false }]);
+    expect(plan.assegnazioni).toHaveLength(3);
   });
 });
 

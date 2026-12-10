@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { requireModule, requireManage, type Env } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
-import { buildImportPlan, normText, dataConsegnaValida, modificaTagliaSchema, type EmpLite } from './vestiario.js';
+import { buildImportPlan, normText, dataConsegnaValida, modificaTagliaSchema, modificaGiletSchema, modificaEsclusoSchema, type EmpLite } from './vestiario.js';
 
 export const hrVestiarioRoutes = new Hono<Env>();
 
@@ -50,6 +50,32 @@ hrVestiarioRoutes.put('/taglie', requireManage('hr'), async (c) => {
 hrVestiarioRoutes.get('/gilet', requireModule('hr'), async (c) => {
   const rows = await db`SELECT id AS employee_id FROM hr_employee WHERE gilet`;
   return c.json(rows.map(r => r.employee_id as number));
+});
+
+// Cambia il gilet (sì/no) di una persona
+hrVestiarioRoutes.put('/gilet', requireManage('hr'), async (c) => {
+  const body = await parseBody(c, modificaGiletSchema);
+  const [row] = await db`UPDATE hr_employee SET gilet = ${body.gilet} WHERE id = ${body.employee_id} RETURNING id`;
+  if (!row) throw new HTTPException(404, { message: 'Dipendente non trovato' });
+  const user = c.get('user');
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.vestiario.gilet', entity: 'hr_employee', entityId: body.employee_id, details: { gilet: body.gilet } });
+  return c.json({ ok: true });
+});
+
+// Dipendenti a cui NON si consegna il vestiario
+hrVestiarioRoutes.get('/esclusi', requireModule('hr'), async (c) => {
+  const rows = await db`SELECT id AS employee_id FROM hr_employee WHERE vestiario_escluso`;
+  return c.json(rows.map(r => r.employee_id as number));
+});
+
+// Segna (o toglie) «non consegnare» per una persona
+hrVestiarioRoutes.put('/esclusi', requireManage('hr'), async (c) => {
+  const body = await parseBody(c, modificaEsclusoSchema);
+  const [row] = await db`UPDATE hr_employee SET vestiario_escluso = ${body.escluso} WHERE id = ${body.employee_id} RETURNING id`;
+  if (!row) throw new HTTPException(404, { message: 'Dipendente non trovato' });
+  const user = c.get('user');
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.vestiario.escluso', entity: 'hr_employee', entityId: body.employee_id, details: { escluso: body.escluso } });
+  return c.json({ ok: true });
 });
 
 const capoSchema = z.object({
@@ -99,7 +125,7 @@ hrVestiarioRoutes.post('/import', requireManage('hr'), async (c) => {
   const body = await parseBody(c, importSchema);
   const employees = await db<EmpLite[]>`SELECT id, nome, cognome, stato FROM hr_employee`;
   const plan = buildImportPlan(body.header, body.rows, employees);
-  if (!plan.capi.length && !plan.gilet.length) throw new HTTPException(400, { message: 'Nessuna colonna di capi riconosciuta' });
+  if (!plan.capi.length && !plan.gilet.length && !plan.esclusi.length) throw new HTTPException(400, { message: 'Nessuna colonna di capi riconosciuta' });
 
   const existing = await db<{ id: number; nome: string; colore: string }[]>`SELECT id, nome, colore FROM hr_capo`;
   const idOf = new Map(existing.map(k => [`${normText(k.nome)}|${normText(k.colore)}`, k.id]));
@@ -113,6 +139,8 @@ hrVestiarioRoutes.post('/import', requireManage('hr'), async (c) => {
     n_taglie: plan.assegnazioni.length,
     gilet_si: plan.gilet.filter(g => g.valore).length,
     gilet_no: plan.gilet.filter(g => !g.valore).length,
+    esclusi_si: plan.esclusi.filter(g => g.valore).length,
+    esclusi_no: plan.esclusi.filter(g => !g.valore).length,
     non_trovati: plan.non_trovati,
     avvisi: plan.avvisi,
   };
@@ -132,6 +160,9 @@ hrVestiarioRoutes.post('/import', requireManage('hr'), async (c) => {
     for (const g of plan.gilet) {
       await tx`UPDATE hr_employee SET gilet = ${g.valore} WHERE id = ${g.employee_id}`;
     }
+    for (const g of plan.esclusi) {
+      await tx`UPDATE hr_employee SET vestiario_escluso = ${g.valore} WHERE id = ${g.employee_id}`;
+    }
     for (const a of plan.assegnazioni) {
       await tx`
         INSERT INTO hr_capo_taglia (employee_id, capo_id, taglia)
@@ -143,7 +174,7 @@ hrVestiarioRoutes.post('/import', requireManage('hr'), async (c) => {
   const user = c.get('user');
   await auditLog({
     userId: user.id, username: user.username, action: 'hr.vestiario.import', entity: 'hr_capo', entityId: 0,
-    details: { capi: capi.length, nuovi: capi.filter(k => k.nuovo).length, taglie: plan.assegnazioni.length, gilet: plan.gilet.length },
+    details: { capi: capi.length, nuovi: capi.filter(k => k.nuovo).length, taglie: plan.assegnazioni.length, gilet: plan.gilet.length, esclusi: plan.esclusi.length },
   });
   return c.json({ applicato: true, ...riepilogo });
 });
