@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // db simulato: registra le query (testo + valori) e risponde con quanto impostato in `stato`.
 const h = vi.hoisted(() => {
   process.env.JWT_SECRET = 'test';   // lib/auth.js (importato da osti.js e contracts.js) lo richiede all'import
-  return { calls: [] as { text: string; values: unknown[] }[], rows: [] as unknown[] };
+  return { calls: [] as { text: string; values: unknown[] }[], rows: [] as unknown[], begins: 0, failOn: '' };
 });
 vi.mock('../../../db/client.js', () => {
   // db({...}) (helper di postgres.js) → oggetto riconoscibile; db`...` → registra la query
@@ -11,14 +11,17 @@ vi.mock('../../../db/client.js', () => {
     if (!Array.isArray(a)) return { __set: a };
     const text = a.join('?');
     h.calls.push({ text, values: v });
+    if (h.failOn && text.includes(h.failOn)) return Promise.reject(new Error('db giù'));
     return Promise.resolve(text.trim().startsWith('SELECT') ? h.rows : []);
   };
+  db.begin = (fn: (tx: unknown) => Promise<unknown>) => { h.begins++; return fn(db); };   // senza rollback vero: basta contare e far fallire
   return { db };
 });
 vi.mock('../../../lib/logger.js', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 import { applyEmployeeUpdate, cessaScaduti } from '../employee-update.js';
-import { buildPlan, contrattiOf } from '../osti-sync.js';
+import { buildPlan, contrattiOf, ostiDate, applyPlan, type Ctx, type Plan } from '../osti-sync.js';
+import { todayRome } from '../../../lib/date.js';
 import { registraContratto } from '../contracts.js';
 
 const PASSATA = '2000-01-31';
@@ -28,7 +31,7 @@ const actor = { id: null, display_name: 'test' };
 const updateSet = () => (h.calls.find(c => c.text.includes('UPDATE hr_employee SET'))!.values[0] as { __set: Record<string, unknown> }).__set;
 const eventi = () => h.calls.filter(c => c.text.includes('INSERT INTO hr_employee_event')).map(c => (c.values[0] as { __set: Record<string, unknown> }).__set);
 
-beforeEach(() => { h.calls.length = 0; h.rows = []; });
+beforeEach(() => { h.calls.length = 0; h.rows = []; h.begins = 0; h.failOn = ''; });
 
 describe('data di cessazione trascorsa → cessato', () => {
   it('modifica della scheda con data passata: stato cessato e evento alla data di cessazione', async () => {
@@ -272,5 +275,57 @@ describe('registraContratto', () => {
     expect(r).toBe(false);
     expect(has(log, 'INSERT INTO hr_employee_contract')).toBe(false);
     expect(has(log, 'INSERT INTO hr_employee_event')).toBe(false);
+  });
+});
+
+
+describe('atomicità: scheda ed eventi vanno insieme', () => {
+  it('senza tx del chiamante apre una transazione; con tx non ne apre un\'altra', async () => {
+    await applyEmployeeUpdate(1, { stato: 'attivo' }, { telefono: '2' }, { silent: false, actor });
+    expect(h.begins).toBe(1);
+    h.begins = 0;
+    await applyEmployeeUpdate(1, { stato: 'attivo' }, { telefono: '2' }, { silent: false, actor, tx: (await import('../../../db/client.js')).db });
+    expect(h.begins).toBe(0);
+  });
+
+  it('se l\'evento fallisce l\'errore arriva al chiamante (la transazione annulla anche l\'UPDATE)', async () => {
+    h.failOn = 'INSERT INTO hr_employee_event';
+    await expect(applyEmployeeUpdate(1, { stato: 'attivo' }, { stato: 'cessato', data_cessazione: PASSATA }, { silent: false, actor }))
+      .rejects.toThrow('db giù');
+    expect(h.begins).toBe(1);
+  });
+});
+
+describe('applyPlan: una scheda = una transazione', () => {
+  let ctx: Ctx;
+  const piano = { emp: { id: 1, cognome: 'Rossi', nome: 'Mario' }, fill: {}, change: {}, changes: [], cessa: false, riassunta: null, takeFrom: [9] } as unknown as Plan;
+  beforeEach(() => { h.rows = [{ id: 9, matricola: '123' }]; ctx = { today: '2025-01-01', matricolaOf: new Map([[9, '123']]) } as unknown as Ctx; });
+
+  it('riuscita: matricola tolta e evento nella stessa transazione, poi si aggiorna il contesto', async () => {
+    await applyPlan(piano, ctx);
+    expect(h.begins).toBe(1);
+    expect(updateSet()).toMatchObject({ matricola: null });
+    expect(ctx.matricolaOf.has(9)).toBe(false);
+  });
+
+  it('un errore a metà: si propaga e il contesto non cambia (la scheda 9 conserva la matricola)', async () => {
+    h.failOn = 'INSERT INTO hr_employee_event';
+    await expect(applyPlan(piano, ctx)).rejects.toThrow('db giù');
+    expect(ctx.matricolaOf.get(9)).toBe('123');
+  });
+});
+
+describe('date', () => {
+  it('ostiDate: date valide sì, inesistenti no', () => {
+    expect(ostiDate('05/03/2024')).toBe('2024-03-05');
+    expect(ostiDate('29/02/2024')).toBe('2024-02-29');
+    expect(ostiDate('31/02/2024')).toBeNull();
+    expect(ostiDate('99/99/2020')).toBeNull();
+    expect(ostiDate('00/00/0000')).toBeNull();
+    expect(ostiDate('29/02/2023')).toBeNull();
+  });
+
+  it('todayRome: formato YYYY-MM-DD', () => {
+    expect(todayRome()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
