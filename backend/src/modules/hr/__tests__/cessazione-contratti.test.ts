@@ -211,12 +211,13 @@ describe('sync Osti: contratti', () => {
 
 describe('registraContratto', () => {
   // tx simulato: risponde per tipo di query
-  const mkTx = (r: { update?: unknown[]; insert?: unknown[]; bloccato?: unknown[] }) => {
+  const mkTx = (r: { update?: unknown[]; insert?: unknown[]; bloccato?: unknown[]; eliminato?: unknown[] }) => {
     const log: string[] = [];
     const tx: any = (a: any) => {
       const text = a.join('?');
       log.push(text);
       if (text.includes('WHERE employee_id = ?') && text.includes('AND modificato')) return Promise.resolve(r.bloccato ?? []);
+      if (text.includes('FROM hr_contract_eliminato')) return Promise.resolve(r.eliminato ?? []);
       if (text.includes('UPDATE hr_employee_contract SET data_fine')) return Promise.resolve(r.update ?? []);
       if (text.includes('INSERT INTO hr_employee_contract')) return Promise.resolve(r.insert ?? []);
       return Promise.resolve([]);
@@ -259,6 +260,14 @@ describe('registraContratto', () => {
 
   it('contratto corretto a mano: la fonte non lo tocca, non lo duplica e non crea eventi', async () => {
     const { tx, log } = mkTx({ bloccato: [{ id: 9 }], insert: [{ id: 1 }] });
+    const r = await registraContratto(tx, 1, { matricola: null, qualifica: null, tipo: null, inizio: '2024-01-01', fine: '2024-12-31' }, user, oggi, 'Contratto interinale');
+    expect(r).toBe(false);
+    expect(has(log, 'INSERT INTO hr_employee_contract')).toBe(false);
+    expect(has(log, 'INSERT INTO hr_employee_event')).toBe(false);
+  });
+
+  it('contratto eliminato a mano: import e sync non lo ricreano e non creano eventi', async () => {
+    const { tx, log } = mkTx({ eliminato: [{ id: 3 }], insert: [{ id: 1 }] });
     const r = await registraContratto(tx, 1, { matricola: null, qualifica: null, tipo: null, inizio: '2024-01-01', fine: '2024-12-31' }, user, oggi, 'Contratto interinale');
     expect(r).toBe(false);
     expect(has(log, 'INSERT INTO hr_employee_contract')).toBe(false);
