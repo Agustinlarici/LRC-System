@@ -177,7 +177,8 @@ export function VestiarioView({ tab }: { tab: Tab }) {
 
   // taglia di ogni dipendente per capo: "employee_id:capo_id" → taglia
   const tagliaOf = useMemo(() => new Map(taglie.map(t => [`${t.employee_id}:${t.capo_id}`, t.taglia])), [taglie]);
-  const nSenzaTaglie = useMemo(() => rows.filter(e => !capi.some(k => tagliaOf.has(`${e.id}:${k.id}`))).length, [rows, capi, tagliaOf]);
+  // «Non consegnare» = niente vestiario da ordinare: non è un'anagrafica incompleta
+  const nSenzaTaglie = useMemo(() => rows.filter(e => !esclusi.has(e.id) && !capi.some(k => tagliaOf.has(`${e.id}:${k.id}`))).length, [rows, capi, tagliaOf, esclusi]);
 
   const perNome = (a: HrEmployee, b: HrEmployee) => a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome);
   const elenco = useMemo(
