@@ -46,6 +46,11 @@ const tipoNazLabel = (v: string | null | undefined) => (v === 'ITALIANO' ? 'ITAL
 const gridCols = (warn: boolean) => (warn ? '24px ' : '') + GRID_COLS;
 // Larghezza minima della tabella: somma delle colonne, così righe e intestazione hanno lo stesso sfondo
 const TABLE_MIN_WIDTH = 3800;
+// Righe tutte della stessa altezza: nel DOM stanno solo quelle visibili (+ un margine), le altre sono
+// uno spazio vuoto alto uguale. Con centinaia di schede la pagina era lenta a caricare.
+const ROW_H = 50;
+const ROW_OVERSCAN = 20;
+const ROW_STEP = 10;   // la finestra si sposta a blocchi di 10 righe: meno rendering durante lo scroll
 const GRID_COLS = '28px minmax(130px,1fr) minmax(110px,1fr) 90px 56px minmax(100px,1fr) minmax(120px,1fr) '
   + 'minmax(100px,1fr) minmax(100px,1fr) 92px minmax(170px,1.2fr) minmax(170px,1.2fr) minmax(110px,1fr) 60px 64px '
   + 'minmax(120px,1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 80px '
@@ -213,9 +218,12 @@ export default function DipendentiPage() {
     window.addEventListener('resize', recompute);
     return () => window.removeEventListener('resize', recompute);
   }, [showFilters]);
+  const [firstRow, setFirstRow] = useState(0);
   function syncHeaderScroll() {
     if (headerScrollRef.current && bodyScrollRef.current) {
       headerScrollRef.current.scrollLeft = bodyScrollRef.current.scrollLeft;
+      const blocco = Math.floor(bodyScrollRef.current.scrollTop / ROW_H / ROW_STEP) * ROW_STEP;
+      setFirstRow(prev => (prev === blocco ? prev : blocco));
     }
     if (tagMenuFor !== null) setTagMenuFor(null);
   }
@@ -301,6 +309,9 @@ export default function DipendentiPage() {
       && (skip === 'stato' || !statoFilter || e.stato === statoFilter);
   };
   const visible = employees.filter(e => matches(e));
+  // Finestra di righe da disegnare (vedi ROW_H)
+  const winStart = Math.max(0, Math.min(firstRow, visible.length) - ROW_OVERSCAN);
+  const winEnd = Math.min(visible.length, firstRow + Math.ceil(bodyMaxHeight / ROW_H) + ROW_OVERSCAN * 2);
   const showWarnCol = visible.some(e => e.import_warning);
   // Opzioni di ogni menu: solo quelle con almeno un dipendente tra gli altri filtri attivi
   // (il valore già selezionato resta sempre, così si può togliere).
@@ -1123,7 +1134,9 @@ export default function DipendentiPage() {
             <SkeletonTable rows={8} cols={6} />
           ) : visible.length === 0 ? (
             <EmptyState title="Nessun dipendente trovato" hint="Prova a cambiare o azzerare i filtri." />
-          ) : visible.map(e => (
+          ) : (<>
+            {winStart > 0 && <div style={{ height: winStart * ROW_H }} aria-hidden />}
+            {visible.slice(winStart, winEnd).map(e => (
             // Riga cliccabile ma NON un <a>: dentro un link il browser trascina invece di selezionare il testo,
             // e il copia/incolla dalla tabella non funziona. Se c'è testo selezionato, il click non apre la scheda.
             <div key={e.id} role="link" tabIndex={0}
@@ -1134,7 +1147,7 @@ export default function DipendentiPage() {
               }}
               onKeyDown={ev => { if (ev.key === 'Enter') router.push(`/hr/dipendenti/${e.id}`); }}
               className="relative z-0 grid gap-x-3 px-4 py-3 border-b border-stone-50 last:border-b-0 bg-white hover:bg-stone-50 transition-colors items-center cursor-pointer select-text"
-              style={{ gridTemplateColumns: gridCols(showWarnCol) }}
+              style={{ gridTemplateColumns: gridCols(showWarnCol), height: ROW_H }}
             >
               {showWarnCol && (
                 <div className="text-center">
@@ -1213,7 +1226,9 @@ export default function DipendentiPage() {
                 <StatusBadge tone={STATO_TONE[e.stato] ?? 'neutral'}>{STATO_LABEL[e.stato]}</StatusBadge>
               </div>
             </div>
-          ))}
+            ))}
+            {winEnd < visible.length && <div style={{ height: (visible.length - winEnd) * ROW_H }} aria-hidden />}
+          </>)}
         </div>
         </div>
       </div>
