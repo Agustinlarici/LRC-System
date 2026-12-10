@@ -4,6 +4,8 @@
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
+import { cellaOpzione } from './matrice.js';
+import { collapse } from './text.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO } from './ordini-stato.js';
 import { applicaRegole, statoCommessa, type ArticoloOrdine, type ComponenteCatalogo, type Regola, type RegolaInput, type RisultatoComponente, type StatoCommessa } from './ordini-motore.js';
 import { leggiGruppi } from './valori.js';
@@ -93,4 +95,47 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     const n = new Set(articoli.map(a => a.codice)).size;
     return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp };
   });
+}
+
+export interface TabellaOrdini {
+  modelli: { modello: string; schede: number }[]; modello: string; termini: string[];
+  righe: { id: number; commessa: string; modello: string | null; celle: Record<string, string> }[];
+}
+
+/** Siglas (colonne) usate dalle regole attive per un modello, nell'ordine in cui compaiono. Non dipende dalla configurazione del programma «schede». */
+export function sigleDelleRegole(regole: readonly Regola[], modello: string): string[] {
+  const m = modello.toUpperCase();
+  const out: string[] = [];
+  for (const r of regole) {
+    if (!r.attiva || !r.scheda) continue;
+    const rm = r.modello.toUpperCase();
+    if (rm !== '*' && !(m.startsWith(rm) || rm.startsWith(m))) continue;
+    for (const s of r.scheda.sigle) { const k = collapse(s); if (k && !out.includes(k)) out.push(k); }
+  }
+  return out;
+}
+
+/** Tabella commesse × siglas di «Ordini produzione»: le colonne sono le siglas lette dalle regole attive, le celle il valore trovato nella scheda. */
+export async function tabellaOrdini(modello?: string, q?: string): Promise<TabellaOrdini> {
+  const modelli = await db<{ modello: string; schede: number }[]>`
+    SELECT modello, count(*)::int AS schede FROM ferrari_file
+    WHERE stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND modello IS NOT NULL
+    GROUP BY modello ORDER BY max(caricato_at) DESC`;
+  const scelto = (modello?.trim().toUpperCase() || modelli[0]?.modello) ?? '';
+  if (!scelto) return { modelli, modello: '', termini: [], righe: [] };
+  const termini = sigleDelleRegole(await elencoRegole(), scelto);
+  const schede = await db<{ id: number; canonico: Canonico }[]>`
+    SELECT id, canonico - 'celle' AS canonico FROM ferrari_file
+    WHERE modello = ${scelto} AND stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND canonico IS NOT NULL
+    ORDER BY caricato_at DESC, id DESC LIMIT 1000`;
+  const cerca = q?.trim();
+  const righe = (cerca ? schede.filter(s => (s.canonico.header.commessa ?? '').includes(cerca)) : schede).slice(0, 500).map(s => {
+    const celle: Record<string, string> = {};
+    for (const t of termini) {
+      const o = s.canonico.opzioni.find(x => collapse(x.codice) === t);   // come nella tabella «schede»: vale la prima voce con quella sigla
+      if (o) celle[t] = cellaOpzione(o);
+    }
+    return { id: Number(s.id), commessa: s.canonico.header.commessa ?? '', modello: s.canonico.header.tipo_matricola.modello, celle };
+  });
+  return { modelli, modello: scelto, termini, righe };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sigleDelleRegole } from '../ordini-regole.js';
 import { applicaRegole, statoCommessa, RegolaSchema, type Regola, type RegolaInput } from '../ordini-motore.js';
 import { trovaSequenza, trovaTutte } from '../sequenza.js';
 import type { Opzione } from '../types.js';
@@ -65,5 +66,14 @@ describe('sequenza: prefisso e tutte le occorrenze', () => {
   });
   it('trovaTutte non ripete NERO dentro NERO OPACO', () => {
     expect(trovaTutte('NERO OPACO E ROSSO', { cerca: ['NERO', 'NERO OPACO', 'ROSSO'], finestra: null }).map(c => c.testo)).toEqual(['NERO OPACO', 'ROSSO']);
+  });
+});
+
+describe('colonne della tabella commesse', () => {
+  it('sono le sigle delle regole attive per il modello, senza doppioni e nell\'ordine delle regole', () => {
+    const r = [regola({ id: 1, scheda: { sigle: ['AAA1', 'bbb2'], leggi: 'valore' } }), regola({ id: 2, scheda: { sigle: ['BBB2', 'CCC3'], leggi: 'valore' } }),
+      regola({ id: 3, attiva: false, scheda: { sigle: ['SPENTA'], leggi: 'valore' } }), regola({ id: 4, modello: 'Y200', scheda: { sigle: ['ALTRO'], leggi: 'valore' } }),
+      regola({ id: 5, scheda: null })];
+    expect(sigleDelleRegole(r, 'X100')).toEqual(['AAA1', 'BBB2', 'CCC3']);
   });
 });

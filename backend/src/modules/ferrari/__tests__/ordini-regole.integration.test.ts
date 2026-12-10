@@ -59,6 +59,11 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
     expect(j.commesse[0]).toMatchObject({ stato: 'ok' });
     expect(j.commesse[0]!.componenti[0]).toMatchObject({ componente: 'Spoiler prova', voci: [{ origine: 'scheda+nota' }] });
     expect(JSON.stringify(j)).not.toContain('verniciato');
+    // le colonne della tabella sono le sigle delle regole (non dipendono dalla configurazione del programma «schede»)
+    const t = await (await chiama('GET', '/ordini-tabella?modello=ZZ100&q=991001', admin)).json() as { termini: string[]; righe: { commessa: string; celle: Record<string, string> }[] };
+    expect(t.termini).toEqual(['ZZ01']);
+    expect(t.righe[0]).toMatchObject({ commessa: '991001', celle: { ZZ01: 'Rosso Prova' } });
+    expect((await chiama('GET', '/ordini-tabella?modello=ZZ100', senza)).status).toBe(403);
     expect((await chiama('GET', '/ordini-componenti?commesse=991001', senza)).status).toBe(403);
     expect((await chiama('POST', '/regole-ordini', senza, regola)).status).toBe(403);
   });
@@ -78,6 +83,8 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
     expect((await chiama('PUT', `/regole-ordini/${x!.id}`, admin, { ...regola, attiva: false })).status).toBe(200);
     const j = await (await chiama('GET', '/ordini-componenti?commesse=991001', admin)).json() as { commesse: { componenti: unknown[] }[] };
     expect(j.commesse[0]!.componenti).toEqual([]);
+    const t = await (await chiama('GET', '/ordini-tabella?modello=ZZ100', admin)).json() as { termini: string[] };
+    expect(t.termini).toEqual([]);                      // regola spenta = nessuna colonna
     expect((await chiama('POST', '/regole-ordini', admin, { nome: 'TEST-vuota', etichetta: 'x', componenti: [] })).status).toBe(400);
     expect((await chiama('DELETE', `/regole-ordini/${x!.id}`, admin)).status).toBe(200);
     expect((await chiama('DELETE', `/regole-ordini/${x!.id}`, admin)).status).toBe(404);
