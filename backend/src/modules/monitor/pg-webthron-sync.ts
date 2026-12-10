@@ -16,12 +16,13 @@
  */
 
 import { db } from '../../db/client.js';
-import { queryWebthronEvents, getWebthronPool, BULK_SLICE_HOURS, WebthronEvent, LineaCombo } from './mysql-client.js';
+import { queryWebthronEvents, getWebthronPool, BULK_SLICE_HOURS, WebthronEvent, LineaCombo, type LetturaEsito } from './mysql-client.js';
 import { logger } from '../../lib/logger.js';
 import { isIKnowEnabled } from '../../lib/system-flags.js';
 import { startRun, endRun, failRun } from '../../lib/sync-stats.js';
 import { isQuietHour, productionDayOf } from './webthron-time.js';
 import { dedupeByKey } from './webthron-dedupe.js';
+import { idDaEliminare, valutaEliminazione, finestraGiorni, RICONCILIA_MARGINE_MS } from './webthron-riconcilia.js';
 import { trackedPass } from './tracked-pass.js';
 
 export type ProdRow = WebthronEvent;
@@ -374,6 +375,42 @@ const INSERT_CHUNK = 2000;
 const SERIALI_CHUNK = 2000;
 
 /**
+ * Dopo una rilettura a giorni interi, toglie dallo storico le righe della finestra che in iKnow non ci sono più
+ * (stessa chiave: fase + seriale + datain), così lo storico resta uguale a WebThron. Protezioni:
+ * niente se la lettura è stata troncata; niente sulle ultime ore (potevano arrivare dopo la lettura);
+ * niente se la quota da togliere è sospetta (vedi valutaEliminazione). Ritorna le righe eliminate.
+ */
+async function riconciliaFinestra(
+  lette: WebthronEvent[], fromDay: string, toDay: string, esito: LetturaEsito, letturaIniziataAt: Date, origine: string,
+): Promise<number> {
+  if (esito.troncato) {
+    logger.warn(`[Riconcilia] ${origine}: lettura troncata, non si elimina nulla`);
+    return 0;
+  }
+  const { da, a } = finestraGiorni(fromDay, toDay);
+  const fine = new Date(Math.min(a.getTime(), letturaIniziataAt.getTime() - RICONCILIA_MARGINE_MS));
+  if (fine <= da) return 0;
+
+  const nelloStorico = await db`
+    SELECT id, fase, cod_seriale, data_inserimento FROM webthron_events_history
+    WHERE data_inserimento >= ${da} AND data_inserimento < ${fine}
+  ` as unknown as Array<{ id: number; fase: string; cod_seriale: string; data_inserimento: Date }>;
+
+  const ids = idDaEliminare(nelloStorico, lette);
+  const verdetto = valutaEliminazione(ids.length, nelloStorico.length);
+  if (verdetto.motivo) logger.warn(`[Riconcilia] ${origine}: ${verdetto.motivo}`);
+  if (!verdetto.ok) return 0;
+
+  let eliminate = 0;
+  for (let i = 0; i < ids.length; i += INSERT_CHUNK) {
+    const res = await db`DELETE FROM webthron_events_history WHERE id = ANY(${ids.slice(i, i + INSERT_CHUNK)})`;
+    eliminate += res.count;
+  }
+  logger.info(`[Riconcilia] ${origine}: ${eliminate} righe eliminate (non più in WebThron) su ${nelloStorico.length} nella finestra`);
+  return eliminate;
+}
+
+/**
  * Legge un giorno intero da WebThron e lo scrive nello storico (upsert idempotente).
  * Non controlla gli interruttori: li controllano i chiamanti (rilettura notturna, carica iniziale).
  * Ritorna le righe lette; lancia l'errore se WebThron non risponde.
@@ -383,8 +420,10 @@ export async function loadDayIntoHistory(dateStr: string): Promise<number> {
   const deliberaFasi = getDeliberaFasi();
   if (combos.length === 0) return 0;
 
-  const rows = await queryWebthronEvents(combos, deliberaFasi, { mode: 'range', from: dateStr, to: dateStr });
-  if (rows.length === 0) return 0;
+  const inizio = new Date();
+  const esito: LetturaEsito = { troncato: false };
+  const rows = await queryWebthronEvents(combos, deliberaFasi, { mode: 'range', from: dateStr, to: dateStr }, esito);
+  if (rows.length === 0) return 0;   // lettura vuota: mai eliminare
 
   const records = dedupeByKey(rows.map(r => ({
     fase:             r.fase,
@@ -403,7 +442,8 @@ export async function loadDayIntoHistory(dateStr: string): Promise<number> {
   })));
 
   const changed = await upsertHistory(records);
-  logger.info(`[FullDaySync] ${dateStr} — ${rows.length} eventi da WebThron, ${changed} modificati in history`);
+  const eliminate = await riconciliaFinestra(rows, dateStr, dateStr, esito, inizio, dateStr);
+  logger.info(`[FullDaySync] ${dateStr} — ${rows.length} eventi da WebThron, ${changed} modificati, ${eliminate} eliminati in history`);
   return rows.length;
 }
 
@@ -446,8 +486,10 @@ export async function loadRangeIntoHistory(from: string, to: string): Promise<nu
   const deliberaFasi = getDeliberaFasi();
   if (combos.length === 0) return 0;
 
-  const rows = await queryWebthronEvents(combos, deliberaFasi, { mode: 'range', from, to, sliceHours: BULK_SLICE_HOURS });
-  if (rows.length === 0) return 0;
+  const inizio = new Date();
+  const esito: LetturaEsito = { troncato: false };
+  const rows = await queryWebthronEvents(combos, deliberaFasi, { mode: 'range', from, to, sliceHours: BULK_SLICE_HOURS }, esito);
+  if (rows.length === 0) return 0;   // lettura vuota: mai eliminare
 
   const records = dedupeByKey(rows.map(r => ({
     fase:             r.fase,
@@ -466,7 +508,8 @@ export async function loadRangeIntoHistory(from: string, to: string): Promise<nu
   })));
 
   const changed = await upsertHistory(records);
-  logger.info(`[RangeSync] ${from} → ${to} — ${rows.length} eventi da WebThron, ${changed} modificati in history`);
+  const eliminate = await riconciliaFinestra(rows, from, to, esito, inizio, `${from} → ${to}`);
+  logger.info(`[RangeSync] ${from} → ${to} — ${rows.length} eventi da WebThron, ${changed} modificati, ${eliminate} eliminati in history`);
   return rows.length;
 }
 
