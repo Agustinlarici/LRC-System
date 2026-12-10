@@ -15,6 +15,7 @@ import { ContractsCard } from './ContractsCard';
 import { EmployeeAvatar } from '@/components/hr/EmployeeAvatar';
 import { tagBadgeStyle } from '@/lib/tagColors';
 import { resizePhoto } from '@/lib/hrPhoto';
+import { getPrevPath, prevLabel } from '@/lib/prevPage';
 import { OstiMark, OstiLegend, isOstiLabel } from '@/components/ui/OstiMark';
 
 const BACKEND = typeof window !== 'undefined'
@@ -58,6 +59,8 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default function EmployeeDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const [prev, setPrev] = useState<string | null>(null);
+  useEffect(() => { setPrev(prevLabel(getPrevPath(window.location.pathname))); }, []);
   const id = Number(params.id);
   const { canManage, canView } = useAuth();
   const manage = canManage('hr');
@@ -157,7 +160,11 @@ export default function EmployeeDetailPage() {
         </p>
       )}
       <PageHeader
-        back={{ label: 'Dipendenti', href: '/hr/dipendenti' }}
+        back={{
+          // Se si arriva da un'altra pagina dell'app (organigramma, richieste...) «indietro» torna lì
+          label: prev ?? 'Dipendenti', href: '/hr/dipendenti',
+          onClick: prev ? (e) => { if (window.history.length > 1) { e.preventDefault(); router.back(); } } : undefined,
+        }}
         title={`${employee.cognome} ${employee.nome}`}
         badge={<>
           <StatusBadge tone={STATO_TONE[employee.stato] ?? 'neutral'}>{STATO_LABEL[employee.stato]}</StatusBadge>

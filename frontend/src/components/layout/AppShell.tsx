@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import type { ModuleKey } from '@/types';
 import { isKioskPath } from '@/lib/kiosk';
 import { usePageTracking } from '@/lib/usePageTracking';
+import { trackPath } from '@/lib/prevPage';
 
 // ─── Route → module mapping ───────────────────────────────────────────────────
 
@@ -107,6 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loading, user, pathname, router]);
 
   usePageTracking(user?.id ?? null, pathname, isFullscreen);
+  useEffect(() => { trackPath(pathname); }, [pathname]);
 
   // ── Fullscreen layouts (no sidebar) ────────────────────────────────────────
 

@@ -5,7 +5,7 @@ interface Props {
   title:        string;
   description?: React.ReactNode;
   /** Percorso di ritorno mostrato sopra il titolo, es. { label: 'Programma Produzione', href: '/produzione' } */
-  back?:        { label: string; href: string };
+  back?:        { label: string; href: string; onClick?: (e: React.MouseEvent) => void };
   /** Badge o altro accanto al titolo */
   badge?:       React.ReactNode;
   /** Azioni, sempre allineate a destra: l'azione principale per ultima */
@@ -18,7 +18,7 @@ export function PageHeader({ title, description, back, badge, actions }: Props) 
     <header className="d-print-none mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         {back && (
-          <Link href={back.href} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink-800 transition-colors mb-1">
+          <Link href={back.href} onClick={back.onClick} className="inline-flex items-center gap-1 text-sm text-muted hover:text-ink-800 transition-colors mb-1">
             <span aria-hidden>←</span> {back.label}
           </Link>
         )}
