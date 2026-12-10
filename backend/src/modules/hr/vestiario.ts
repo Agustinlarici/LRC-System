@@ -13,6 +13,18 @@ export const modificaTagliaSchema = z.object({
   taglia:      z.enum(TAGLIE).nullable(),
 });
 
+// Gilet sì/no di una persona (cambio manuale)
+export const modificaGiletSchema = z.object({
+  employee_id: z.number().int().positive(),
+  gilet:       z.boolean(),
+});
+
+// «Non consegnare il vestiario» sì/no di una persona (cambio manuale)
+export const modificaEsclusoSchema = z.object({
+  employee_id: z.number().int().positive(),
+  escluso:     z.boolean(),
+});
+
 const ALIAS: Record<string, Taglia> = { '2XL': 'XXL', 'XXXL': '3XL' };
 
 export function normText(s: string): string {
@@ -58,6 +70,12 @@ export function isGiletHeader(raw: string): boolean {
   return !!p && p.nome === 'GILET' && p.colore === '';
 }
 
+// Colonna NON CONSEGNARE: sì/no come il gilet
+export function isEsclusoHeader(raw: string): boolean {
+  const p = parseCapoHeader(raw);
+  return !!p && p.nome === 'NON CONSEGNARE' && p.colore === '';
+}
+
 export interface EmpLite { id: number; nome: string; cognome: string; stato: string }
 
 export interface ImportCapo { col: number; nome: string; colore: string }
@@ -65,6 +83,7 @@ export interface ImportAssegnazione { employee_id: number; col: number; taglia: 
 export interface ImportPlan {
   capi: ImportCapo[];                                  // colonne riconosciute come capi
   gilet: { employee_id: number; valore: boolean }[];  // colonna GILET (sì/no)
+  esclusi: { employee_id: number; valore: boolean }[]; // colonna NON CONSEGNARE (sì/no)
   assegnazioni: ImportAssegnazione[];
   non_trovati: { riga: number; nome: string; motivo: string }[];
   avvisi: { riga: number; nome: string; capo: string; valore: string; motivo: string }[];
@@ -74,9 +93,11 @@ export interface ImportPlan {
 export function buildImportPlan(header: string[], rows: string[][], employees: EmpLite[]): ImportPlan {
   const capi: ImportCapo[] = [];
   let giletCol = -1;
+  let esclusoCol = -1;
   const seen = new Set<string>();
   for (let col = 1; col < header.length; col++) {
     if (isGiletHeader(header[col] ?? '')) { if (giletCol < 0) giletCol = col; continue; }
+    if (isEsclusoHeader(header[col] ?? '')) { if (esclusoCol < 0) esclusoCol = col; continue; }
     const p = parseCapoHeader(header[col] ?? '');
     if (!p) continue;
     const key = `${p.nome}|${p.colore}`;
@@ -92,7 +113,7 @@ export function buildImportPlan(header: string[], rows: string[][], employees: E
     add(normText(`${e.nome} ${e.cognome}`), e);   // nel caso l'Excel abbia «Nome Cognome»
   }
 
-  const plan: ImportPlan = { capi, gilet: [], assegnazioni: [], non_trovati: [], avvisi: [] };
+  const plan: ImportPlan = { capi, gilet: [], esclusi: [], assegnazioni: [], non_trovati: [], avvisi: [] };
   const done = new Set<number>();
   rows.forEach((row, i) => {
     const riga = i + 2;   // riga Excel (1 = intestazione)
@@ -111,6 +132,12 @@ export function buildImportPlan(header: string[], rows: string[][], employees: E
       const v = parseSiNo(valore);
       if (v === null) plan.avvisi.push({ riga, nome, capo: 'GILET', valore, motivo: 'Valore non riconosciuto (serve SI o NO)' });
       else if (v !== '') plan.gilet.push({ employee_id: emp.id, valore: v });
+    }
+    if (esclusoCol >= 0) {
+      const valore = (row[esclusoCol] ?? '').trim();
+      const v = parseSiNo(valore);
+      if (v === null) plan.avvisi.push({ riga, nome, capo: 'NON CONSEGNARE', valore, motivo: 'Valore non riconosciuto (serve SI o NO)' });
+      else if (v !== '') plan.esclusi.push({ employee_id: emp.id, valore: v });
     }
     for (const c of capi) {
       const valore = (row[c.col] ?? '').trim();
