@@ -113,9 +113,6 @@ export async function getActiveLineeWithCombos(): Promise<LineaCombo[]> {
   return rows as unknown as LineaCombo[];
 }
 
-// «Nuova commessa» valida: non vuota e non 'XXXXXX' (= nessun cambio). Nello storico si salva il valore com'è;
-// qui sotto, nelle due query che la applicano, la condizione è `upper(btrim(nuova_commessa)) !~ '^X+$'`
-// (NULL non passa: il confronto dà NULL).
 /**
  * «Nuova commessa» (campo iKnow 174): se un seriale ha una scheda con commessa nuova, quella vale per
  * TUTTE le righe del seriale. Vince la scheda più recente (`data_inserimento`) che ne ha una.
@@ -131,7 +128,7 @@ async function applicaNuovaCommessa(seriali: string[]): Promise<number> {
       FROM (
         SELECT DISTINCT ON (cod_seriale) cod_seriale, nuova_commessa AS nuova
         FROM webthron_events_history
-        WHERE cod_seriale = ANY(${blocco}) AND upper(btrim(nuova_commessa)) !~ '^X+$'
+        WHERE cod_seriale = ANY(${blocco}) AND nuova_commessa IS NOT NULL
         ORDER BY cod_seriale, data_inserimento DESC, id DESC
       ) s
       WHERE h.cod_seriale = s.cod_seriale AND h.commessa IS DISTINCT FROM s.nuova
@@ -192,7 +189,7 @@ async function sostituisciModificate(rows: WebthronEvent[]): Promise<{ sostituit
       ), nuova AS (
         SELECT COALESCE(
           (SELECT nuova_commessa FROM webthron_events_history
-            WHERE cod_seriale = ${r.cod_seriale} AND upper(btrim(nuova_commessa)) !~ '^X+$'
+            WHERE cod_seriale = ${r.cod_seriale} AND nuova_commessa IS NOT NULL
             ORDER BY data_inserimento DESC, id DESC LIMIT 1),
           ${commessa}::text
         ) AS v
