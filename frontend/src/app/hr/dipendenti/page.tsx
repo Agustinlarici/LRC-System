@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtMatricola } from '@/lib/utils';
 import type { HrEmployee, HrDepartment, HrPlant, HrContractCompany, HrEmployeeTag } from '@/types';
 import { ImportExcelButton, type ImportExcelHandle, type ImportResult, type ImportIssue } from '@/components/ui/ImportExcelButton';
+import { runCessazioniImport } from './cessazioniImport';
 import { runOstiImport } from './ostiImport';
 import { NewEmployeeModal } from './NewEmployeeModal';
 import { TagsSettingsModal } from './TagsSettingsModal';
@@ -479,6 +480,11 @@ export default function DipendentiPage() {
       if (!empRes.ok || !depRes.ok) return { inserted: 0, skipped: 0, errors: 1, detail: 'Impossibile leggere dipendenti e reparti.' };
       return runOstiImport(rows, { backend: BACKEND, employees: await empRes.json(), departments: await depRes.json(), plants, companies, confirm, onChanged: refreshEmployees });
     }
+    if (variant === 'cessazioni') {
+      const empRes = await fetch(`${BACKEND}/api/hr/employees`, { credentials: 'include' });
+      if (!empRes.ok) return { inserted: 0, skipped: 0, errors: 1, detail: 'Impossibile leggere i dipendenti.' };
+      return runCessazioniImport(rows, { backend: BACKEND, employees: await empRes.json(), confirm });
+    }
     // 'storico': i cambiamenti compaiono nella timeline con la data di oggi.
     // 'sostituisci': i dati si aggiornano senza lasciare eventi, come se fossero sempre stati così.
     const historyQuery = variant === 'sostituisci' ? '?storico=0' : '';
@@ -864,6 +870,10 @@ export default function DipendentiPage() {
                       title={`CSV del gestionale paghe, una riga per contratto. Colonne attese: ${CONTRACT_COLUMNS.join(', ')}`}
                       onClick={() => { setShowMore(false); setShowAvanzate(false); contractsRef.current?.open(); }}
                       className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Import massivo contratti interinali</button>
+                        <button type="button" role="menuitem"
+                      title="CSV con due colonne: COGNOME E NOME e DATA CESSAZIONE (gg/mm/aaaa). Aggiorna solo la data di cessazione; se la scheda ne ha già una uguale o più recente, resta quella"
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('cessazioni'); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Importa date di cessazione</button>
                         <button type="button" role="menuitem"
                       title="Elenco dipendenti di Osti (CSV): abbina per cognome e nome (o Nome Osti) e aggiorna le schede"
                       onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('osti'); }}
