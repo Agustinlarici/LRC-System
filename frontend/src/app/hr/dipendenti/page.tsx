@@ -11,6 +11,7 @@ import { ImportExcelButton, type ImportExcelHandle, type ImportResult, type Impo
 import { runOstiImport } from './ostiImport';
 import { NewEmployeeModal } from './NewEmployeeModal';
 import { TagsSettingsModal } from './TagsSettingsModal';
+import { PlantsSettingsModal } from './PlantsSettingsModal';
 import { usePromptDialog, useChoiceDialog, useConfirmDialog, SKIP_ALL } from '@/components/ui/PromptDialog';
 import { tagDotStyle } from '@/lib/tagColors';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -141,6 +142,7 @@ export default function DipendentiPage() {
   const [showFilters,   setShowFilters]   = useState(true);
   const [showNew,       setShowNew]       = useState(false);
   const [showTags,      setShowTags]      = useState(false);
+  const [showPlants,    setShowPlants]    = useState(false);
   const [tagMenuFor,    setTagMenuFor]    = useState<number | null>(null);
   const [showMore,      setShowMore]      = useState(false);
   const importRef = useRef<ImportExcelHandle>(null);
@@ -861,6 +863,7 @@ export default function DipendentiPage() {
             <>
               <button onClick={openMatricole} className="btn-secondary text-sm">Prossima matricola</button>
               <button onClick={() => setShowTags(true)} className="btn-secondary text-sm">Etichette</button>
+              <button onClick={() => setShowPlants(true)} className="btn-secondary text-sm">Plant</button>
               <button onClick={() => setShowNew(true)} className="btn-primary text-sm">+ Nuovo dipendente</button>
             </>
           )}
@@ -1246,6 +1249,10 @@ export default function DipendentiPage() {
           onClose={() => setShowNew(false)}
           onCreated={() => { setShowNew(false); load(); }}
         />
+      )}
+
+      {showPlants && (
+        <PlantsSettingsModal plants={plants} onClose={() => setShowPlants(false)} onChanged={load} />
       )}
 
       {showTags && (

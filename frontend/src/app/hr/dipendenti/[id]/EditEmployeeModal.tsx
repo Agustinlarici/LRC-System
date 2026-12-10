@@ -346,7 +346,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
                   </select>
                 </div>
                 <div className="col-span-full"><label className="label">Plant / Sede (anche più di una)<OstiMark /></label>
-                  <PlantMultiSelect plants={plants} value={plantIds} onChange={setPlantIds} />
+                  <PlantMultiSelect plants={plants.filter(p => p.is_active || plantIds.includes(p.id))} value={plantIds} onChange={setPlantIds} />
                 </div>
                 <div><label className="label">Mansione<OstiMark /></label><input className="input" value={form.mansione} onChange={e => set('mansione', e.target.value)} /></div>
                 <div><label className="label">Livello<OstiMark /></label><input className="input" value={form.livello} onChange={e => set('livello', e.target.value)} /></div>
