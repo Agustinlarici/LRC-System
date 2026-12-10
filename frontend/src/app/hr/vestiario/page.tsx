@@ -36,6 +36,9 @@ const fmtData = (iso: string) => iso.split('-').reverse().join('/');
 // Minuscolo e senza accenti, per cercare «mario rossi» o «rossi mario» allo stesso modo
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+// Casella tonda e un po' più grande del default; il segno di spunta è un SVG sul fondo
+const CHECK = "h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-stone-400 bg-white bg-center bg-no-repeat transition-colors checked:border-ink-900 checked:bg-ink-900 checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M3.5 8.5l3 3 6-7%22/></svg>')] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
 const LETTER_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL'];
 
 // Ordine naturale delle taglie: XS…5XL, poi il resto
@@ -418,7 +421,7 @@ export default function VestiarioPage() {
                   {manage && (
                     <th className="w-14 p-0">
                       <label className="flex cursor-pointer items-center justify-center px-4 py-3">
-                        <input type="checkbox" className="h-6 w-6 cursor-pointer" checked={tuttiSel} onChange={toggleTutti} aria-label="Seleziona tutti" />
+                        <input type="checkbox" className={CHECK} checked={tuttiSel} onChange={toggleTutti} aria-label="Seleziona tutti" />
                       </label>
                     </th>
                   )}
@@ -439,7 +442,7 @@ export default function VestiarioPage() {
                       {manage && (
                         <td className="p-0">
                           <label className="flex cursor-pointer items-center justify-center px-4 py-3">
-                            <input type="checkbox" className="h-6 w-6 cursor-pointer" checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} aria-label={`Seleziona ${e.cognome} ${e.nome}`} />
+                            <input type="checkbox" className={CHECK} checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} aria-label={`Seleziona ${e.cognome} ${e.nome}`} />
                           </label>
                         </td>
                       )}
