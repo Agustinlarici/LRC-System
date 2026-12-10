@@ -74,34 +74,34 @@ export async function runCessazioniImport(
   rows: Row[],
   deps: {
     backend: string; employees: HrEmployee[];
-    confirm: (o: { title: string; message: string; confirmLabel: string }) => Promise<boolean>;
+    // Anteprima con le persone divise per situazione: true = applica, false = annulla
+    anteprima: (voci: ImportIssue[], nDaFare: number) => Promise<boolean>;
   },
 ): Promise<ImportResult> {
-  const { backend, employees, confirm } = deps;
+  const { backend, employees, anteprima } = deps;
   if (!rows.some(r => 'cognome_e_nome' in r && 'data_cessazione' in r)) {
     return { inserted: 0, skipped: 0, errors: 1, detail: 'File non riconosciuto: servono le colonne COGNOME E NOME e DATA CESSAZIONE.' };
   }
   const piano = pianifica(rows, employees);
   const daFare = piano.filter((p): p is Extract<EsitoRiga, { tipo: 'imposta' }> => p.tipo === 'imposta');
-  const invariate = piano.filter(p => p.tipo === 'invariata').length;
-  const problemi = piano.filter((p): p is Extract<EsitoRiga, { tipo: 'problema' }> => p.tipo === 'problema');
+  const nonApplicate = piano.length - daFare.length;
   const oggi = new Date().toISOString().slice(0, 10);
-  const cessano = daFare.filter(p => p.data <= oggi && p.emp.stato !== 'cessato').length;
-
-  const issues: ImportIssue[] = problemi.map(p => ({ type: p.type, name: p.name, note: p.note }));
   const dmy = (d: string) => d.split('-').reverse().join('/');
-  for (const p of piano) if (p.tipo === 'invariata') issues.push({ type: p.type, name: `${p.emp.cognome} ${p.emp.nome}`, note: p.motivo });
+  const nomeDi = (e: HrEmployee) => `${e.cognome} ${e.nome}`;
+
+  const voci: ImportIssue[] = piano.map(p => {
+    if (p.tipo === 'problema') return { type: p.type, name: p.name, note: p.note };
+    if (p.tipo === 'invariata') return { type: p.type, name: nomeDi(p.emp), note: p.motivo };
+    const type = p.data <= oggi && p.emp.stato !== 'cessato' ? 'Impostata · passa a cessato' : p.prima ? 'Impostata · data aggiornata' : 'Impostata · data nuova';
+    return { type, name: nomeDi(p.emp), note: `${p.prima ? `${dmy(p.prima)} → ` : ''}${dmy(p.data)}` };
+  });
 
   if (daFare.length === 0) {
-    return { inserted: 0, updated: 0, skipped: invariate + problemi.length, errors: 0, issues, detail: 'Nessuna data da impostare.' };
+    return { inserted: 0, updated: 0, skipped: nonApplicate, errors: 0, issues: voci, detail: 'Nessuna data da impostare.' };
   }
-  const ok = await confirm({
-    title: 'Importa date di cessazione',
-    message: `${daFare.length} schede riceveranno la data di cessazione${cessano ? ` (${cessano} passeranno a «cessato»: data già trascorsa)` : ''}. `
-      + `${invariate} restano invariate (data già uguale, successiva o bloccata), ${problemi.length} righe da controllare. Procedere?`,
-    confirmLabel: 'Imposta date',
-  });
-  if (!ok) return { inserted: 0, updated: 0, skipped: piano.length, errors: 0, issues, detail: 'Annullato: nessuna scheda modificata.' };
+  if (!(await anteprima(voci, daFare.length))) {
+    return { inserted: 0, updated: 0, skipped: piano.length, errors: 0, issues: voci, detail: 'Annullato: nessuna scheda modificata.' };
+  }
 
   let updated = 0, errors = 0;
   for (const p of daFare) {
@@ -109,13 +109,10 @@ export async function runCessazioniImport(
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
       body: JSON.stringify({ data_cessazione: p.data }),
     });
-    if (res.ok) {
-      updated++;
-      issues.push({ type: p.data <= oggi && p.emp.stato !== 'cessato' ? 'Impostata · passa a cessato' : p.prima ? 'Impostata · data aggiornata' : 'Impostata · data nuova', name: `${p.emp.cognome} ${p.emp.nome}`, note: `${p.prima ? `${dmy(p.prima)} → ` : ''}${dmy(p.data)}` });
-    } else {
-      errors++;
-      issues.push({ type: 'Errore', name: `${p.emp.cognome} ${p.emp.nome}`, note: 'aggiornamento rifiutato dal server' });
-    }
+    if (res.ok) { updated++; continue; }
+    errors++;
+    const voce = voci[piano.indexOf(p)];
+    voce.type = 'Errore'; voce.note = 'aggiornamento rifiutato dal server';
   }
-  return { inserted: 0, updated, skipped: invariate + problemi.length, errors, issues };
+  return { inserted: 0, updated, skipped: nonApplicate, errors, issues: voci };
 }

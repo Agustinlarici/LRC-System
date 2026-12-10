@@ -9,6 +9,7 @@ import { fmtMatricola } from '@/lib/utils';
 import type { HrEmployee, HrDepartment, HrPlant, HrContractCompany, HrEmployeeTag } from '@/types';
 import { ImportExcelButton, type ImportExcelHandle, type ImportResult, type ImportIssue } from '@/components/ui/ImportExcelButton';
 import { runCessazioniImport } from './cessazioniImport';
+import { CessazioniAnteprimaModal } from './CessazioniAnteprimaModal';
 import { runOstiImport } from './ostiImport';
 import { NewEmployeeModal } from './NewEmployeeModal';
 import { TagsSettingsModal } from './TagsSettingsModal';
@@ -153,6 +154,7 @@ export default function DipendentiPage() {
   const [showNew,       setShowNew]       = useState(false);
   const [showTags,      setShowTags]      = useState(false);
   const [showPlants,    setShowPlants]    = useState(false);
+  const [anteprimaCess, setAnteprimaCess] = useState<{ voci: ImportIssue[]; nDaFare: number; done: (ok: boolean) => void } | null>(null);
   const [tagMenuFor,    setTagMenuFor]    = useState<number | null>(null);
   const [showMore,      setShowMore]      = useState(false);
   const [showAvanzate,  setShowAvanzate]  = useState(false);   // sottosezione «Avanzate» del menu Altro
@@ -483,7 +485,9 @@ export default function DipendentiPage() {
     if (variant === 'cessazioni') {
       const empRes = await fetch(`${BACKEND}/api/hr/employees`, { credentials: 'include' });
       if (!empRes.ok) return { inserted: 0, skipped: 0, errors: 1, detail: 'Impossibile leggere i dipendenti.' };
-      return runCessazioniImport(rows, { backend: BACKEND, employees: await empRes.json(), confirm });
+      return runCessazioniImport(rows, { backend: BACKEND, employees: await empRes.json(),
+        anteprima: (voci, nDaFare) => new Promise<boolean>(resolve => setAnteprimaCess({ voci, nDaFare, done: resolve })),
+      });
     }
     // 'storico': i cambiamenti compaiono nella timeline con la data di oggi.
     // 'sostituisci': i dati si aggiornano senza lasciare eventi, come se fossero sempre stati così.
@@ -1262,6 +1266,10 @@ export default function DipendentiPage() {
         />
       )}
 
+      {anteprimaCess && (
+        <CessazioniAnteprimaModal voci={anteprimaCess.voci} nDaFare={anteprimaCess.nDaFare}
+          onChoice={ok => { anteprimaCess.done(ok); setAnteprimaCess(null); }} />
+      )}
       {showPlants && (
         <PlantsSettingsModal plants={plants} onClose={() => setShowPlants(false)} onChanged={load} />
       )}
