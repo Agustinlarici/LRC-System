@@ -363,30 +363,6 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
 
           {fullManage && (
             <div>
-              <p className="text-sm font-semibold text-gray-700 mb-2">Altri dati (Osti)</p>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <div><label className="label">Badge<OstiMark /></label><input className="input" maxLength={50} value={form.badge} onChange={e => set('badge', e.target.value)} /></div>
-                <div><label className="label">Transponder<OstiMark /></label><input className="input" maxLength={50} value={form.transponder} onChange={e => set('transponder', e.target.value)} /></div>
-                <div><label className="label">Terminale di timbratura<OstiMark /></label><input className="input" maxLength={50} value={form.terminale} onChange={e => set('terminale', e.target.value)} /></div>
-                <div><label className="label">Qualifica<OstiMark /></label><input className="input" maxLength={100} value={form.qualifica} onChange={e => set('qualifica', e.target.value)} /></div>
-                <div><label className="label">Tempo indeterminato<OstiMark /></label>
-                  <select className="input" value={form.indeterminato} onChange={e => set('indeterminato', e.target.value)}>
-                    <option value="">—</option>
-                    <option value="si">Sì</option>
-                    <option value="no">No</option>
-                  </select>
-                </div>
-                <div><label className="label">Data passaggio a indeterminato<OstiMark /></label><input type="date" className="input" value={form.indeterminato_data} onChange={e => set('indeterminato_data', e.target.value)} /></div>
-                <div><label className="label">Part-time<OstiMark /></label><input className="input" maxLength={30} value={form.part_time} onChange={e => set('part_time', e.target.value)} /></div>
-                <div><label className="label">Luogo di nascita<OstiMark /></label><input className="input" maxLength={150} value={form.luogo_nascita} onChange={e => set('luogo_nascita', e.target.value)} /></div>
-                <div><label className="label">Titolo di studio</label><input className="input" maxLength={100} value={form.titolo_studio} onChange={e => set('titolo_studio', e.target.value)} /></div>
-                <div><label className="label">Stato civile<OstiMark /></label><input className="input" maxLength={50} value={form.stato_civile} onChange={e => set('stato_civile', e.target.value)} /></div>
-              </div>
-            </div>
-          )}
-
-          {fullManage && (
-            <div>
               <p className="text-sm font-semibold text-gray-700 mb-2">Domicilio</p>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div><label className="label">Indirizzo<OstiMark /></label><input className="input" maxLength={255} value={form.domicilio_indirizzo} onChange={e => set('domicilio_indirizzo', e.target.value)} /></div>

@@ -44,11 +44,11 @@ const STATO_FILTER_OPTIONS: { value: string; label: string }[] = [
 const tipoNazLabel = (v: string | null | undefined) => (v === 'ITALIANO' ? 'ITALIA' : (v ?? '').toUpperCase());
 const gridCols = (warn: boolean) => (warn ? '24px ' : '') + GRID_COLS;
 // Larghezza minima della tabella: somma delle colonne, così righe e intestazione hanno lo stesso sfondo
-const TABLE_MIN_WIDTH = 3920;
+const TABLE_MIN_WIDTH = 3800;
 const GRID_COLS = '28px minmax(130px,1fr) minmax(110px,1fr) 90px 56px minmax(100px,1fr) minmax(120px,1fr) '
   + 'minmax(100px,1fr) minmax(100px,1fr) 92px minmax(170px,1.2fr) minmax(170px,1.2fr) minmax(110px,1fr) 60px 64px '
   + 'minmax(120px,1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 80px '
-  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(120px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 68px 118px';
+  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 68px 118px';
 
 // Intestazioni esattamente come nell'Excel STR — il parser CSV le trasforma in
 // minuscolo con underscore al posto degli spazi (mantiene apostrofi).
@@ -1084,7 +1084,7 @@ export default function DipendentiPage() {
             <div>Società</div><div>Nazionalità</div><div>Extra UE / Italia</div>
             <div>Data nascita</div><div>Email</div><div>Indirizzo</div><div>Città</div><div>Prov.</div><div>CAP</div>
             <div>Funzione</div><div>Reparto</div><div>Plant</div>
-            <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Gruppo orario</div><div>Nome Osti</div><div>Nome Team System</div>
+            <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Nome Osti</div><div>Nome Team System</div>
             <div>Assunzione</div><div>Cessazione</div>
             <div className="text-right">Giorni totale</div><div className="text-right">Giorni interinale</div><div className="text-right">Giorni STR</div>
             <div className="text-center">Prova</div>
@@ -1175,7 +1175,6 @@ export default function DipendentiPage() {
               <div className="text-sm text-muted truncate">{e.livello ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.capo_nome ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.tipo_contratto ?? '—'}</div>
-              <div className="text-sm text-muted truncate">{e.gruppo_orario ?? '—'}</div>
               <div className="text-sm text-muted truncate" title={e.nome_osti ?? undefined}>{e.nome_osti ?? '—'}</div>
               <div className="text-sm text-muted truncate" title={e.nome_teamsystem ?? undefined}>{e.nome_teamsystem ?? '—'}</div>
               <div className="text-sm text-muted truncate">{dmy(e.data_assunzione)}</div>
