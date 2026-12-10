@@ -696,6 +696,25 @@ hrRoutes.get('/employees', requireModuleAny('hr', 'hr_team'), async (c) => {
   return c.json(manage ? rows : rows.map(stripSensitive));
 });
 
+// Verifica: la «Fine contratto / cessazione» della scheda deve coincidere con la fine dell'ultimo contratto
+// (il più recente per data di inizio). Contratto senza fine ⇒ la scheda non deve avere data di cessazione.
+// Solo lettura; considera chi ha almeno un contratto registrato. Va prima di /employees/:id.
+hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) => {
+  const rows = await db`
+    SELECT e.id, e.cognome, e.nome, e.matricola, e.stato,
+           e.data_cessazione::text AS data_cessazione, e.data_cessazione_bloccata,
+           k.data_inizio::text AS contratto_inizio, k.data_fine::text AS contratto_fine, k.tipo AS contratto_tipo
+    FROM hr_employee e
+    JOIN LATERAL (
+      SELECT data_inizio, data_fine, tipo FROM hr_employee_contract
+      WHERE employee_id = e.id ORDER BY data_inizio DESC, id DESC LIMIT 1
+    ) k ON true
+    WHERE e.data_cessazione IS DISTINCT FROM k.data_fine
+    ORDER BY e.cognome, e.nome
+  `;
+  return c.json(rows);
+});
+
 hrRoutes.get('/employees/:id', requireModuleAny('hr', 'hr_team'), async (c) => {
   const id = parseInt(c.req.param('id') ?? '', 10);
   if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
