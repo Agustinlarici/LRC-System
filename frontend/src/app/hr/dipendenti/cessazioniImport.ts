@@ -25,7 +25,7 @@ export function parseDataCessazione(s: string | undefined): string | null {
 
 export type EsitoRiga =
   | { tipo: 'imposta'; emp: HrEmployee; data: string; prima: string | null }
-  | { tipo: 'invariata'; emp: HrEmployee; motivo: string }
+  | { tipo: 'invariata'; emp: HrEmployee; type: string; motivo: string }
   | { tipo: 'problema'; type: string; name: string; note: string };
 
 // Per ogni riga del file decide cosa fare, senza scrivere nulla
@@ -57,10 +57,12 @@ export function pianifica(rows: Row[], employees: HrEmployee[]): EsitoRiga[] {
     const gia = visti.get(emp.id);
     if (gia) { out.push({ tipo: 'problema', type: 'Doppione nel file', name, note: `la persona compare già con ${gia}: riga ignorata` }); continue; }
     visti.set(emp.id, data.split('-').reverse().join('/'));
-    if (emp.data_cessazione_bloccata) { out.push({ tipo: 'invariata', emp, motivo: 'data bloccata da HR' }); continue; }
+    if (emp.data_cessazione_bloccata) { out.push({ tipo: 'invariata', emp, type: 'Invariata · data bloccata', motivo: 'data bloccata da HR' }); continue; }
     const attuale = emp.data_cessazione ? emp.data_cessazione.slice(0, 10) : null;
     if (attuale && attuale >= data) {
-      out.push({ tipo: 'invariata', emp, motivo: attuale === data ? 'ha già questa data' : `ha già una data successiva (${attuale.split('-').reverse().join('/')})` });
+      out.push(attuale === data
+        ? { tipo: 'invariata', emp, type: 'Invariata · già questa data', motivo: 'la scheda ha già questa data' }
+        : { tipo: 'invariata', emp, type: 'Invariata · scheda con data successiva', motivo: `la scheda ha già ${attuale.split('-').reverse().join('/')}, successiva a quella del file` });
       continue;
     }
     out.push({ tipo: 'imposta', emp, data, prima: attuale });
@@ -88,7 +90,7 @@ export async function runCessazioniImport(
 
   const issues: ImportIssue[] = problemi.map(p => ({ type: p.type, name: p.name, note: p.note }));
   const dmy = (d: string) => d.split('-').reverse().join('/');
-  for (const p of piano) if (p.tipo === 'invariata') issues.push({ type: 'Invariata', name: `${p.emp.cognome} ${p.emp.nome}`, note: p.motivo });
+  for (const p of piano) if (p.tipo === 'invariata') issues.push({ type: p.type, name: `${p.emp.cognome} ${p.emp.nome}`, note: p.motivo });
 
   if (daFare.length === 0) {
     return { inserted: 0, updated: 0, skipped: invariate + problemi.length, errors: 0, issues, detail: 'Nessuna data da impostare.' };
@@ -109,7 +111,7 @@ export async function runCessazioniImport(
     });
     if (res.ok) {
       updated++;
-      issues.push({ type: 'Impostata', name: `${p.emp.cognome} ${p.emp.nome}`, note: `${p.prima ? `${dmy(p.prima)} → ` : ''}${dmy(p.data)}` });
+      issues.push({ type: p.data <= oggi && p.emp.stato !== 'cessato' ? 'Impostata · passa a cessato' : p.prima ? 'Impostata · data aggiornata' : 'Impostata · data nuova', name: `${p.emp.cognome} ${p.emp.nome}`, note: `${p.prima ? `${dmy(p.prima)} → ` : ''}${dmy(p.data)}` });
     } else {
       errors++;
       issues.push({ type: 'Errore', name: `${p.emp.cognome} ${p.emp.nome}`, note: 'aggiornamento rifiutato dal server' });
