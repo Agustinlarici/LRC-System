@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { classeValore, testoLibero } from './matrice.js';
 import { PassoSequenzaSchema, trovaSequenza, trovaTutte, type Gruppi } from './sequenza.js';
 import { collapse } from './text.js';
+import { componentiAssociati, type Associazione } from './associazioni-base.js';
 import type { Opzione } from './types.js';
 
 export const SchedaRegolaSchema = z.object({
@@ -112,6 +113,7 @@ export function applicaRegole(
   regole: readonly Regola[], opzioni: readonly Opzione[], articoli: readonly ArticoloOrdine[],
   catalogo: readonly ComponenteCatalogo[], modelloScheda: string | null, gruppi: Gruppi,
   ia: ReadonlyMap<string, readonly string[]> = new Map(),
+  associazioni: readonly Associazione[] = [],
 ): RisultatoComponente[] {
   const perCodice = new Map<string, ComponenteCatalogo>();
   const mod = (modelloScheda ?? '').toUpperCase();
@@ -136,7 +138,9 @@ export function applicaRegole(
     if (rm !== '*' && mod && !(mod.startsWith(rm) || rm.startsWith(mod))) continue;
     const scheda = normalizzaScheda(leggiScheda(r, opzioni, gruppi), r, gruppi);
     const datiIa = (r.scheda?.sigle ?? []).flatMap(x => ia.get(collapse(x)) ?? []);
-    for (const nomeComp of r.componenti) {
+    // senza componenti scritti la regola va dove le sue sigle sono associate (approvate) per questo modello
+    const nomiComp = r.componenti.length > 0 ? r.componenti : componentiAssociati(r.scheda?.sigle ?? [], modelloScheda, associazioni);
+    for (const nomeComp of nomiComp) {
       const k = collapse(nomeComp);
       const e = perComp.get(k);
       if (!e && !scheda.length) continue;        // il componente non e' ne' negli ordini ne' nella scheda

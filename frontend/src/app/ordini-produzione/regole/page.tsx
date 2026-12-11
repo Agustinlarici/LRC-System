@@ -147,7 +147,7 @@ export default function RegolePage() {
                 <b>Scheda:</b> scrivi la sigla (es. DRM1) e cosa leggo. Con «Colori, altrimenti il testo» cerca i colori della tabella «Colori e varianti» in tutta la riga della sigla
                 (descrizione, valore, nota e testo libero); se non ne trova, mette quello che c&apos;è. La distanza limita la ricerca ai primi N caratteri dopo la sigla.
                 <br /><b>Nota:</b> fino a 3 parole in ordine, ognuna con la sua distanza in caratteri; virgola = alternative; @COLORI = gruppo di valori; PAROL* = prefisso. Sono parole intere, senza distinguere maiuscole e accenti.
-                <br />Una riga può usare solo la scheda, solo la nota o tutte e due. Componenti: più d&apos;uno separati da virgola.
+                <br />Una riga può usare solo la scheda, solo la nota o tutte e due. Componenti: più d&apos;uno separati da virgola; se lo lasci vuoto, la regola va ai componenti a cui le sue sigle sono associate (pagina Associazioni).
               </p>
               <div className="grid gap-2 md:grid-cols-[6rem_2fr_1fr_1.5fr_2fr_6rem]">
                 <input className="input" value={nuova.modello} onChange={e => set({ modello: e.target.value })} placeholder="Modello (* = tutti)" />
@@ -237,7 +237,7 @@ export default function RegolePage() {
                   return (
                     <tr key={r.id} className={`border-b border-stone-100 hover:bg-accent-soft/50 ${r.attiva ? '' : 'opacity-60'}`}>
                       <td className="px-3 py-2 font-mono">{r.modello === '*' ? <span className="italic text-muted">tutti</span> : r.modello}</td>
-                      <td className="max-w-[220px] px-3 py-2">{r.componenti.join(', ') || <span className="italic text-muted">nessuno</span>}</td>
+                      <td className="max-w-[220px] px-3 py-2">{r.componenti.join(', ') || <span className="italic text-muted">da Associazioni</span>}</td>
                       <td className="px-3 py-2 font-medium">{r.etichetta}</td>
                       <td className="px-3 py-2 font-mono">{r.scheda ? r.scheda.sigle.join(', ') : nd}</td>
                       <td className="px-3 py-2 text-muted">{r.scheda ? `${LEGGI[r.scheda.leggi]}${r.scheda.finestra ? ` (${r.scheda.finestra} car.)` : ''}` : nd}</td>

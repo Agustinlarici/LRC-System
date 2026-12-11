@@ -54,3 +54,12 @@ I prezzi non si vedono con il solo permesso delle schede: le rotte `/api/ferrari
 - **Differenza dalla fatturazione:** la nota cerca **parole intere**, senza distinguere maiuscole e accenti (la fatturazione cerca per pezzo di testo: «GPE1» trova anche «GPE10»). Inoltre restituisce quello che ha trovato (il colore), non solo «trovato / non trovato».
 - **Marca «IA ≠ lettura» (pagina Componenti):** usa le discrepanze che la IA di `/ferrari` ha già salvato per le sigle della regola. Non chiede niente in più alla IA, non cambia l'esito del sistema vecchio e non decide nulla.
 - **La IA resta libera:** la scheda va alla PC IA intera, indipendentemente dalle regole. Le regole non limitano cosa legge.
+
+## Associazioni sigle ↔ componenti
+
+- **Pagina Associazioni:** «Calcola proposte» legge le note degli articoli di ogni componente aprobado del catalogo e propone le sigle delle schede (del modello) che compaiono come **parola intera** in almeno 3 commesse e nel 60 % di quelle del componente (soglie scelte a mano, in `associazioni-base.ts`: da verificare con dati reali).
+- **Decide una persona:** le proposte si approvano o si scartano; quello che si scrive a mano è approvato subito e il calcolo non lo cambia più. Un nuovo calcolo toglie solo le proposte automatiche non più confermate dai dati.
+- **Effetto:** una regola con «Componenti» vuoto si applica ai componenti a cui le sue sigle sono associate (approvate) per il modello della scheda. Con i componenti scritti vale quello che è scritto.
+- **Segnali:** una sigla associata a più di 2 componenti dello stesso modello è marcata «in molti componenti».
+- **Privacy:** la risposta non contiene mai il testo degli ordini, solo i conteggi.
+- **Migrazione:** `0129_ordini-associazioni.sql` (tabella nuova `ferrari_sigla_componente`, additiva).

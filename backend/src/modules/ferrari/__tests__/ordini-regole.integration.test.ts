@@ -17,6 +17,7 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
     });
   const pulisci = async () => {
     await db`DELETE FROM ferrari_regola_ordine WHERE nome LIKE 'TEST-%' OR etichetta LIKE 'TEST-Excel%'`;
+    await db`DELETE FROM ferrari_sigla_componente WHERE modello = 'ZZ100'`;
     await db`DELETE FROM ferrari_valore WHERE gruppo = 'TESTCOL'`;
     await db`DELETE FROM ferrari_catalogo_componente WHERE codice_articolo LIKE 'ORT-%'`;
     await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'ORT-%'`;
@@ -116,5 +117,42 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
     const dopo = await db<{ etichetta: string; se_no: string | null }[]>`SELECT etichetta, se_no FROM ferrari_regola_ordine WHERE etichetta LIKE 'TEST-Excel%' ORDER BY etichetta`;
     expect(dopo).toEqual([{ etichetta: 'TEST-Excel', se_no: 'Standard' }, { etichetta: 'TEST-Excel2', se_no: null }]);   // la prima si aggiorna, la seconda e' nuova
     await db`DELETE FROM ferrari_regola_ordine WHERE etichetta LIKE 'TEST-Excel%'`;
+  });
+
+  it('associazioni: calcola dalle note, approva, e la regola senza componenti si applica; senza permesso no; mai il testo degli ordini', async () => {
+    await db`DELETE FROM ferrari_sigla_componente WHERE modello = 'ZZ100'`;
+    // 4 commesse con ZZ01 nella nota dell'articolo ORT-1 (la scheda di prova ha la sigla ZZ01 per il modello ZZ100)
+    for (const c of ['0991002', '0991003', '0991004']) {
+      await db`INSERT INTO prod_order (codice_articolo, commessa, description, description_extension, row_sig)
+               VALUES ('ORT-1', ${c}, 'ZZ100-SPOILER PROVA', 'ZZ01 verniciato', md5(${'ort-as' + c}))`;
+    }
+    expect((await chiama('POST', '/associazioni/calcola', senza)).status).toBe(403);
+    const calcolo = await (await chiama('POST', '/associazioni/calcola', admin)).json() as { nuove: number };
+    expect(calcolo.nuove).toBeGreaterThanOrEqual(1);
+    const el = await (await chiama('GET', '/associazioni', admin)).json() as { associazioni: { id: number; modello: string; sigla: string; componente: string; stato: string; n_note: number }[] };
+    const mia = el.associazioni.find(a => a.sigla === 'ZZ01' && a.componente === 'Spoiler prova')!;
+    expect(mia).toMatchObject({ stato: 'proposta', modello: 'ZZ100' });
+    expect(JSON.stringify(el)).not.toContain('verniciato');
+    expect((await chiama('GET', '/associazioni', senza)).status).toBe(403);
+    // regola senza componenti: finche' l'associazione e' solo una proposta non si applica; dopo l'approvazione si
+    await chiama('POST', '/regole-ordini', admin, { nome: 'TEST-assoc', etichetta: 'TEST-Assoc', componenti: [], scheda: { sigle: ['ZZ01'], leggi: 'valore' } });
+    const comp = async () => (await (await chiama('GET', '/ordini-componenti?commesse=991001', admin)).json() as { commesse: { componenti: { componente: string; voci: { etichetta: string }[] }[] }[] })
+      .commesse[0]!.componenti.filter(x => x.voci.some(v => v.etichetta === 'TEST-Assoc'));
+    expect(await comp()).toEqual([]);
+    expect((await chiama('POST', `/associazioni/${mia.id}/approva`, admin)).status).toBe(200);
+    expect((await comp()).map(x => x.componente)).toEqual(['Spoiler prova']);
+    // un ricalcolo non cambia quello che una persona ha deciso; scartata = non si applica
+    await chiama('POST', '/associazioni/calcola', admin);
+    expect((await chiama('POST', `/associazioni/${mia.id}/scarta`, admin)).status).toBe(200);
+    expect(await comp()).toEqual([]);
+    await chiama('POST', '/associazioni/calcola', admin);
+    const dopo = await (await chiama('GET', '/associazioni', admin)).json() as { associazioni: { sigla: string; stato: string }[] };
+    expect(dopo.associazioni.find(a => a.sigla === 'ZZ01')!.stato).toBe('scartata');
+    // a mano: approvata subito
+    expect((await chiama('POST', '/associazioni', admin, { modello: 'zz100', sigla: 'zz77', componente: 'Spoiler prova' })).status).toBe(200);
+    expect((await chiama('POST', '/associazioni', senza, { modello: 'ZZ100', sigla: 'ZZ78', componente: 'x' })).status).toBe(403);
+    expect((await chiama('DELETE', `/associazioni/${mia.id}`, admin)).status).toBe(200);
+    await db`DELETE FROM ferrari_sigla_componente WHERE modello = 'ZZ100'`;
+    await db`DELETE FROM prod_order WHERE commessa IN ('0991002', '0991003', '0991004')`;
   });
 });

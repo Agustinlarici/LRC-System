@@ -5,6 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
 import { cellaOpzione } from './matrice.js';
+import { associazioniApprovate } from './associazioni.js';
 import { collapse } from './text.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO } from './ordini-stato.js';
 import { applicaRegole, statoCommessa, type ArticoloOrdine, type ComponenteCatalogo, type Regola, type RegolaInput, type RisultatoComponente, type StatoCommessa } from './ordini-motore.js';
@@ -68,6 +69,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
   const lista = [...new Set(commesse.map(x => x.trim()).filter(Boolean))].slice(0, MAX_COMMESSE_STATO);
   if (lista.length === 0) return [];
   const chiavi = [...new Set(lista.map(chiaveCommessa).filter(Boolean))];
+  const associazioni = await associazioniApprovate();
   const [schede, righe, cat, gruppi, tutte] = await Promise.all([
     db<{ id: number; chiave: string; canonico: Canonico }[]>`
       SELECT DISTINCT ON (ltrim(commessa, '0')) id, ltrim(commessa, '0') AS chiave, canonico - 'celle' AS canonico   -- senza le celle grezze: non servono e pesano
@@ -107,7 +109,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     const k = chiaveCommessa(c);
     const s = scheda.get(k);
     const articoli = perChiave.get(k) ?? [];
-    const comp = applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1));
+    const comp = applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1), associazioni);
     const n = new Set(articoli.map(a => a.codice)).size;
     return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp };
   });
