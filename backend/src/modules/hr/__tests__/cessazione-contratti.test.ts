@@ -163,8 +163,20 @@ describe('sync Osti: piano di una scheda', () => {
     expect(plan?.change.data_cessazione).toBeNull();
   });
 
-  it('riga in corso e data di cessazione futura: non si tocca', () => {
+  it('riga in corso senza data di fine e data futura nella scheda: la data si toglie (contratto senza scadenza)', () => {
     const { plan } = buildPlan(emp({ data_cessazione: '2999-01-01' }) as never, riga({}) as never, { ...ctx, claimed: new Set() });
+    expect(plan?.change.data_cessazione).toBeNull();
+  });
+
+  it('esterni (ditta GMG o tipo ESTERNO): una data futura non si toglie, una già trascorsa sì', () => {
+    const c = { ...ctx, claimed: new Set<string>() };
+    expect(buildPlan(emp({ data_cessazione: '2999-01-01' }) as never, riga({ ditta: 'GMG' }) as never, c).plan?.change.data_cessazione).toBeUndefined();
+    expect(buildPlan(emp({ data_cessazione: '2999-01-01', tipo_contratto: 'ESTERNO' }) as never, riga({}) as never, { ...ctx, claimed: new Set() }).plan?.change.data_cessazione).toBeUndefined();
+    expect(buildPlan(emp({ data_cessazione: '2025-12-31' }) as never, riga({ ditta: 'GMG' }) as never, { ...ctx, claimed: new Set() }).plan?.change.data_cessazione).toBeNull();
+  });
+
+  it('riga in corso: la data di una scheda già cessata la gestisce la riattivazione, non si tocca qui', () => {
+    const { plan } = buildPlan(emp({ stato: 'cessato', data_cessazione: '2025-12-31' }) as never, riga({}) as never, { ...ctx, claimed: new Set() });
     expect(plan?.change.data_cessazione).toBeUndefined();
   });
 
