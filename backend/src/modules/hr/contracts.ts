@@ -367,6 +367,9 @@ hrContractRoutes.post('/employee/:id', requireManage('hr'), async (c) => {
       }, user, today, 'Contratto Osti');
       if (ok) added++; else duplicates++;
     }
+    // Registrati i contratti, l'ultimo prende la data di cessazione della scheda (la scheda è già aggiornata: l'ordine conta)
+    const [sc] = await tx<{ d: string | null }[]>`SELECT data_cessazione::text AS d FROM hr_employee WHERE id = ${id}`;
+    await allineaUltimoContratto(tx, id, sc?.d ?? null, user, false, true);
     return { added, duplicates };
   });
 
@@ -404,9 +407,10 @@ interface Attore { id: number | null; display_name: string }
 // Scheda → contratto. Chi non ha contratti non cambia. Il contratto resta «corretto a mano» (come dalla modifica
 // del contratto): né l'import interinali né la sync Osti lo duplicano; da quel momento non ne seguono più le date.
 // Gira nella transazione del chiamante. senzaEventi = import «senza storico»: nessun evento in timeline.
+// nonRiaprire = non riaprire un contratto chiuso quando la scheda non ha data di cessazione (usato dalla sync Osti).
 export type RisultatoAllineamento = { esito: EsitoAllineamento | 'duplicato'; id?: number; prima?: string | null; dopo?: string | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false): Promise<RisultatoAllineamento> {
+export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false, nonRiaprire = false): Promise<RisultatoAllineamento> {
   const today = todayRome();
   const [ultimo] = await tx<{ id: number; matricola: string | null; qualifica: string | null; tipo: string | null; data_inizio: string; data_fine: string | null }[]>`
     SELECT id, matricola, qualifica, tipo, data_inizio::text AS data_inizio, data_fine::text AS data_fine
@@ -414,6 +418,8 @@ export async function allineaUltimoContratto(tx: any, employeeId: number, fine: 
     ORDER BY data_inizio DESC, id DESC LIMIT 1 FOR UPDATE`;
   const esito = decidiAllineamento(ultimo, fine);
   if (esito !== 'allinea') return { esito };
+  // Sync Osti: scheda senza cessazione e ultimo contratto già chiuso = dati in contrasto, non si riapre da solo (resta in «Verifica date contratti»)
+  if (nonRiaprire && !fine) return { esito: 'incompatibile', id: ultimo.id };
   const [dup] = await tx`
     SELECT id FROM hr_employee_contract
     WHERE employee_id = ${employeeId} AND id <> ${ultimo.id} AND data_inizio = ${ultimo.data_inizio}::date

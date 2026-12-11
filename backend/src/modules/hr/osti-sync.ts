@@ -4,7 +4,7 @@ import { logger } from '../../lib/logger.js';
 import { todayRome } from '../../lib/date.js';
 import { readOstiEmployees, type OstiRow } from './osti.js';
 import { applyEmployeeUpdate, type UpdateActor } from './employee-update.js';
-import { registraContratto } from './contracts.js';
+import { registraContratto, allineaUltimoContratto } from './contracts.js';
 
 // Sincronizzazione automatica dell'elenco dipendenti da Osti (ogni ora, vedi scheduler.ts).
 // Stessa logica del pulsante «Sincronizza con Osti» della pagina Dipendenti (frontend/…/ostiImport.ts),
@@ -439,6 +439,9 @@ export async function applyRows(rows: Row[]): Promise<OstiSyncResult> {
         for (const c of j.contratti) {
           if (await registraContratto(tx, j.emp.id, c, ACTOR, today, 'Contratto Osti')) added++;
         }
+        // Contratti registrati: l'ultimo prende la data di cessazione della scheda (già aggiornata sopra)
+        const [sc] = await tx<{ d: string | null }[]>`SELECT data_cessazione::text AS d FROM hr_employee WHERE id = ${j.emp.id}`;
+        await allineaUltimoContratto(tx, j.emp.id, sc?.d ?? null, ACTOR, false, true);
         return added;
       });
     } catch (err) {

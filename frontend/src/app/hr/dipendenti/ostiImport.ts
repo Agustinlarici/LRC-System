@@ -264,7 +264,7 @@ const AUTO_EVENT = new Set(['livello', 'mansione', 'reparto_id']);
 
 async function applyPlan(p: Plan, ctx: Ctx): Promise<boolean> {
   const patch = (body: Record<string, unknown>, silent: boolean) => fetch(
-    `${ctx.backend}/api/hr/employees/${p.emp.id}${silent ? '?storico=0' : ''}`,
+    `${ctx.backend}/api/hr/employees/${p.emp.id}?allinea=0${silent ? '&storico=0' : ''}`,   // i contratti Osti si registrano dopo e allineano l'ultimo
     { method: 'PATCH', headers: json, credentials: 'include', body: JSON.stringify(body) },
   );
   const setMatricola = (id: number, value: string | null) => fetch(
