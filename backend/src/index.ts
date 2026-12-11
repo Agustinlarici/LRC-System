@@ -13,10 +13,13 @@ import { startWatchdog } from './lib/watchdog.js';
 import { startTelegramBot } from './lib/telegram-bot.js';
 import { applyDefaultsForDate } from './modules/monitor/auto-turni.js';
 import { logger } from './lib/logger.js';
+import { installProcessHandlers } from './lib/process-handlers.js';
 import { db } from './db/client.js';
 import { setIKnowFlags, isIKnowEnabled } from './lib/system-flags.js';
 import { getSyncMode, planTick, FULL_SYNC_DAYS, FULL_SYNC_PAUSE_SEC } from './modules/monitor/sync-mode.js';
 import { startFirstSync, getFirstSyncStatus } from './modules/monitor/first-sync.js';
+
+installProcessHandlers();
 
 const port = parseInt(process.env.PORT || '3001', 10);
 

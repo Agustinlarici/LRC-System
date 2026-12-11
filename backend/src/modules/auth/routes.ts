@@ -254,17 +254,20 @@ authRoutes.put('/users/:id/permissions', requireManage('tickets_admin'), async (
     })),
   }));
 
-  // Delete existing and re-insert
-  await db`DELETE FROM user_module_permissions WHERE user_id = ${id}`;
+  // Un modulo ripetuto nell'elenco: vale l'ultimo (l'UNIQUE della tabella fallirebbe a metà)
+  const perModulo = new Map(body.permissions.map(p => [p.module_key, p]));
 
-  if (body.permissions.length > 0) {
-    for (const p of body.permissions) {
-      await db`
+  // Cancellazione e reinserimento nella stessa transazione: se un INSERT fallisce, l'utente conserva i permessi di prima
+  // (prima restava con quelli cancellati a metà, cioè spesso senza accesso)
+  await db.begin(async (tx) => {
+    await tx`DELETE FROM user_module_permissions WHERE user_id = ${id}`;
+    for (const p of perModulo.values()) {
+      await tx`
         INSERT INTO user_module_permissions (user_id, module_key, can_view, can_manage)
         VALUES (${id}, ${p.module_key}, ${p.can_view}, ${p.can_manage})
       `;
     }
-  }
+  });
 
   const perms = await db`
     SELECT module_key, can_view, can_manage

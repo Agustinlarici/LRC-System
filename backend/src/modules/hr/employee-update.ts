@@ -1,5 +1,6 @@
 import { db } from '../../db/client.js';
 import { logger } from '../../lib/logger.js';
+import { todayRome } from '../../lib/date.js';
 
 // Scrittura di una modifica alla scheda dipendente, con gli eventi automatici della timeline.
 // La usano sia la rotta PATCH /employees/:id sia la sync automatica con Osti.
@@ -95,7 +96,10 @@ export async function applyEmployeeUpdate(
     soloEventiBase?: boolean;    // sync Osti: ha già il suo evento riassuntivo, niente evento per campo
   },
 ): Promise<void> {
-  const q = opts.tx ?? db;
+  // Senza transazione del chiamante: UPDATE ed eventi vanno insieme (o niente), altrimenti una scheda
+  // può restare «cessato» senza il suo evento, e `cessaScaduti` non la riprende più.
+  if (!opts.tx) return db.begin(tx => applyEmployeeUpdate(id, existing, updates, { ...opts, tx: tx as unknown as typeof db }));
+  const q = opts.tx;
   // Traccia nella timeline i cambi strutturali rilevanti prima di applicarli — con
   // nomi leggibili (non gli id grezzi) così la timeline ha senso per chi la legge.
   const events: { event_type: string; from_value: string | null; to_value: string | null; note?: string }[] = [];
@@ -128,19 +132,19 @@ export async function applyEmployeeUpdate(
     });
   }
   if (updates.stato === 'cessato' && existing.stato !== 'cessato') {
-    updates.data_cessazione = updates.data_cessazione || new Date().toISOString().slice(0, 10);
+    updates.data_cessazione = updates.data_cessazione || todayRome();
     events.push({ event_type: 'cessazione', from_value: existing.stato, to_value: 'cessato' });
   }
   // Riattivazione: un dipendente che torna da 'cessato' non può restare con una
   // data di cessazione appesa, altrimenti resterebbe uno stato inconsistente.
   if (updates.stato !== undefined && updates.stato !== 'cessato' && existing.stato === 'cessato'
-      && !(updates.data_cessazione && updates.data_cessazione > new Date().toISOString().slice(0, 10))) {
+      && !(updates.data_cessazione && updates.data_cessazione > todayRome())) {
     updates.data_cessazione = null;
   }
   // Data di cessazione già trascorsa: la persona è cessata (una data futura è solo la scadenza del contratto).
   // Vale per ogni modifica della data (scheda, sync Osti); chi ha già la data passata e non viene toccato
   // lo chiude `cessaScaduti` (job orario).
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = todayRome();
   if (updates.data_cessazione && String(updates.data_cessazione).slice(0, 10) <= oggi
       && (updates.stato ?? existing.stato) !== 'cessato') {
     updates.stato = 'cessato';
@@ -178,7 +182,7 @@ export async function applyEmployeeUpdate(
   for (const ev of events) {
     const eventDate = ev.event_type === 'cessazione' && updates.data_cessazione
       ? updates.data_cessazione
-      : new Date().toISOString().slice(0, 10);
+      : todayRome();
     await q`
       INSERT INTO hr_employee_event ${db({
         employee_id: id,
@@ -201,7 +205,7 @@ const ACTOR_SISTEMA: UpdateActor = { id: null, display_name: 'Cessazione automat
  * datato alla data di cessazione). Ritorna quante schede ha chiuso.
  */
 export async function cessaScaduti(): Promise<number> {
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = todayRome();
   const rows = await db<{ id: number; stato: string; data_cessazione: string }[]>`
     SELECT id, stato, data_cessazione::text AS data_cessazione FROM hr_employee
     WHERE stato <> 'cessato' AND data_cessazione IS NOT NULL AND data_cessazione <= ${oggi}`;

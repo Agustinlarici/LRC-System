@@ -5,10 +5,11 @@ import { db } from '../../db/client.js';
 import { requireModule, requireModuleAny, requireManage, type Env, type AuthUser } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
+import { todayRome } from '../../lib/date.js';
 import { hrAnalyticsRoutes } from './analytics.js';
 import { hrDocumentRoutes } from './documents.js';
 import { hrOstiRoutes } from './osti.js';
-import { hrContractRoutes, allineaUltimoContratto } from './contracts.js';
+import { hrContractRoutes, allineaUltimoContratto, creaContrattoDaScheda, decidiRiallineo } from './contracts.js';
 import { hrVestiarioRoutes } from './vestiario-routes.js';
 import { applyEmployeeUpdate, cessaScaduti } from './employee-update.js';
 import { ricostruisciEventi } from './ricostruzione-eventi.js';
@@ -207,7 +208,7 @@ hrRoutes.post('/requests/:id/decide', requireModuleAny('hr', 'hr_team'), async (
           note: r.motivo, created_by_user_id: user.id, created_by_name: user.display_name,
         })}
       `;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayRome();
       const fine = new Date(r.data_fine).toISOString().slice(0, 10);
       if (r.tipo === 'malattia' && fine >= today) {
         await tx`UPDATE hr_employee SET stato = 'malattia' WHERE id = ${r.employee_id} AND stato <> 'cessato'`;
@@ -642,17 +643,18 @@ const employeeSelect = db`
       THEN EXTRACT(YEAR FROM AGE(COALESCE(e.data_cessazione, now()), e.data_nascita))::int
       ELSE NULL END AS eta,
     (SELECT COUNT(*)::int FROM hr_employee r WHERE r.capo_id = e.id AND r.stato != 'cessato') AS n_riporti,
-    gc.giorni_totale, gc.giorni_interinale, gc.giorni_str
+    gc.giorni_totale, gc.giorni_interinale, gc.giorni_str, gc.giorni_esterni
   FROM hr_employee e
-  -- Giorni di calendario dei contratti (primo e ultimo inclusi; senza fine = fino a oggi).
+  -- Giorni di calendario dei contratti (primo e ultimo inclusi; senza fine, o con fine futura = fino a oggi).
   -- Senza tipo = interinale, come nella scheda. Contratti sovrapposti si sommano.
   LEFT JOIN LATERAL (
     SELECT
       COALESCE(SUM(g), 0)::int AS giorni_totale,
       COALESCE(SUM(g) FILTER (WHERE k.tipo IS NULL OR k.tipo = 'INTERINALE'), 0)::int AS giorni_interinale,
-      COALESCE(SUM(g) FILTER (WHERE k.tipo = 'STR'), 0)::int AS giorni_str
+      COALESCE(SUM(g) FILTER (WHERE k.tipo = 'STR'), 0)::int AS giorni_str,
+      COALESCE(SUM(g) FILTER (WHERE k.tipo = 'ESTERNO'), 0)::int AS giorni_esterni
     FROM hr_employee_contract k
-    CROSS JOIN LATERAL (SELECT GREATEST(COALESCE(k.data_fine, CURRENT_DATE) - k.data_inizio + 1, 0) AS g) x
+    CROSS JOIN LATERAL (SELECT GREATEST(LEAST(COALESCE(k.data_fine, CURRENT_DATE), CURRENT_DATE) - k.data_inizio + 1, 0) AS g) x
     WHERE k.employee_id = e.id
   ) gc ON true
   LEFT JOIN hr_department d ON d.id = e.reparto_id
@@ -699,8 +701,10 @@ hrRoutes.get('/employees', requireModuleAny('hr', 'hr_team'), async (c) => {
 // Verifica: la «Fine contratto / cessazione» della scheda deve coincidere con la fine dell'ultimo contratto
 // (il più recente per data di inizio). Contratto senza fine ⇒ la scheda non deve avere data di cessazione.
 // Solo lettura; considera chi ha almeno un contratto registrato. Va prima di /employees/:id.
-hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) => {
-  const rows = await db`
+const discrepanze = (ids?: number[]) => db<{
+  id: number; cognome: string; nome: string; matricola: string | null; stato: string; data_cessazione: string | null;
+  data_cessazione_bloccata: boolean; contratto_inizio: string; contratto_fine: string | null; contratto_tipo: string | null;
+}[]>`
     SELECT e.id, e.cognome, e.nome, e.matricola, e.stato,
            e.data_cessazione::text AS data_cessazione, e.data_cessazione_bloccata,
            k.data_inizio::text AS contratto_inizio, k.data_fine::text AS contratto_fine, k.tipo AS contratto_tipo
@@ -709,10 +713,47 @@ hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) 
       SELECT data_inizio, data_fine, tipo FROM hr_employee_contract
       WHERE employee_id = e.id ORDER BY data_inizio DESC, id DESC LIMIT 1
     ) k ON true
-    WHERE e.data_cessazione IS DISTINCT FROM k.data_fine
+    WHERE e.data_cessazione IS DISTINCT FROM k.data_fine ${ids ? db`AND e.id IN ${db(ids)}` : db``}
     ORDER BY e.cognome, e.nome
   `;
-  return c.json(rows);
+
+hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) => {
+  const today = todayRome();
+  // Per ogni riga: cosa farebbe «Aggiorna» (si tiene la data più avanti) o perché non si può
+  return c.json((await discrepanze()).map(r => ({ ...r, ...decidiRiallineo(r, today) })));
+});
+
+// Aggiorna le persone scelte tenendo la data più avanti tra scheda e ultimo contratto. Lo stato si rilegge dal
+// database: chi non è più incoerente (o non è più aggiornabile) viene saltato. Una persona per transazione.
+hrRoutes.post('/employees/discrepanze-contratti/allinea', requireManage('hr'), async (c) => {
+  const { ids } = await parseBody(c, z.object({ ids: z.array(z.number().int().positive()).min(1).max(5000) }));
+  const user = c.get('user');
+  const today = todayRome();
+  let aggiornati = 0;
+  const saltati: { id: number; nome: string; motivo: string }[] = [];
+  for (const r of await discrepanze(ids)) {
+    const nome = `${r.cognome} ${r.nome}`;
+    const d = decidiRiallineo(r, today);
+    if (!d.azione) { saltati.push({ id: r.id, nome, motivo: d.motivo }); continue; }
+    try {
+      const esito = await db.begin(async (tx) => {
+        if (d.azione === 'contratto') {
+          return allineaUltimoContratto(tx, r.id, d.dopo, user);
+        } else {
+          const [emp] = await tx`SELECT * FROM hr_employee WHERE id = ${r.id} FOR UPDATE`;
+          await applyEmployeeUpdate(r.id, emp, { data_cessazione: d.dopo }, { silent: false, actor: user, tx: tx as unknown as typeof db });
+          return null;
+        }
+      });
+      if (esito && esito.esito !== 'allinea') { saltati.push({ id: r.id, nome, motivo: esito.esito === 'duplicato' ? 'esiste già un contratto con queste date' : 'contratto non aggiornabile' }); continue; }
+      aggiornati++;
+    } catch (err) {
+      logger.error(`[hr] riallineo scheda ${r.id} non riuscito: ${err instanceof Error ? err.message : err}`);
+      saltati.push({ id: r.id, nome, motivo: 'errore durante il salvataggio' });
+    }
+  }
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.riallinea', entity: 'hr_employee_contract', details: { aggiornati, saltati: saltati.length } });
+  return c.json({ aggiornati, saltati });
 });
 
 hrRoutes.get('/employees/:id', requireModuleAny('hr', 'hr_team'), async (c) => {
@@ -780,7 +821,9 @@ hrRoutes.delete('/employees/:id', requireManage('hr'), async (c) => {
   if (!existing) throw new HTTPException(404, { message: 'Dipendente non trovato' });
   try {
     await db`DELETE FROM hr_employee WHERE id = ${id}`;
-  } catch {
+  } catch (err) {
+    // Solo la violazione di chiave esterna è «collegata ad altri dati»: un errore di rete o di DB non si maschera da 409
+    if ((err as { code?: string }).code !== '23503') throw err;
     throw new HTTPException(409, { message: 'La scheda è collegata ad altri dati (es. è responsabile di qualcuno) e non si può eliminare' });
   }
   await auditLog({ userId: user.id, username: user.username, action: 'hr.employee.delete', entity: 'hr_employee', entityId: id, details: { nome: existing.nome, cognome: existing.cognome } });
@@ -844,27 +887,40 @@ const employeeFieldsSchema = z.object({
   import_warning:       z.string().optional().nullable(),
 });
 
+// Campi che non diventano NULL quando svuotati
+const CAMPI_OBBLIGATORI = new Set(['nome', 'cognome', 'data_assunzione']);
+
 hrRoutes.post('/employees', requireManage('hr'), async (c) => {
   const body = await parseBody(c, employeeFieldsSchema);
   const user = c.get('user');
   if (body.user_id) await assertAccountFree(body.user_id);
   const plantFields = body.plant_ids ? { plant_id: body.plant_ids[0] ?? null } : {};
+  // Come nel PATCH: campo opzionale vuoto → NULL (due '' in matricola violerebbero l'UNIQUE)
+  const campi = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, v === '' && !CAMPI_OBBLIGATORI.has(k) ? null : v]));
 
-  const [employee] = await db`
-    INSERT INTO hr_employee ${db({ ...body, ...plantFields, email: body.email || null })}
-    RETURNING id
-  `;
-
-  await db`
-    INSERT INTO hr_employee_event ${db({
-      employee_id: employee.id,
-      event_type: 'assunzione',
-      event_date: body.data_assunzione,
-      to_value: body.mansione ?? null,
-      created_by_user_id: user.id,
-      created_by_name: user.display_name,
-    })}
-  `;
+  // Scheda ed evento di assunzione insieme: niente schede senza evento
+  const employee = await db.begin(async (tx) => {
+    const [emp] = await tx`
+      INSERT INTO hr_employee ${tx({ ...campi, ...plantFields })}
+      RETURNING id
+    `;
+    await tx`
+      INSERT INTO hr_employee_event ${tx({
+        employee_id: emp.id,
+        event_type: 'assunzione',
+        event_date: body.data_assunzione,
+        to_value: body.mansione ?? null,
+        created_by_user_id: user.id,
+        created_by_name: user.display_name,
+      })}
+    `;
+    // Ogni persona ha almeno un contratto: quello della scheda (assunzione → cessazione)
+    await creaContrattoDaScheda(tx, {
+      id: emp.id, matricola: body.matricola ?? null, mansione: body.mansione ?? null, tipo_contratto: body.tipo_contratto ?? null,
+      stato: body.stato ?? null, data_assunzione: body.data_assunzione, data_cessazione: body.data_cessazione || null,
+    }, user, todayRome());
+    return emp;
+  });
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.employee.create', entity: 'hr_employee', entityId: employee.id });
 
@@ -895,12 +951,11 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
 
   const body = await parseBody(c, employeePatchSchema);
 
-  const REQUIRED_FIELDS = new Set(['nome', 'cognome', 'data_assunzione']);
   const updates: Record<string, any> = {};
   for (const [k, v] of Object.entries(body)) {
     // Campo di testo opzionale svuotato dall'utente → NULL, non stringa vuota
     // (altrimenti la ficha mostrerebbe un vuoto invece di "—").
-    updates[k] = v === '' && !REQUIRED_FIELDS.has(k) ? null : v;
+    updates[k] = v === '' && !CAMPI_OBBLIGATORI.has(k) ? null : v;
   }
   if (updates.plant_ids) updates.plant_id = updates.plant_ids[0] ?? null;
   if (!Object.keys(updates).length) throw new HTTPException(400, { message: 'Nessun campo modificabile fornito' });
@@ -924,11 +979,16 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
   // Scheda e ultimo contratto si scrivono nella stessa transazione: «Fine contratto / cessazione» cambiata
   // (a mano o da Excel) ⇒ l'ultimo contratto prende la stessa data. ?storico=0: nessun evento nemmeno per il contratto.
   const senzaStorico = c.req.query('storico') === '0';
+  // ?allinea=0: l'import Osti salva prima la scheda e poi registra i contratti (e allinea alla fine): qui non si tocca il contratto
+  const allinea = c.req.query('allinea') !== '0';
   const allineamento = await db.begin(async (tx) => {
+    // Rilettura con lock: due modifiche insieme (o una col sync Osti) non calcolano gli eventi «da → a» su un valore vecchio
+    const [attuale] = await tx`SELECT * FROM hr_employee WHERE id = ${id} FOR UPDATE`;
+    if (!attuale) throw new HTTPException(404, { message: 'Dipendente non trovato' });
     const prima = await dataCessazioneOf(tx, id);
-    await applyEmployeeUpdate(id, existing, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
+    await applyEmployeeUpdate(id, attuale, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
     const dopo = await dataCessazioneOf(tx, id);
-    return dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
+    return allinea && dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
   });
   // Esiti che non allineano nulla (fine prima dell'inizio del contratto, contratto doppione) restano nel registro azioni
   if (allineamento && (allineamento.esito === 'allinea' || allineamento.esito === 'incompatibile' || allineamento.esito === 'duplicato')) {
@@ -997,29 +1057,33 @@ hrRoutes.post('/employees/:id/events', requireModule('hr'), async (c) => {
     throw new HTTPException(403, { message: 'Solo HR registra eventi: usa "Richieste" per malattia e infortunio' });
   }
 
-  const [existing] = await db`SELECT id, stato FROM hr_employee WHERE id = ${id}`;
-  if (!existing) throw new HTTPException(404, { message: 'Dipendente non trovato' });
+  // Evento e cambio di stato insieme (con lock sulla scheda): niente evento senza lo stato, né il contrario
+  const event = await db.begin(async (tx) => {
+    const [existing] = await tx`SELECT id, stato FROM hr_employee WHERE id = ${id} FOR UPDATE`;
+    if (!existing) throw new HTTPException(404, { message: 'Dipendente non trovato' });
 
-  const [event] = await db`
-    INSERT INTO hr_employee_event ${db({
-      employee_id: id,
-      ...body,
-      created_by_user_id: user.id,
-      created_by_name: user.display_name,
-    })}
-    RETURNING id, employee_id, event_type, event_date, end_date, from_value, to_value, note, created_by_name, created_at
-  `;
+    const [ev] = await tx`
+      INSERT INTO hr_employee_event ${tx({
+        employee_id: id,
+        ...body,
+        created_by_user_id: user.id,
+        created_by_name: user.display_name,
+      })}
+      RETURNING id, employee_id, event_type, event_date, end_date, from_value, to_value, note, created_by_name, created_at
+    `;
 
-  // Un evento con stato associato (malattia, maternità/paternità) ancora in corso
-  // — nessuna end_date, o end_date non ancora trascorsa — aggiorna lo stato del
-  // dipendente, così compare subito nei filtri senza bisogno di un intervento manuale.
-  const today = new Date().toISOString().slice(0, 10);
-  const newStato = EVENT_TYPE_TO_STATO[body.event_type];
-  if (newStato && existing.stato !== 'cessato' && (!body.end_date || body.end_date >= today)) {
-    await db`UPDATE hr_employee SET stato = ${newStato} WHERE id = ${id}`;
-  } else if (body.event_type === 'rientro' && (existing.stato === 'malattia' || existing.stato === 'maternita_paternita')) {
-    await db`UPDATE hr_employee SET stato = 'attivo' WHERE id = ${id}`;
-  }
+    // Un evento con stato associato (malattia, maternità/paternità) ancora in corso
+    // — nessuna end_date, o end_date non ancora trascorsa — aggiorna lo stato del
+    // dipendente, così compare subito nei filtri senza bisogno di un intervento manuale.
+    const today = todayRome();
+    const newStato = EVENT_TYPE_TO_STATO[body.event_type];
+    if (newStato && existing.stato !== 'cessato' && (!body.end_date || body.end_date >= today)) {
+      await tx`UPDATE hr_employee SET stato = ${newStato} WHERE id = ${id}`;
+    } else if (body.event_type === 'rientro' && (existing.stato === 'malattia' || existing.stato === 'maternita_paternita')) {
+      await tx`UPDATE hr_employee SET stato = 'attivo' WHERE id = ${id}`;
+    }
+    return ev;
+  });
 
   await auditLog({ userId: user.id, username: user.username, action: 'hr.event.create', entity: 'hr_employee_event', entityId: event.id, details: { employee_id: id, event_type: body.event_type } });
 

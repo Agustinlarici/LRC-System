@@ -29,3 +29,14 @@ describe('allineamento fine contratto / cessazione', () => {
     expect(decidiAllineamento(ultimo('2026-03-31'), '2025-12-31')).toBe('incompatibile');
   });
 });
+
+import { contrattoGiaFinito } from '../contracts.js';
+
+describe('contratto già finito (la sync Osti non lo riapre)', () => {
+  it('fine trascorsa o di oggi: già finito; futura o assente: no', () => {
+    expect(contrattoGiaFinito('2026-11-30', '2026-12-11')).toBe(true);
+    expect(contrattoGiaFinito('2026-12-11', '2026-12-11')).toBe(true);
+    expect(contrattoGiaFinito('2026-12-31', '2026-12-11')).toBe(false);
+    expect(contrattoGiaFinito(null, '2026-12-11')).toBe(false);
+  });
+});

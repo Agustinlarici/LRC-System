@@ -1,9 +1,10 @@
 import { db } from '../../db/client.js';
 import { auditLog } from '../../lib/audit.js';
 import { logger } from '../../lib/logger.js';
+import { todayRome } from '../../lib/date.js';
 import { readOstiEmployees, type OstiRow } from './osti.js';
 import { applyEmployeeUpdate, type UpdateActor } from './employee-update.js';
-import { registraContratto } from './contracts.js';
+import { registraContratto, allineaUltimoContratto } from './contracts.js';
 
 // Sincronizzazione automatica dell'elenco dipendenti da Osti (ogni ora, vedi scheduler.ts).
 // Stessa logica del pulsante «Sincronizza con Osti» della pagina Dipendenti (frontend/…/ostiImport.ts),
@@ -33,9 +34,13 @@ const norm = (s: string | null | undefined) => (s ?? '')
   .replace(/[’`´]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 
 // gg/mm/aaaa → YYYY-MM-DD; "0000-00-00" (data assente in Osti) e valori non validi → null
-function ostiDate(s: string | undefined): string | null {
+export function ostiDate(s: string | undefined): string | null {
   const m = (s ?? '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (!m || m[3] === '0000') return null;
+  // Data inesistente (31/02/2024): Postgres la rifiuterebbe e la scheda fallirebbe a ogni sync
+  const [g, mese, anno] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(anno, mese - 1, g));
+  if (d.getUTCFullYear() !== anno || d.getUTCMonth() !== mese - 1 || d.getUTCDate() !== g) return null;
   return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 }
 
@@ -92,7 +97,7 @@ interface Emp {
   [k: string]: unknown;
 }
 
-interface Ctx {
+export interface Ctx {
   today: string;
   deptByName: Map<string, number>; deptName: Map<number, string>;
   plantByName: Map<string, number>; plantName: Map<number, string>;
@@ -102,7 +107,7 @@ interface Ctx {
   claimed: Set<string>;                    // matricole già assegnate in questo giro
 }
 
-interface Plan {
+export interface Plan {
   emp: Emp;
   fill: Record<string, unknown>;                              // campi vuoti nella scheda: scrittura silenziosa
   change: Record<string, unknown>;                            // campi con valore diverso: cambio registrato
@@ -245,10 +250,12 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx): { plan: Plan | null; conf
     plan.riassunta = ostiDate(r.dip_assunto) ?? ctx.today;
     delete plan.fill.data_cessazione;
   }
-  // Riga in corso in Osti ma da noi una data di cessazione già trascorsa (contratto rinnovato, data vecchia rimasta):
-  // senza toglierla, il job di cessazione automatica rimetterebbe la persona a «cessato».
+  // Riga in corso in Osti senza data di fine: il contratto non ha scadenza, quindi la scheda perde la sua data
+  // (anche se futura; se già trascorsa, senza toglierla il job di cessazione rimetterebbe la persona a «cessato»).
+  // Esterni (ditta GMG o tipo contratto ESTERNO): la regola non vale, si toglie solo una data già trascorsa.
   const vecchia = have('data_cessazione');
-  if (!bloccata && !licenziato && vecchia && vecchia <= ctx.today && emp.stato !== 'cessato') {
+  const esterno = norm(clean(r.ditta)).startsWith('gmg') || String(emp.tipo_contratto ?? '').toUpperCase() === 'ESTERNO';
+  if (!bloccata && !licenziato && vecchia && emp.stato !== 'cessato' && (!esterno || vecchia <= ctx.today)) {
     plan.change.data_cessazione = null;
     plan.changes.push({ field: 'data_cessazione', from: vecchia, to: '—' });
   }
@@ -263,45 +270,46 @@ const dataIt = (v: string) => v.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
 // reparto, mansione e livello hanno già il loro evento automatico (employee-update.ts)
 const AUTO_EVENT = new Set(['livello', 'mansione', 'reparto_id']);
 
-async function addEvent(employeeId: number, ev: { event_type: string; event_date: string; note: string }): Promise<void> {
-  await db`
+async function addEvent(q: typeof db, employeeId: number, ev: { event_type: string; event_date: string; note: string }): Promise<void> {
+  await q`
     INSERT INTO hr_employee_event ${db({ employee_id: employeeId, ...ev, created_by_user_id: ACTOR.id, created_by_name: ACTOR.display_name })}`;
 }
 
-async function applyPlan(p: Plan, ctx: Ctx): Promise<void> {
-  const setMatricola = async (id: number, value: string | null) => {
-    const [existing] = await db`SELECT id, matricola FROM hr_employee WHERE id = ${id}`;
-    if (existing) await applyEmployeeUpdate(id, existing, { matricola: value }, { silent: true, actor: ACTOR });
-  };
-  const load = async () => (await db`SELECT id, reparto_id, mansione, livello, capo_id, stato, data_cessazione FROM hr_employee WHERE id = ${p.emp.id}`)[0];
-  const taken: { id: number; old: string }[] = [];
-  try {
+// Una scheda = una transazione: matricole tolte alle altre schede, campi, eventi. Se qualcosa fallisce
+// non resta nulla a metà (la matricola è UNIQUE: una matricola tolta e non riassegnata andrebbe persa).
+export async function applyPlan(p: Plan, ctx: Ctx): Promise<void> {
+  await db.begin(async (txRaw) => {
+    const tx = txRaw as unknown as typeof db;
+    const setMatricola = async (id: number, value: string | null) => {
+      const [existing] = await tx`SELECT id, matricola FROM hr_employee WHERE id = ${id}`;
+      if (existing) await applyEmployeeUpdate(id, existing, { matricola: value }, { silent: true, actor: ACTOR, tx });
+    };
+    const load = async () => (await tx`SELECT id, reparto_id, mansione, livello, capo_id, stato, data_cessazione FROM hr_employee WHERE id = ${p.emp.id}`)[0];
+    const taken: { id: number; old: string }[] = [];
     for (const id of p.takeFrom) {
       const old = ctx.matricolaOf.get(id);
       if (old == null) continue;
       await setMatricola(id, null);
       taken.push({ id, old });
     }
-    if (Object.keys(p.fill).length) await applyEmployeeUpdate(p.emp.id, await load(), { ...p.fill }, { silent: true, actor: ACTOR });
+    if (Object.keys(p.fill).length) await applyEmployeeUpdate(p.emp.id, await load(), { ...p.fill }, { silent: true, actor: ACTOR, tx });
     if (Object.keys(p.change).length) {
-      await applyEmployeeUpdate(p.emp.id, await load(), { ...p.change }, { silent: false, actor: ACTOR, soloEventiBase: true });   // l'evento riassuntivo è qui sotto
+      await applyEmployeeUpdate(p.emp.id, await load(), { ...p.change }, { silent: false, actor: ACTOR, soloEventiBase: true, tx });   // l'evento riassuntivo è qui sotto
       const manual = p.changes.filter(c => !AUTO_EVENT.has(c.field) && !(p.cessa && c.field === 'data_cessazione'));
       if (manual.length) {
-        await addEvent(p.emp.id, {
+        await addEvent(tx, p.emp.id, {
           event_type: 'altro', event_date: ctx.today,
           note: 'Sync Osti — ' + manual.map(c => `${FIELD_LABEL[c.field] ?? c.field}: «${dataIt(c.from)}» → «${dataIt(c.to)}»`).join('; '),
         });
       }
     }
-    if (p.riassunta) await addEvent(p.emp.id, { event_type: 'assunzione', event_date: p.riassunta, note: 'Riassunzione — sync Osti' });
-  } catch (err) {
-    for (const t of taken) await setMatricola(t.id, t.old).catch(() => { /* il log dell'errore sta sotto */ });   // le altre schede riprendono la loro matricola
-    throw err;
-  }
-  for (const t of taken) {
-    await addEvent(t.id, { event_type: 'altro', event_date: ctx.today, note: `Sync Osti — Matricola «${t.old}» tolta: in Osti è di ${p.emp.cognome} ${p.emp.nome}` });
-    ctx.matricolaOf.delete(t.id);
-  }
+    if (p.riassunta) await addEvent(tx, p.emp.id, { event_type: 'assunzione', event_date: p.riassunta, note: 'Riassunzione — sync Osti' });
+    for (const t of taken) {
+      await addEvent(tx, t.id, { event_type: 'altro', event_date: ctx.today, note: `Sync Osti — Matricola «${t.old}» tolta: in Osti è di ${p.emp.cognome} ${p.emp.nome}` });
+    }
+    // Solo a transazione riuscita (se fallisce, le schede conservano la matricola)
+    for (const t of taken) ctx.matricolaOf.delete(t.id);
+  });
 }
 
 export interface OstiSyncResult {
@@ -327,7 +335,7 @@ export async function runOstiSync(): Promise<OstiSyncResult> {
 
 /** Parte testabile: applica a DB le righe di Osti già lette. */
 export async function applyRows(rows: Row[]): Promise<OstiSyncResult> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
   const employees = await db<Emp[]>`
     SELECT id, nome, cognome, stato, matricola, nome_osti, reparto_id, contract_company_id, plant_ids,
            mansione, livello, nazionalita, tipo_nazionalita, indirizzo, citta, provincia, cap, sesso, codice_fiscale,
@@ -433,6 +441,9 @@ export async function applyRows(rows: Row[]): Promise<OstiSyncResult> {
         for (const c of j.contratti) {
           if (await registraContratto(tx, j.emp.id, c, ACTOR, today, 'Contratto Osti')) added++;
         }
+        // Contratti registrati: l'ultimo prende la data di cessazione della scheda (già aggiornata sopra)
+        const [sc] = await tx<{ d: string | null }[]>`SELECT data_cessazione::text AS d FROM hr_employee WHERE id = ${j.emp.id}`;
+        await allineaUltimoContratto(tx, j.emp.id, sc?.d ?? null, ACTOR, false, true);
         return added;
       });
     } catch (err) {

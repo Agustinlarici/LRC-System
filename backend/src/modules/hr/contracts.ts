@@ -5,6 +5,7 @@ import { db } from '../../db/client.js';
 import { requireManage, type Env } from '../../lib/auth.js';
 import { parseBody } from '../../lib/validate.js';
 import { auditLog } from '../../lib/audit.js';
+import { todayRome } from '../../lib/date.js';
 import { applyEmployeeUpdate } from './employee-update.js';
 
 // Import massivo dei contratti interinali (CSV del gestionale paghe: una riga = un contratto).
@@ -49,6 +50,9 @@ export async function registraContratto(
   tx: any, employeeId: number, r: Contratto,
   user: { id: number | null; display_name: string }, today: string, etichetta: string,
 ): Promise<boolean> {
+  // Una persona alla volta: sync Osti, import e ricostruzione insieme passerebbero tutti il controllo «esiste già»
+  // e creerebbero contratti ed eventi doppi (il lock dura fino alla fine della transazione del chiamante)
+  await tx`SELECT pg_advisory_xact_lock(hashtext('hr:contratti'), ${employeeId})`;
   // Contratto corretto a mano (stesse date d'origine o stesso inizio): la fonte non lo sovrascrive né lo duplica
   const [bloccato] = await tx<{ id: number }[]>`
     SELECT id FROM hr_employee_contract
@@ -141,7 +145,7 @@ function mergeNome(current: string | null | undefined, name: string): string {
 hrContractRoutes.post('/import', requireManage('hr'), async (c) => {
   const { rows, decisions, dry_run } = await parseBody(c, importSchema);
   const user = c.get('user');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
   const issues: Issue[] = [];
   let skipped = 0;
   let ignoredCount = 0, laterCount = 0, laterContracts = 0;
@@ -349,7 +353,7 @@ hrContractRoutes.post('/employee/:id', requireManage('hr'), async (c) => {
   if (isNaN(id)) throw new HTTPException(400, { message: 'ID non valido' });
   const { contratti } = await parseBody(c, contrattiOstiSchema);
   const user = c.get('user');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
 
   const [emp] = await db`SELECT id FROM hr_employee WHERE id = ${id}`;
   if (!emp) throw new HTTPException(404, { message: 'Dipendente non trovato' });
@@ -363,6 +367,9 @@ hrContractRoutes.post('/employee/:id', requireManage('hr'), async (c) => {
       }, user, today, 'Contratto Osti');
       if (ok) added++; else duplicates++;
     }
+    // Registrati i contratti, l'ultimo prende la data di cessazione della scheda (la scheda è già aggiornata: l'ordine conta)
+    const [sc] = await tx<{ d: string | null }[]>`SELECT data_cessazione::text AS d FROM hr_employee WHERE id = ${id}`;
+    await allineaUltimoContratto(tx, id, sc?.d ?? null, user, false, true);
     return { added, duplicates };
   });
 
@@ -400,16 +407,23 @@ interface Attore { id: number | null; display_name: string }
 // Scheda → contratto. Chi non ha contratti non cambia. Il contratto resta «corretto a mano» (come dalla modifica
 // del contratto): né l'import interinali né la sync Osti lo duplicano; da quel momento non ne seguono più le date.
 // Gira nella transazione del chiamante. senzaEventi = import «senza storico»: nessun evento in timeline.
+// nonRiaprire = non riaprire un contratto GIÀ FINITO quando la scheda non ha data di cessazione (usato dalla sync Osti);
+// un contratto con fine futura (scadenza tolta, es. riga Osti in corso senza fine) invece si riapre.
+// Fine contratto già trascorsa (oggi compreso)
+export const contrattoGiaFinito = (fine: string | null, today: string) => !!fine && fine <= today;
+
 export type RisultatoAllineamento = { esito: EsitoAllineamento | 'duplicato'; id?: number; prima?: string | null; dopo?: string | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false): Promise<RisultatoAllineamento> {
-  const today = new Date().toISOString().slice(0, 10);
+export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false, nonRiaprire = false): Promise<RisultatoAllineamento> {
+  const today = todayRome();
   const [ultimo] = await tx<{ id: number; matricola: string | null; qualifica: string | null; tipo: string | null; data_inizio: string; data_fine: string | null }[]>`
     SELECT id, matricola, qualifica, tipo, data_inizio::text AS data_inizio, data_fine::text AS data_fine
     FROM hr_employee_contract WHERE employee_id = ${employeeId}
     ORDER BY data_inizio DESC, id DESC LIMIT 1 FOR UPDATE`;
   const esito = decidiAllineamento(ultimo, fine);
   if (esito !== 'allinea') return { esito };
+  // Sync Osti: scheda senza cessazione e ultimo contratto già chiuso = dati in contrasto, non si riapre da solo (resta in «Verifica date contratti»)
+  if (nonRiaprire && !fine && contrattoGiaFinito(ultimo.data_fine, today)) return { esito: 'incompatibile', id: ultimo.id };
   const [dup] = await tx`
     SELECT id FROM hr_employee_contract
     WHERE employee_id = ${employeeId} AND id <> ${ultimo.id} AND data_inizio = ${ultimo.data_inizio}::date
@@ -435,6 +449,96 @@ async function allineaSchedaAlContratto(tx: any, employeeId: number, user: Attor
   if ((emp.cessazione_txt ?? null) === ultimo.data_fine) return;
   if (emp.stato === 'cessato' && (!ultimo.data_fine || ultimo.data_fine > today)) return;
   await applyEmployeeUpdate(employeeId, emp, { data_cessazione: ultimo.data_fine }, { silent: true, actor: user, tx });
+}
+
+// ─── Ogni persona ha almeno un contratto ───
+// Contratto ricavato dalla scheda: inizio = data assunzione, fine = data cessazione (aperto se manca).
+export type TipoContratto = 'STR' | 'INTERINALE' | 'ESTERNO';
+export const tipoDaScheda = (t: string | null | undefined): TipoContratto =>
+  /interin/i.test(t ?? '') ? 'INTERINALE' : /estern/i.test(t ?? '') ? 'ESTERNO' : 'STR';
+
+export interface SchedaPerContratto {
+  id: number; matricola: string | null; mansione: string | null; tipo_contratto: string | null; stato: string | null;
+  data_assunzione: string | null; data_cessazione: string | null;
+}
+
+// Perché la scheda non può dare un contratto (null = si può creare)
+export function problemaContrattoDaScheda(e: SchedaPerContratto): string | null {
+  if (!e.data_assunzione) return 'manca la data di assunzione';
+  if (e.data_cessazione && e.data_cessazione < e.data_assunzione) return 'la cessazione è prima dell\'assunzione';
+  if (e.stato === 'cessato' && !e.data_cessazione) return 'cessato senza data di cessazione';
+  return null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function creaContrattoDaScheda(tx: any, e: SchedaPerContratto, user: Attore, today: string): Promise<boolean> {
+  if (problemaContrattoDaScheda(e)) return false;
+  return registraContratto(tx, e.id, {
+    matricola: e.matricola, qualifica: e.mansione, inizio: e.data_assunzione!, fine: e.data_cessazione, tipo: tipoDaScheda(e.tipo_contratto),
+  }, user, today, 'Contratto dalla scheda');
+}
+
+const SENZA_CONTRATTI = (q: typeof db) => q<(SchedaPerContratto & { cognome: string; nome: string })[]>`
+  SELECT e.id, e.cognome, e.nome, e.matricola, e.mansione, e.tipo_contratto, e.stato,
+         e.data_assunzione::text AS data_assunzione, e.data_cessazione::text AS data_cessazione
+  FROM hr_employee e
+  WHERE NOT EXISTS (SELECT 1 FROM hr_employee_contract k WHERE k.employee_id = e.id)
+  ORDER BY e.cognome, e.nome`;
+
+// Elenco delle schede senza contratti, con il contratto che si creerebbe (o il motivo per cui non si può)
+hrContractRoutes.get('/mancanti', requireManage('hr'), async (c) => {
+  const rows = await SENZA_CONTRATTI(db);
+  return c.json(rows.map(e => ({
+    id: e.id, cognome: e.cognome, nome: e.nome, stato: e.stato,
+    inizio: e.data_assunzione, fine: e.data_cessazione, tipo: tipoDaScheda(e.tipo_contratto),
+    problema: problemaContrattoDaScheda(e),
+  })));
+});
+
+const mancantiSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(5000) });
+
+// Crea il contratto per le schede scelte. Date e tipo si rileggono dal database (non dal browser) e solo
+// per chi è ancora senza contratti.
+hrContractRoutes.post('/mancanti', requireManage('hr'), async (c) => {
+  const { ids } = await parseBody(c, mancantiSchema);
+  const user = c.get('user');
+  const today = todayRome();
+  const scelte = new Set(ids);
+  const rows = (await SENZA_CONTRATTI(db)).filter(e => scelte.has(e.id));
+  let creati = 0;
+  const saltati: { id: number; nome: string; motivo: string }[] = [];
+  for (const e of rows) {
+    const nome = `${e.cognome} ${e.nome}`;
+    const problema = problemaContrattoDaScheda(e);
+    if (problema) { saltati.push({ id: e.id, nome, motivo: problema }); continue; }
+    const ok = await db.begin(tx => creaContrattoDaScheda(tx, e, user, today));
+    if (ok) creati++; else saltati.push({ id: e.id, nome, motivo: 'contratto eliminato in passato: non si ricrea' });
+  }
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.mancanti', entity: 'hr_employee_contract', details: { creati, saltati: saltati.length } });
+  return c.json({ creati, saltati });
+});
+
+// «Verifica date contratti» → «Aggiorna»: si tiene la data più avanti tra scheda e ultimo contratto.
+// Solo quando entrambe le date ci sono: se ne manca una (contratto aperto o scheda senza cessazione) decide HR.
+export interface RigaDiscrepanza {
+  stato: string | null; data_cessazione: string | null; data_cessazione_bloccata: boolean | null;
+  contratto_inizio: string; contratto_fine: string | null;
+}
+export type DecisioneRiallineo =
+  | { azione: 'contratto' | 'scheda'; dopo: string; motivo: null }
+  | { azione: null; dopo: null; motivo: string };
+
+export function decidiRiallineo(r: RigaDiscrepanza, today: string): DecisioneRiallineo {
+  const no = (motivo: string): DecisioneRiallineo => ({ azione: null, dopo: null, motivo });
+  if (r.data_cessazione_bloccata) return no('data bloccata da HR');
+  if (!r.data_cessazione || !r.contratto_fine) return no(r.contratto_fine ? 'la scheda non ha cessazione: da controllare' : 'contratto senza fine: da controllare');
+  if (r.data_cessazione === r.contratto_fine) return no('già uguali');
+  if (r.data_cessazione > r.contratto_fine) {
+    if (r.data_cessazione < r.contratto_inizio) return no('la cessazione è prima dell\'inizio del contratto');
+    return { azione: 'contratto', dopo: r.data_cessazione, motivo: null };
+  }
+  if (r.stato === 'cessato' && r.contratto_fine > today) return no('scheda cessata ma il contratto finisce in futuro: da controllare');
+  return { azione: 'scheda', dopo: r.contratto_fine, motivo: null };
 }
 
 export interface DatiContratto {
@@ -491,7 +595,7 @@ hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
   const b = await parseBody(c, editSchema);
   const user = c.get('user');
   const fine = b.data_fine || null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRome();
 
   // Scrittura del contratto e allineamento della scheda nella stessa transazione
   const out = await db.begin(async (tx) => {
@@ -520,6 +624,11 @@ hrContractRoutes.delete('/:id', requireManage('hr'), async (c) => {
   const user = c.get('user');
 
   const out = await db.begin(async (tx) => {
+    // Ogni persona deve avere almeno un contratto: l'unico non si elimina (si correggono le date)
+    const [n] = await tx<{ tot: number }[]>`
+      SELECT COUNT(*)::int AS tot FROM hr_employee_contract
+      WHERE employee_id = (SELECT employee_id FROM hr_employee_contract WHERE id = ${id})`;
+    if (n && n.tot <= 1) throw new HTTPException(409, { message: "È l'unico contratto della persona: ognuno deve averne almeno uno. Correggi le date invece di eliminarlo." });
     const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; tipo: string | null; orig_inizio: string | null; orig_fine: string | null; modificato: boolean }[]>`
       DELETE FROM hr_employee_contract WHERE id = ${id}
       RETURNING employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, tipo, orig_inizio::text AS orig_inizio, orig_fine::text AS orig_fine, modificato`;

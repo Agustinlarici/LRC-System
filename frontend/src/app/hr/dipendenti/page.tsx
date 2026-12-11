@@ -15,6 +15,7 @@ import { NewEmployeeModal } from './NewEmployeeModal';
 import { TagsSettingsModal } from './TagsSettingsModal';
 import { PlantsSettingsModal } from './PlantsSettingsModal';
 import { DiscrepanzeContrattiModal } from './DiscrepanzeContrattiModal';
+import { ContrattiMancantiModal } from './ContrattiMancantiModal';
 import { usePromptDialog, useChoiceDialog, useConfirmDialog, SKIP_ALL } from '@/components/ui/PromptDialog';
 import { tagDotStyle } from '@/lib/tagColors';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -49,7 +50,7 @@ const STATO_FILTER_OPTIONS: { value: string; label: string }[] = [
 const tipoNazLabel = (v: string | null | undefined) => (v === 'ITALIANO' ? 'ITALIA' : (v ?? '').toUpperCase());
 const gridCols = (warn: boolean) => (warn ? '24px ' : '') + GRID_COLS;
 // Larghezza minima della tabella: somma delle colonne, così righe e intestazione hanno lo stesso sfondo
-const TABLE_MIN_WIDTH = 3800;
+const TABLE_MIN_WIDTH = 3900;
 // Righe tutte della stessa altezza: nel DOM stanno solo quelle visibili (+ un margine), le altre sono
 // uno spazio vuoto alto uguale. Con centinaia di schede la pagina era lenta a caricare.
 const ROW_H = 50;
@@ -58,7 +59,7 @@ const ROW_STEP = 10;   // la finestra si sposta a blocchi di 10 righe: meno rend
 const GRID_COLS = '28px minmax(130px,1fr) minmax(110px,1fr) 90px 56px minmax(100px,1fr) minmax(120px,1fr) '
   + 'minmax(100px,1fr) minmax(100px,1fr) 92px minmax(170px,1.2fr) minmax(170px,1.2fr) minmax(110px,1fr) 60px 64px '
   + 'minmax(120px,1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 80px '
-  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 68px 118px';
+  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 100px 68px 118px';
 
 // Intestazioni esattamente come nell'Excel STR — il parser CSV le trasforma in
 // minuscolo con underscore al posto degli spazi (mantiene apostrofi).
@@ -157,6 +158,7 @@ export default function DipendentiPage() {
   const [showPlants,    setShowPlants]    = useState(false);
   const [anteprimaCess, setAnteprimaCess] = useState<{ voci: ImportIssue[]; done: (scelte: Set<number> | null) => void } | null>(null);
   const [showDiscrepanze, setShowDiscrepanze] = useState(false);
+  const [showMancanti, setShowMancanti] = useState(false);
   const [tagMenuFor,    setTagMenuFor]    = useState<number | null>(null);
   const [showMore,      setShowMore]      = useState(false);
   const [showAvanzate,  setShowAvanzate]  = useState(false);   // sottosezione «Avanzate» del menu Altro
@@ -881,6 +883,10 @@ export default function DipendentiPage() {
                       onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('cessazioni'); }}
                       className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Importa date di cessazione</button>
                         <button type="button" role="menuitem"
+                      title="Persone senza nessun contratto: crea il contratto dalla scheda (assunzione → cessazione) per chi spunti"
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); setShowMancanti(true); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Persone senza contratti</button>
+                        <button type="button" role="menuitem"
                       title="Schede dove la fine contratto / cessazione non coincide con la fine dell'ultimo contratto (sola lettura)"
                       onClick={() => { setShowMore(false); setShowAvanzate(false); setShowDiscrepanze(true); }}
                       className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Verifica date contratti</button>
@@ -1106,7 +1112,7 @@ export default function DipendentiPage() {
             <div>Funzione</div><div>Reparto</div><div>Plant</div>
             <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Nome Osti</div><div>Nome Team System</div>
             <div>Assunzione</div><div>Cessazione</div>
-            <div className="text-right">Giorni totale</div><div className="text-right">Giorni interinale</div><div className="text-right">Giorni STR</div>
+            <div className="text-right">Giorni totale</div><div className="text-right">Giorni interinale</div><div className="text-right">Giorni STR</div><div className="text-right">Giorni esterni</div>
             <div className="text-center">Prova</div>
             <div className="text-center">Stato</div>
           </div>
@@ -1204,6 +1210,7 @@ export default function DipendentiPage() {
               <div className="text-sm text-muted text-right tabular-nums">{e.giorni_totale || '—'}</div>
               <div className="text-sm text-muted text-right tabular-nums">{e.giorni_interinale || '—'}</div>
               <div className="text-sm text-muted text-right tabular-nums">{e.giorni_str || '—'}</div>
+              <div className="text-sm text-muted text-right tabular-nums">{e.giorni_esterni || '—'}</div>
               <div className="text-center text-sm text-muted">{e.in_prova ? 'Sì' : '—'}</div>
               <div className="text-center">
                 <StatusBadge tone={STATO_TONE[e.stato] ?? 'neutral'}>{STATO_LABEL[e.stato]}</StatusBadge>
@@ -1276,7 +1283,8 @@ export default function DipendentiPage() {
         <CessazioniAnteprimaModal voci={anteprimaCess.voci}
           onChoice={scelte => { anteprimaCess.done(scelte); setAnteprimaCess(null); }} />
       )}
-      {showDiscrepanze && <DiscrepanzeContrattiModal onClose={() => setShowDiscrepanze(false)} />}
+      {showDiscrepanze && <DiscrepanzeContrattiModal onClose={() => setShowDiscrepanze(false)} onDone={load} />}
+      {showMancanti && <ContrattiMancantiModal onClose={() => setShowMancanti(false)} onDone={load} />}
       {showPlants && (
         <PlantsSettingsModal plants={plants} onClose={() => setShowPlants(false)} onChanged={load} />
       )}
