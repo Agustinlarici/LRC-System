@@ -26,6 +26,7 @@ import { chiaveCommessa, MAX_COMMESSE_STATO, statoOrdini } from './ordini-stato.
 import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce, salvaVoce, scartaVoce } from './catalogo.js';
 import { aggiornaRegola, componentiCommesse, tabellaOrdini, creaRegola, elencoRegole, eliminaRegola } from './ordini-regole.js';
 import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
+import { AssociazioneInputSchema, calcolaProposte, decidiAssociazione, eliminaAssociazione, elencoAssociazioni, salvaAssociazione } from './associazioni.js';
 import { esportaRegoleOrdini, importaRegoleOrdini } from './ordini-regole-excel.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
@@ -135,6 +136,14 @@ ferrariRoutes.put('/valori', requireManage(VISTA), async (c) => {
 
 // Regole di «Ordini produzione»: una regola, scritta una volta, assegnata a uno o piu' componenti del catalogo.
 ferrariRoutes.get('/regole-ordini', requireModule(VISTA), async (c) => c.json({ regole: await elencoRegole() }));
+// Sigle ↔ componenti: il programma propone leggendo le note degli ordini, una persona approva (mai il testo degli ordini nella risposta)
+ferrariRoutes.get('/associazioni', requireModule(VISTA), async (c) => c.json({ associazioni: await elencoAssociazioni() }));
+ferrariRoutes.post('/associazioni/calcola', requireManage(VISTA), async (c) => c.json(await calcolaProposte(utente(c))));
+ferrariRoutes.post('/associazioni', requireManage(VISTA), async (c) => c.json({ id: await salvaAssociazione(utente(c), await parseBody(c, AssociazioneInputSchema)) }));
+ferrariRoutes.post('/associazioni/:id/approva', requireManage(VISTA), async (c) => { await decidiAssociazione(utente(c), parseId(c.req.param('id')), 'approvata'); return c.json({ ok: true }); });
+ferrariRoutes.post('/associazioni/:id/scarta', requireManage(VISTA), async (c) => { await decidiAssociazione(utente(c), parseId(c.req.param('id')), 'scartata'); return c.json({ ok: true }); });
+ferrariRoutes.delete('/associazioni/:id', requireManage(VISTA), async (c) => { await eliminaAssociazione(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
+
 // Excel: si scarica la tabella, si modifica e si ricarica (stessa regola = aggiorna). Le intestazioni sono quelle del file scaricato.
 ferrariRoutes.get('/regole-ordini/excel', requireModule(VISTA), async (c) =>
   scarica(c, `regole-ordini-${new Date().toISOString().slice(0, 10)}.xlsx`, esportaRegoleOrdini(await elencoRegole()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
