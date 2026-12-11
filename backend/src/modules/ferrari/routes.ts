@@ -26,6 +26,8 @@ import { chiaveCommessa, MAX_COMMESSE_STATO, statoOrdini } from './ordini-stato.
 import { approvaVoce, cercaNeiPedidi, elencoCatalogo, eliminaVoce, modificaVoce, salvaVoce, scartaVoce } from './catalogo.js';
 import { aggiornaRegola, componentiCommesse, tabellaOrdini, creaRegola, elencoRegole, eliminaRegola } from './ordini-regole.js';
 import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
+import { esportaRegoleOrdini, importaRegoleOrdini } from './ordini-regole-excel.js';
+import { validateSpmaFile } from '../../lib/mime-check.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
 import { aggiornaRegolaPrezzo, confrontoPrezzi, creaRegolaPrezzo, elencoRegolePrezzo, eliminaRegolaPrezzo } from './prezzi.js';
 import { RegolaPrezzoSchema } from './prezzi-base.js';
@@ -133,6 +135,15 @@ ferrariRoutes.put('/valori', requireManage(VISTA), async (c) => {
 
 // Regole di «Ordini produzione»: una regola, scritta una volta, assegnata a uno o piu' componenti del catalogo.
 ferrariRoutes.get('/regole-ordini', requireModule(VISTA), async (c) => c.json({ regole: await elencoRegole() }));
+// Excel: si scarica la tabella, si modifica e si ricarica (stessa regola = aggiorna). Le intestazioni sono quelle del file scaricato.
+ferrariRoutes.get('/regole-ordini/excel', requireModule(VISTA), async (c) =>
+  scarica(c, `regole-ordini-${new Date().toISOString().slice(0, 10)}.xlsx`, esportaRegoleOrdini(await elencoRegole()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+ferrariRoutes.post('/regole-ordini/import-excel', requireManage(VISTA), async (c) => {
+  const f = (await leggiFile(c, 'file'))[0];
+  if (!f) throw new HTTPException(400, { message: 'File mancante (campo "file")' });
+  validateSpmaFile(f.buf, f.name);
+  return c.json(await importaRegoleOrdini(f.buf, utente(c)));
+});
 ferrariRoutes.post('/regole-ordini', requireManage(VISTA), async (c) =>
   c.json({ id: await creaRegola(utente(c), await parseBody(c, RegolaOrdineSchema)) }));
 ferrariRoutes.put('/regole-ordini/:id', requireManage(VISTA), async (c) => {

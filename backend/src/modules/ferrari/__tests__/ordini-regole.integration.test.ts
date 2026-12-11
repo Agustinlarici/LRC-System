@@ -16,7 +16,7 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   const pulisci = async () => {
-    await db`DELETE FROM ferrari_regola_ordine WHERE nome LIKE 'TEST-%'`;
+    await db`DELETE FROM ferrari_regola_ordine WHERE nome LIKE 'TEST-%' OR etichetta LIKE 'TEST-Excel%'`;
     await db`DELETE FROM ferrari_valore WHERE gruppo = 'TESTCOL'`;
     await db`DELETE FROM ferrari_catalogo_componente WHERE codice_articolo LIKE 'ORT-%'`;
     await db`DELETE FROM prod_order WHERE codice_articolo LIKE 'ORT-%'`;
@@ -88,5 +88,33 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
     expect((await chiama('POST', '/regole-ordini', admin, { nome: 'TEST-vuota', etichetta: 'x', componenti: [] })).status).toBe(400);
     expect((await chiama('DELETE', `/regole-ordini/${x!.id}`, admin)).status).toBe(200);
     expect((await chiama('DELETE', `/regole-ordini/${x!.id}`, admin)).status).toBe(404);
+  });
+
+  it('Excel: scarica, ricarica (stessa regola = aggiorna, non duplica); senza permesso no', async () => {
+    const XLSX = await import('xlsx');
+    await chiama('POST', '/regole-ordini', admin, { ...regola, nome: 'TEST-excel', etichetta: 'TEST-Excel' });
+    const gia = await chiama('GET', '/regole-ordini/excel', admin);
+    expect(gia.status).toBe(200);
+    expect((await chiama('GET', '/regole-ordini/excel', senza)).status).toBe(403);
+    const wb = XLSX.read(Buffer.from(await gia.arrayBuffer()), { type: 'buffer' });
+    const righe = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]!]!);
+    const mia = righe.find(r => r['Etichetta'] === 'TEST-Excel')!;
+    expect(mia['Sigle scheda']).toBe('ZZ01');
+    mia['Se non lo trova'] = 'Standard';
+    const nuovo = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(nuovo, XLSX.utils.json_to_sheet([mia, { Attiva: 'Sì', Modello: 'ZZ100', Componenti: 'Spoiler prova', Etichetta: 'TEST-Excel2', 'Sigle scheda': 'ZZ02', 'Cosa leggo': 'Valore' }]), 'Regole');
+    const buf = XLSX.write(nuovo, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    const carica = (token: string) => {
+      const f = new FormData();
+      f.append('file', new File([new Uint8Array(buf)], 'regole.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      return app.request('/api/ferrari/regole-ordini/import-excel', { method: 'POST', headers: { Cookie: `lrc_session=${token}` }, body: f });
+    };
+    expect((await carica(senza)).status).toBe(403);
+    const r = await carica(admin);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ total_rows: 2, upserted: 2, skipped: 0 });
+    const dopo = await db<{ etichetta: string; se_no: string | null }[]>`SELECT etichetta, se_no FROM ferrari_regola_ordine WHERE etichetta LIKE 'TEST-Excel%' ORDER BY etichetta`;
+    expect(dopo).toEqual([{ etichetta: 'TEST-Excel', se_no: 'Standard' }, { etichetta: 'TEST-Excel2', se_no: null }]);   // la prima si aggiorna, la seconda e' nuova
+    await db`DELETE FROM ferrari_regola_ordine WHERE etichetta LIKE 'TEST-Excel%'`;
   });
 });
