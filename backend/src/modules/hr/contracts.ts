@@ -441,6 +441,73 @@ async function allineaSchedaAlContratto(tx: any, employeeId: number, user: Attor
   await applyEmployeeUpdate(employeeId, emp, { data_cessazione: ultimo.data_fine }, { silent: true, actor: user, tx });
 }
 
+// ─── Ogni persona ha almeno un contratto ───
+// Contratto ricavato dalla scheda: inizio = data assunzione, fine = data cessazione (aperto se manca).
+export type TipoContratto = 'STR' | 'INTERINALE' | 'ESTERNO';
+export const tipoDaScheda = (t: string | null | undefined): TipoContratto =>
+  /interin/i.test(t ?? '') ? 'INTERINALE' : /estern/i.test(t ?? '') ? 'ESTERNO' : 'STR';
+
+export interface SchedaPerContratto {
+  id: number; matricola: string | null; mansione: string | null; tipo_contratto: string | null; stato: string | null;
+  data_assunzione: string | null; data_cessazione: string | null;
+}
+
+// Perché la scheda non può dare un contratto (null = si può creare)
+export function problemaContrattoDaScheda(e: SchedaPerContratto): string | null {
+  if (!e.data_assunzione) return 'manca la data di assunzione';
+  if (e.data_cessazione && e.data_cessazione < e.data_assunzione) return 'la cessazione è prima dell\'assunzione';
+  if (e.stato === 'cessato' && !e.data_cessazione) return 'cessato senza data di cessazione';
+  return null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function creaContrattoDaScheda(tx: any, e: SchedaPerContratto, user: Attore, today: string): Promise<boolean> {
+  if (problemaContrattoDaScheda(e)) return false;
+  return registraContratto(tx, e.id, {
+    matricola: e.matricola, qualifica: e.mansione, inizio: e.data_assunzione!, fine: e.data_cessazione, tipo: tipoDaScheda(e.tipo_contratto),
+  }, user, today, 'Contratto dalla scheda');
+}
+
+const SENZA_CONTRATTI = (q: typeof db) => q<(SchedaPerContratto & { cognome: string; nome: string })[]>`
+  SELECT e.id, e.cognome, e.nome, e.matricola, e.mansione, e.tipo_contratto, e.stato,
+         e.data_assunzione::text AS data_assunzione, e.data_cessazione::text AS data_cessazione
+  FROM hr_employee e
+  WHERE NOT EXISTS (SELECT 1 FROM hr_employee_contract k WHERE k.employee_id = e.id)
+  ORDER BY e.cognome, e.nome`;
+
+// Elenco delle schede senza contratti, con il contratto che si creerebbe (o il motivo per cui non si può)
+hrContractRoutes.get('/mancanti', requireManage('hr'), async (c) => {
+  const rows = await SENZA_CONTRATTI(db);
+  return c.json(rows.map(e => ({
+    id: e.id, cognome: e.cognome, nome: e.nome, stato: e.stato,
+    inizio: e.data_assunzione, fine: e.data_cessazione, tipo: tipoDaScheda(e.tipo_contratto),
+    problema: problemaContrattoDaScheda(e),
+  })));
+});
+
+const mancantiSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(5000) });
+
+// Crea il contratto per le schede scelte. Date e tipo si rileggono dal database (non dal browser) e solo
+// per chi è ancora senza contratti.
+hrContractRoutes.post('/mancanti', requireManage('hr'), async (c) => {
+  const { ids } = await parseBody(c, mancantiSchema);
+  const user = c.get('user');
+  const today = todayRome();
+  const scelte = new Set(ids);
+  const rows = (await SENZA_CONTRATTI(db)).filter(e => scelte.has(e.id));
+  let creati = 0;
+  const saltati: { id: number; nome: string; motivo: string }[] = [];
+  for (const e of rows) {
+    const nome = `${e.cognome} ${e.nome}`;
+    const problema = problemaContrattoDaScheda(e);
+    if (problema) { saltati.push({ id: e.id, nome, motivo: problema }); continue; }
+    const ok = await db.begin(tx => creaContrattoDaScheda(tx, e, user, today));
+    if (ok) creati++; else saltati.push({ id: e.id, nome, motivo: 'contratto eliminato in passato: non si ricrea' });
+  }
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.mancanti', entity: 'hr_employee_contract', details: { creati, saltati: saltati.length } });
+  return c.json({ creati, saltati });
+});
+
 export interface DatiContratto {
   matricola?: string | null; qualifica?: string | null; tipo?: string | null;
   data_inizio: string; data_fine?: string | null;
@@ -524,6 +591,11 @@ hrContractRoutes.delete('/:id', requireManage('hr'), async (c) => {
   const user = c.get('user');
 
   const out = await db.begin(async (tx) => {
+    // Ogni persona deve avere almeno un contratto: l'unico non si elimina (si correggono le date)
+    const [n] = await tx<{ tot: number }[]>`
+      SELECT COUNT(*)::int AS tot FROM hr_employee_contract
+      WHERE employee_id = (SELECT employee_id FROM hr_employee_contract WHERE id = ${id})`;
+    if (n && n.tot <= 1) throw new HTTPException(409, { message: "È l'unico contratto della persona: ognuno deve averne almeno uno. Correggi le date invece di eliminarlo." });
     const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; tipo: string | null; orig_inizio: string | null; orig_fine: string | null; modificato: boolean }[]>`
       DELETE FROM hr_employee_contract WHERE id = ${id}
       RETURNING employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, tipo, orig_inizio::text AS orig_inizio, orig_fine::text AS orig_fine, modificato`;

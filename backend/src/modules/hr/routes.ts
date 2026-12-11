@@ -9,7 +9,7 @@ import { todayRome } from '../../lib/date.js';
 import { hrAnalyticsRoutes } from './analytics.js';
 import { hrDocumentRoutes } from './documents.js';
 import { hrOstiRoutes } from './osti.js';
-import { hrContractRoutes, allineaUltimoContratto } from './contracts.js';
+import { hrContractRoutes, allineaUltimoContratto, creaContrattoDaScheda } from './contracts.js';
 import { hrVestiarioRoutes } from './vestiario-routes.js';
 import { applyEmployeeUpdate, cessaScaduti } from './employee-update.js';
 import { ricostruisciEventi } from './ricostruzione-eventi.js';
@@ -874,6 +874,11 @@ hrRoutes.post('/employees', requireManage('hr'), async (c) => {
         created_by_name: user.display_name,
       })}
     `;
+    // Ogni persona ha almeno un contratto: quello della scheda (assunzione → cessazione)
+    await creaContrattoDaScheda(tx, {
+      id: emp.id, matricola: body.matricola ?? null, mansione: body.mansione ?? null, tipo_contratto: body.tipo_contratto ?? null,
+      stato: body.stato ?? null, data_assunzione: body.data_assunzione, data_cessazione: body.data_cessazione || null,
+    }, user, todayRome());
     return emp;
   });
 
