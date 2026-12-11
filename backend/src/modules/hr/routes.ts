@@ -645,7 +645,7 @@ const employeeSelect = db`
     (SELECT COUNT(*)::int FROM hr_employee r WHERE r.capo_id = e.id AND r.stato != 'cessato') AS n_riporti,
     gc.giorni_totale, gc.giorni_interinale, gc.giorni_str, gc.giorni_esterni
   FROM hr_employee e
-  -- Giorni di calendario dei contratti (primo e ultimo inclusi; senza fine = fino a oggi).
+  -- Giorni di calendario dei contratti (primo e ultimo inclusi; senza fine, o con fine futura = fino a oggi).
   -- Senza tipo = interinale, come nella scheda. Contratti sovrapposti si sommano.
   LEFT JOIN LATERAL (
     SELECT
@@ -654,7 +654,7 @@ const employeeSelect = db`
       COALESCE(SUM(g) FILTER (WHERE k.tipo = 'STR'), 0)::int AS giorni_str,
       COALESCE(SUM(g) FILTER (WHERE k.tipo = 'ESTERNO'), 0)::int AS giorni_esterni
     FROM hr_employee_contract k
-    CROSS JOIN LATERAL (SELECT GREATEST(COALESCE(k.data_fine, CURRENT_DATE) - k.data_inizio + 1, 0) AS g) x
+    CROSS JOIN LATERAL (SELECT GREATEST(LEAST(COALESCE(k.data_fine, CURRENT_DATE), CURRENT_DATE) - k.data_inizio + 1, 0) AS g) x
     WHERE k.employee_id = e.id
   ) gc ON true
   LEFT JOIN hr_department d ON d.id = e.reparto_id
