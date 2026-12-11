@@ -250,10 +250,12 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx): { plan: Plan | null; conf
     plan.riassunta = ostiDate(r.dip_assunto) ?? ctx.today;
     delete plan.fill.data_cessazione;
   }
-  // Riga in corso in Osti ma da noi una data di cessazione già trascorsa (contratto rinnovato, data vecchia rimasta):
-  // senza toglierla, il job di cessazione automatica rimetterebbe la persona a «cessato».
+  // Riga in corso in Osti senza data di fine: il contratto non ha scadenza, quindi la scheda perde la sua data
+  // (anche se futura; se già trascorsa, senza toglierla il job di cessazione rimetterebbe la persona a «cessato»).
+  // Esterni (ditta GMG o tipo contratto ESTERNO): la regola non vale, si toglie solo una data già trascorsa.
   const vecchia = have('data_cessazione');
-  if (!bloccata && !licenziato && vecchia && vecchia <= ctx.today && emp.stato !== 'cessato') {
+  const esterno = norm(clean(r.ditta)).startsWith('gmg') || String(emp.tipo_contratto ?? '').toUpperCase() === 'ESTERNO';
+  if (!bloccata && !licenziato && vecchia && emp.stato !== 'cessato' && (!esterno || vecchia <= ctx.today)) {
     plan.change.data_cessazione = null;
     plan.changes.push({ field: 'data_cessazione', from: vecchia, to: '—' });
   }
