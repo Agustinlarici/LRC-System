@@ -15,6 +15,7 @@ import { NewEmployeeModal } from './NewEmployeeModal';
 import { TagsSettingsModal } from './TagsSettingsModal';
 import { PlantsSettingsModal } from './PlantsSettingsModal';
 import { DiscrepanzeContrattiModal } from './DiscrepanzeContrattiModal';
+import { ContrattiMancantiModal } from './ContrattiMancantiModal';
 import { usePromptDialog, useChoiceDialog, useConfirmDialog, SKIP_ALL } from '@/components/ui/PromptDialog';
 import { tagDotStyle } from '@/lib/tagColors';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -157,6 +158,7 @@ export default function DipendentiPage() {
   const [showPlants,    setShowPlants]    = useState(false);
   const [anteprimaCess, setAnteprimaCess] = useState<{ voci: ImportIssue[]; done: (scelte: Set<number> | null) => void } | null>(null);
   const [showDiscrepanze, setShowDiscrepanze] = useState(false);
+  const [showMancanti, setShowMancanti] = useState(false);
   const [tagMenuFor,    setTagMenuFor]    = useState<number | null>(null);
   const [showMore,      setShowMore]      = useState(false);
   const [showAvanzate,  setShowAvanzate]  = useState(false);   // sottosezione «Avanzate» del menu Altro
@@ -881,6 +883,10 @@ export default function DipendentiPage() {
                       onClick={() => { setShowMore(false); setShowAvanzate(false); importRef.current?.open('cessazioni'); }}
                       className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Importa date di cessazione</button>
                         <button type="button" role="menuitem"
+                      title="Persone senza nessun contratto: crea il contratto dalla scheda (assunzione → cessazione) per chi spunti"
+                      onClick={() => { setShowMore(false); setShowAvanzate(false); setShowMancanti(true); }}
+                      className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Persone senza contratti</button>
+                        <button type="button" role="menuitem"
                       title="Schede dove la fine contratto / cessazione non coincide con la fine dell'ultimo contratto (sola lettura)"
                       onClick={() => { setShowMore(false); setShowAvanzate(false); setShowDiscrepanze(true); }}
                       className="w-full text-left px-3 py-1.5 hover:bg-stone-50 pl-6">Verifica date contratti</button>
@@ -1277,6 +1283,7 @@ export default function DipendentiPage() {
           onChoice={scelte => { anteprimaCess.done(scelte); setAnteprimaCess(null); }} />
       )}
       {showDiscrepanze && <DiscrepanzeContrattiModal onClose={() => setShowDiscrepanze(false)} />}
+      {showMancanti && <ContrattiMancantiModal onClose={() => setShowMancanti(false)} onDone={load} />}
       {showPlants && (
         <PlantsSettingsModal plants={plants} onClose={() => setShowPlants(false)} onChanged={load} />
       )}
