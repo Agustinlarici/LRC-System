@@ -1282,7 +1282,7 @@ export default function DipendentiPage() {
         <CessazioniAnteprimaModal voci={anteprimaCess.voci}
           onChoice={scelte => { anteprimaCess.done(scelte); setAnteprimaCess(null); }} />
       )}
-      {showDiscrepanze && <DiscrepanzeContrattiModal onClose={() => setShowDiscrepanze(false)} />}
+      {showDiscrepanze && <DiscrepanzeContrattiModal onClose={() => setShowDiscrepanze(false)} onDone={load} />}
       {showMancanti && <ContrattiMancantiModal onClose={() => setShowMancanti(false)} onDone={load} />}
       {showPlants && (
         <PlantsSettingsModal plants={plants} onClose={() => setShowPlants(false)} onChanged={load} />
