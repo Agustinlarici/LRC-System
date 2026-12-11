@@ -9,7 +9,7 @@ import { todayRome } from '../../lib/date.js';
 import { hrAnalyticsRoutes } from './analytics.js';
 import { hrDocumentRoutes } from './documents.js';
 import { hrOstiRoutes } from './osti.js';
-import { hrContractRoutes, allineaUltimoContratto, creaContrattoDaScheda } from './contracts.js';
+import { hrContractRoutes, allineaUltimoContratto, creaContrattoDaScheda, decidiRiallineo } from './contracts.js';
 import { hrVestiarioRoutes } from './vestiario-routes.js';
 import { applyEmployeeUpdate, cessaScaduti } from './employee-update.js';
 import { ricostruisciEventi } from './ricostruzione-eventi.js';
@@ -701,8 +701,10 @@ hrRoutes.get('/employees', requireModuleAny('hr', 'hr_team'), async (c) => {
 // Verifica: la «Fine contratto / cessazione» della scheda deve coincidere con la fine dell'ultimo contratto
 // (il più recente per data di inizio). Contratto senza fine ⇒ la scheda non deve avere data di cessazione.
 // Solo lettura; considera chi ha almeno un contratto registrato. Va prima di /employees/:id.
-hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) => {
-  const rows = await db`
+const discrepanze = (ids?: number[]) => db<{
+  id: number; cognome: string; nome: string; matricola: string | null; stato: string; data_cessazione: string | null;
+  data_cessazione_bloccata: boolean; contratto_inizio: string; contratto_fine: string | null; contratto_tipo: string | null;
+}[]>`
     SELECT e.id, e.cognome, e.nome, e.matricola, e.stato,
            e.data_cessazione::text AS data_cessazione, e.data_cessazione_bloccata,
            k.data_inizio::text AS contratto_inizio, k.data_fine::text AS contratto_fine, k.tipo AS contratto_tipo
@@ -711,10 +713,47 @@ hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) 
       SELECT data_inizio, data_fine, tipo FROM hr_employee_contract
       WHERE employee_id = e.id ORDER BY data_inizio DESC, id DESC LIMIT 1
     ) k ON true
-    WHERE e.data_cessazione IS DISTINCT FROM k.data_fine
+    WHERE e.data_cessazione IS DISTINCT FROM k.data_fine ${ids ? db`AND e.id IN ${db(ids)}` : db``}
     ORDER BY e.cognome, e.nome
   `;
-  return c.json(rows);
+
+hrRoutes.get('/employees/discrepanze-contratti', requireManage('hr'), async (c) => {
+  const today = todayRome();
+  // Per ogni riga: cosa farebbe «Aggiorna» (si tiene la data più avanti) o perché non si può
+  return c.json((await discrepanze()).map(r => ({ ...r, ...decidiRiallineo(r, today) })));
+});
+
+// Aggiorna le persone scelte tenendo la data più avanti tra scheda e ultimo contratto. Lo stato si rilegge dal
+// database: chi non è più incoerente (o non è più aggiornabile) viene saltato. Una persona per transazione.
+hrRoutes.post('/employees/discrepanze-contratti/allinea', requireManage('hr'), async (c) => {
+  const { ids } = await parseBody(c, z.object({ ids: z.array(z.number().int().positive()).min(1).max(5000) }));
+  const user = c.get('user');
+  const today = todayRome();
+  let aggiornati = 0;
+  const saltati: { id: number; nome: string; motivo: string }[] = [];
+  for (const r of await discrepanze(ids)) {
+    const nome = `${r.cognome} ${r.nome}`;
+    const d = decidiRiallineo(r, today);
+    if (!d.azione) { saltati.push({ id: r.id, nome, motivo: d.motivo }); continue; }
+    try {
+      const esito = await db.begin(async (tx) => {
+        if (d.azione === 'contratto') {
+          return allineaUltimoContratto(tx, r.id, d.dopo, user);
+        } else {
+          const [emp] = await tx`SELECT * FROM hr_employee WHERE id = ${r.id} FOR UPDATE`;
+          await applyEmployeeUpdate(r.id, emp, { data_cessazione: d.dopo }, { silent: false, actor: user, tx: tx as unknown as typeof db });
+          return null;
+        }
+      });
+      if (esito && esito.esito !== 'allinea') { saltati.push({ id: r.id, nome, motivo: esito.esito === 'duplicato' ? 'esiste già un contratto con queste date' : 'contratto non aggiornabile' }); continue; }
+      aggiornati++;
+    } catch (err) {
+      logger.error(`[hr] riallineo scheda ${r.id} non riuscito: ${err instanceof Error ? err.message : err}`);
+      saltati.push({ id: r.id, nome, motivo: 'errore durante il salvataggio' });
+    }
+  }
+  await auditLog({ userId: user.id, username: user.username, action: 'hr.contracts.riallinea', entity: 'hr_employee_contract', details: { aggiornati, saltati: saltati.length } });
+  return c.json({ aggiornati, saltati });
 });
 
 hrRoutes.get('/employees/:id', requireModuleAny('hr', 'hr_team'), async (c) => {

@@ -514,6 +514,29 @@ hrContractRoutes.post('/mancanti', requireManage('hr'), async (c) => {
   return c.json({ creati, saltati });
 });
 
+// «Verifica date contratti» → «Aggiorna»: si tiene la data più avanti tra scheda e ultimo contratto.
+// Solo quando entrambe le date ci sono: se ne manca una (contratto aperto o scheda senza cessazione) decide HR.
+export interface RigaDiscrepanza {
+  stato: string | null; data_cessazione: string | null; data_cessazione_bloccata: boolean | null;
+  contratto_inizio: string; contratto_fine: string | null;
+}
+export type DecisioneRiallineo =
+  | { azione: 'contratto' | 'scheda'; dopo: string; motivo: null }
+  | { azione: null; dopo: null; motivo: string };
+
+export function decidiRiallineo(r: RigaDiscrepanza, today: string): DecisioneRiallineo {
+  const no = (motivo: string): DecisioneRiallineo => ({ azione: null, dopo: null, motivo });
+  if (r.data_cessazione_bloccata) return no('data bloccata da HR');
+  if (!r.data_cessazione || !r.contratto_fine) return no(r.contratto_fine ? 'la scheda non ha cessazione: da controllare' : 'contratto senza fine: da controllare');
+  if (r.data_cessazione === r.contratto_fine) return no('già uguali');
+  if (r.data_cessazione > r.contratto_fine) {
+    if (r.data_cessazione < r.contratto_inizio) return no('la cessazione è prima dell\'inizio del contratto');
+    return { azione: 'contratto', dopo: r.data_cessazione, motivo: null };
+  }
+  if (r.stato === 'cessato' && r.contratto_fine > today) return no('scheda cessata ma il contratto finisce in futuro: da controllare');
+  return { azione: 'scheda', dopo: r.contratto_fine, motivo: null };
+}
+
 export interface DatiContratto {
   matricola?: string | null; qualifica?: string | null; tipo?: string | null;
   data_inizio: string; data_fine?: string | null;
