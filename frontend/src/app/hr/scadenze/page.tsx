@@ -77,6 +77,10 @@ export default function ScadenzePage() {
   const [acks, setAcks] = useState<Map<number, DeadlineAck>>(new Map());
   const [loading, setLoading] = useState(true);
   const [societaFilter, setSocietaFilter] = useState<number[]>([]);
+  const [respFilter, setRespFilter] = useState<number[]>([]);
+  const [search, setSearch] = useState('');
+  const [cessDa, setCessDa] = useState('');
+  const [cessA, setCessA] = useState('');
   const [showRules, setShowRules] = useState(false);
   const [ruleForm, setRuleForm] = useState<RuleFormState>(EMPTY_RULE_FORM());
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
@@ -116,8 +120,29 @@ export default function ScadenzePage() {
         return { employee: e, giorniRimanenti, rule, inAvviso, overdue };
       })
       .filter(d => societaFilter.length === 0 || (d.employee.contract_company_id != null && societaFilter.includes(d.employee.contract_company_id)))
+      .filter(d => respFilter.length === 0 || (d.employee.capo_id != null && respFilter.includes(d.employee.capo_id)))
+      .filter(d => {
+        const q = search.trim().toLowerCase();
+        if (!q) return true;
+        // Cerca in "cognome nome" e "nome cognome", tutte le parole devono comparire
+        const full = `${d.employee.cognome} ${d.employee.nome} ${d.employee.nome} ${d.employee.cognome}`.toLowerCase();
+        return q.split(/\s+/).every(w => full.includes(w));
+      })
+      .filter(d => {
+        const dc = d.employee.data_cessazione!.slice(0, 10);
+        return (!cessDa || dc >= cessDa) && (!cessA || dc <= cessA);
+      })
       .sort((a, b) => a.giorniRimanenti - b.giorniRimanenti);
-  }, [employees, rules, today, societaFilter]);
+  }, [employees, rules, today, societaFilter, respFilter, search, cessDa, cessA]);
+
+  // Responsabili proposti: solo quelli che hanno almeno un dipendente con data di cessazione.
+  const respOptions = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const e of employees) {
+      if (e.stato !== 'cessato' && e.data_cessazione && e.capo_id != null) m.set(e.capo_id, e.capo_nome ?? `#${e.capo_id}`);
+    }
+    return [...m].sort((a, b) => a[1].localeCompare(b[1], 'it')).map(([id, name]) => ({ value: String(id), label: name }));
+  }, [employees]);
 
   // La pagina mostra solo chi è in avviso o già scaduto — una scadenza lontana
   // senza regola che la segnali non ha motivo di comparire in questa lista.
@@ -362,6 +387,27 @@ export default function ScadenzePage() {
             selected={societaFilter.map(String)}
             onChange={vals => setSocietaFilter(vals.map(Number))}
           />
+          <MultiSelectDropdown
+            className="w-56"
+            allLabel="Tutti i responsabili"
+            options={respOptions}
+            selected={respFilter.map(String)}
+            onChange={vals => setRespFilter(vals.map(Number))}
+          />
+          <input
+            type="search"
+            className="input text-sm w-56"
+            placeholder="Cerca nome o cognome"
+            aria-label="Cerca nome o cognome"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            Cessazione dal
+            <input type="date" className="input text-sm w-40" value={cessDa} max={cessA || undefined} onChange={e => setCessDa(e.target.value)} />
+            al
+            <input type="date" className="input text-sm w-40" value={cessA} min={cessDa || undefined} onChange={e => setCessA(e.target.value)} />
+          </label>
           <span className="text-xs text-muted">Solo dipendenti in avviso o scaduti</span>
         </div>
 
