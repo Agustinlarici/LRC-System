@@ -939,6 +939,8 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
   // Scheda e ultimo contratto si scrivono nella stessa transazione: «Fine contratto / cessazione» cambiata
   // (a mano o da Excel) ⇒ l'ultimo contratto prende la stessa data. ?storico=0: nessun evento nemmeno per il contratto.
   const senzaStorico = c.req.query('storico') === '0';
+  // ?allinea=0: l'import Osti salva prima la scheda e poi registra i contratti (e allinea alla fine): qui non si tocca il contratto
+  const allinea = c.req.query('allinea') !== '0';
   const allineamento = await db.begin(async (tx) => {
     // Rilettura con lock: due modifiche insieme (o una col sync Osti) non calcolano gli eventi «da → a» su un valore vecchio
     const [attuale] = await tx`SELECT * FROM hr_employee WHERE id = ${id} FOR UPDATE`;
@@ -946,7 +948,7 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
     const prima = await dataCessazioneOf(tx, id);
     await applyEmployeeUpdate(id, attuale, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
     const dopo = await dataCessazioneOf(tx, id);
-    return dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
+    return allinea && dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
   });
   // Esiti che non allineano nulla (fine prima dell'inizio del contratto, contratto doppione) restano nel registro azioni
   if (allineamento && (allineamento.esito === 'allinea' || allineamento.esito === 'incompatibile' || allineamento.esito === 'duplicato')) {
