@@ -790,6 +790,7 @@ export interface HrEmployee {
   giorni_totale:            number;
   giorni_interinale:        number;
   giorni_str:               number;
+  giorni_esterni:           number;
   photo_version:            number | null;
   created_at:               string;
   updated_at:               string;
