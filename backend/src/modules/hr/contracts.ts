@@ -407,7 +407,11 @@ interface Attore { id: number | null; display_name: string }
 // Scheda → contratto. Chi non ha contratti non cambia. Il contratto resta «corretto a mano» (come dalla modifica
 // del contratto): né l'import interinali né la sync Osti lo duplicano; da quel momento non ne seguono più le date.
 // Gira nella transazione del chiamante. senzaEventi = import «senza storico»: nessun evento in timeline.
-// nonRiaprire = non riaprire un contratto chiuso quando la scheda non ha data di cessazione (usato dalla sync Osti).
+// nonRiaprire = non riaprire un contratto GIÀ FINITO quando la scheda non ha data di cessazione (usato dalla sync Osti);
+// un contratto con fine futura (scadenza tolta, es. riga Osti in corso senza fine) invece si riapre.
+// Fine contratto già trascorsa (oggi compreso)
+export const contrattoGiaFinito = (fine: string | null, today: string) => !!fine && fine <= today;
+
 export type RisultatoAllineamento = { esito: EsitoAllineamento | 'duplicato'; id?: number; prima?: string | null; dopo?: string | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function allineaUltimoContratto(tx: any, employeeId: number, fine: string | null, user: Attore, senzaEventi = false, nonRiaprire = false): Promise<RisultatoAllineamento> {
@@ -419,7 +423,7 @@ export async function allineaUltimoContratto(tx: any, employeeId: number, fine: 
   const esito = decidiAllineamento(ultimo, fine);
   if (esito !== 'allinea') return { esito };
   // Sync Osti: scheda senza cessazione e ultimo contratto già chiuso = dati in contrasto, non si riapre da solo (resta in «Verifica date contratti»)
-  if (nonRiaprire && !fine) return { esito: 'incompatibile', id: ultimo.id };
+  if (nonRiaprire && !fine && contrattoGiaFinito(ultimo.data_fine, today)) return { esito: 'incompatibile', id: ultimo.id };
   const [dup] = await tx`
     SELECT id FROM hr_employee_contract
     WHERE employee_id = ${employeeId} AND id <> ${ultimo.id} AND data_inizio = ${ultimo.data_inizio}::date

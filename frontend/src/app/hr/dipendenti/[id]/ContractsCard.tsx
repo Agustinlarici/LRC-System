@@ -75,7 +75,8 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
   if (!items || items.length === 0) return null;
 
   const today = new Date().toISOString().slice(0, 10);
-  const contractDays = (c: HrEmployeeContract) => (c.data_fine ? days(c.data_inizio, c.data_fine) : days(c.data_inizio, today));
+  // Si contano i giorni fino a oggi: un contratto con fine futura (o senza fine) non conta i giorni che devono ancora venire
+  const contractDays = (c: HrEmployeeContract) => Math.max(days(c.data_inizio, c.data_fine && c.data_fine <= today ? c.data_fine : today), 0);
   const total = items.reduce((sum, c) => sum + contractDays(c), 0);
   // Senza tipo = interinale
   const sumDays = (tipo: 'STR' | 'INTERINALE' | 'ESTERNO') => items.filter(c => (c.tipo ?? 'INTERINALE') === tipo).reduce((sum, c) => sum + contractDays(c), 0);
@@ -123,7 +124,7 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
                 <td className="py-1.5 pr-6">{TIPO_LABEL[c.tipo ?? 'INTERINALE']}</td>
                 <td className="py-1.5">{fmtDate(c.data_inizio)}</td>
                 <td className="py-1.5">{c.data_fine ? fmtDate(c.data_fine) : 'Indeterminato'}</td>
-                <td className="py-1.5 pr-6 text-right tabular-nums">{c.data_fine ? days(c.data_inizio, c.data_fine) : `${days(c.data_inizio, today)}+`}</td>
+                <td className="py-1.5 pr-6 text-right tabular-nums">{ongoing ? `${contractDays(c)}+` : contractDays(c)}</td>
                 <td className="py-1.5 px-6 border-l border-stone-100">{fmtMatricola(c.matricola)}</td>
                 <td className="py-1.5 text-right"><span className="inline-flex items-center gap-2 justify-end">
                     {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-[11px] text-muted">Modificato</span>}
