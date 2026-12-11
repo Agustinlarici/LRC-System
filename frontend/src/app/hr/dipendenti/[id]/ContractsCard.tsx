@@ -16,7 +16,7 @@ const DAY = 86_400_000;
 const TIPO_LABEL = { STR: 'STR', INTERINALE: 'Interinale', ESTERNO: 'Esterno' } as const;
 
 function fmtDate(d: string): string {
-  return new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' });   // gg/mm/aa: più spazio nella tabella
 }
 
 // Giorni di calendario del contratto, primo e ultimo giorno inclusi
@@ -78,9 +78,10 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
   const contractDays = (c: HrEmployeeContract) => (c.data_fine ? days(c.data_inizio, c.data_fine) : days(c.data_inizio, today));
   const total = items.reduce((sum, c) => sum + contractDays(c), 0);
   // Senza tipo = interinale
-  const sumDays = (tipo: 'STR' | 'INTERINALE') => items.filter(c => (c.tipo ?? 'INTERINALE') === tipo).reduce((sum, c) => sum + contractDays(c), 0);
+  const sumDays = (tipo: 'STR' | 'INTERINALE' | 'ESTERNO') => items.filter(c => (c.tipo ?? 'INTERINALE') === tipo).reduce((sum, c) => sum + contractDays(c), 0);
   const giorniInterinale = sumDays('INTERINALE');
   const giorniStr = sumDays('STR');
+  const giorniEsterni = sumDays('ESTERNO');
 
   return (
     <div className="card">
@@ -101,6 +102,10 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
         <div>
           <p className="text-xl font-medium text-muted tabular-nums leading-none">{giorniStr}</p>
           <p className="text-xs text-muted mt-1">giorni STR</p>
+        </div>
+        <div>
+          <p className="text-xl font-medium text-muted tabular-nums leading-none">{giorniEsterni}</p>
+          <p className="text-xs text-muted mt-1">giorni esterni</p>
         </div>
       </div>
       <table className="w-full text-sm">
@@ -123,8 +128,16 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
                 <td className="py-1.5 text-right"><span className="inline-flex items-center gap-2 justify-end">
                     {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-[11px] text-muted">Modificato</span>}
                     {ongoing && <StatusBadge tone="success">In corso</StatusBadge>}
-                    {manage && <button type="button" onClick={() => openEdit(c)} className="text-xs text-accent-ink hover:underline">Modifica</button>}
-                    {manage && <button type="button" onClick={() => remove(c)} className="text-xs text-danger hover:underline">Elimina</button>}
+                    {manage && (
+                      <button type="button" onClick={() => openEdit(c)} title="Modifica" aria-label="Modifica contratto" className="p-1 rounded text-muted hover:text-accent-ink hover:bg-stone-100">
+                        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" /></svg>
+                      </button>
+                    )}
+                    {manage && (
+                      <button type="button" onClick={() => remove(c)} title="Elimina" aria-label="Elimina contratto" className="p-1 rounded text-muted hover:text-danger hover:bg-stone-100">
+                        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+                      </button>
+                    )}
                   </span></td>
               </tr>
             );
