@@ -75,6 +75,7 @@ function Contenuto() {
                           <span className="font-medium">{(v.origine === 'solo nota' || v.origine === 'default' ? v.nota : v.scheda).join(' + ')}</span>
                           {v.origine === 'non coincide' && <span className="text-xs text-muted">(nota: {v.nota.join(' + ') || '—'})</span>}
                           <StatusBadge tone={TONO[v.origine]}>{ETICHETTA_ORIGINE[v.origine]}</StatusBadge>
+                          {v.ia && v.ia.length > 0 && <span title={v.ia.join(' · ')}><StatusBadge tone="warning">IA ≠ lettura</StatusBadge></span>}
                         </li>
                       ))}
                     </ul>

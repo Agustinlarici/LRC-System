@@ -45,3 +45,12 @@ I prezzi non si vedono con il solo permesso delle schede: le rotte `/api/ferrari
 - Prezzi (prova) senza «diverso» né «senza dati» su un periodo significativo, o con differenze spiegate una per una.
 - Le schede caricate dalla pagina nuova passano dalla stessa analisi IA e dallo stesso controllo della vecchia.
 - Revisione, sigle da decidere e modifiche dalla PC IA vivono ancora in `/ferrari/*`: vanno portate prima di spegnere `/ferrari`.
+
+## Regole in tabella (una riga = una regola)
+
+- **Pagina Regole:** una tabella come quella della fatturazione. Una riga ha la parte **scheda** (sigle + «cosa leggo») e/o la parte **nota** (fino a 3 parole in ordine, ognuna con la sua distanza in caratteri). Si aggiunge dalla riga in alto, si modifica sulla riga, si filtra.
+- **Excel:** «Scarica Excel» / «Carica Excel». Una regola uguale (modello + etichetta + sigle + parole) si aggiorna, altrimenti si aggiunge. Colonne: Attiva, Modello, Componenti, Etichetta, Sigle scheda, Cosa leggo, Gruppo colori, Distanza scheda, Cerca 1-3 con Distanza 1-3, Tutti i valori, Se non lo trova, Nome. Massimo 5000 regole.
+- **Scheda «Colori, altrimenti il testo»:** cerca i colori di «Colori e varianti» in tutta la riga della sigla (descrizione, valore, nota, testo libero; con «Distanza scheda» solo nei primi N caratteri). Se non trova nessun colore, mette quello che c'è.
+- **Differenza dalla fatturazione:** la nota cerca **parole intere**, senza distinguere maiuscole e accenti (la fatturazione cerca per pezzo di testo: «GPE1» trova anche «GPE10»). Inoltre restituisce quello che ha trovato (il colore), non solo «trovato / non trovato».
+- **Marca «IA ≠ lettura» (pagina Componenti):** usa le discrepanze che la IA di `/ferrari` ha già salvato per le sigle della regola. Non chiede niente in più alla IA, non cambia l'esito del sistema vecchio e non decide nulla.
+- **La IA resta libera:** la scheda va alla PC IA intera, indipendentemente dalle regole. Le regole non limitano cosa legge.

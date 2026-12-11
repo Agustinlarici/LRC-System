@@ -10,7 +10,11 @@ import type { Opzione } from './types.js';
 
 export const SchedaRegolaSchema = z.object({
   sigle: z.array(z.string().trim().min(1).max(30)).min(1).max(20),
-  leggi: z.enum(['valore', 'descrizione', 'presenza']),
+  // valore = il valore e il testo libero; descrizione; presenza = solo «Sì» se c'e'; colori = i colori del gruppo trovati nel testo, e se non ce n'e'
+  // nessuno il testo cosi' com'e' (cosi' qualcosa c'e' sempre)
+  leggi: z.enum(['valore', 'descrizione', 'presenza', 'colori']),
+  gruppo: z.string().trim().min(1).max(40).optional(),    // gruppo di «Colori e varianti» per leggi = colori (default COLORI)
+  finestra: z.number().int().min(1).max(2000).nullable().optional(),   // leggi = colori: cerca il colore solo nei primi N caratteri dopo la sigla (vuoto = tutta la riga)
 });
 export const NotaRegolaSchema = z.object({
   passi: z.array(PassoSequenzaSchema).min(1).max(3),
@@ -31,13 +35,14 @@ export type RegolaInput = z.infer<typeof RegolaSchema>;
 export type Regola = RegolaInput & { id: number };
 
 export type Origine = 'scheda+nota' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
-export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number }
+/** `ia`: dove la IA legge la scheda in modo diverso dalla VM per le sigle della regola (gia' calcolato dall'analisi, non si chiede altro alla IA). */
+export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[] }
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
 
 const unici = (v: string[]): string[] => [...new Set(v.map(collapse).filter(Boolean))];
 
 /** Cosa dice la scheda per una regola: i valori sotto le sigle (la parte libera vale come testo del valore). */
-export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione[]): string[] {
+export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione[], gruppi: Gruppi = new Map()): string[] {
   if (!r.scheda) return [];
   const sigle = new Set(r.scheda.sigle.map(collapse));
   const out: string[] = [];
@@ -46,9 +51,21 @@ export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione
     const cl = classeValore(o.valore);
     if (r.scheda.leggi === 'presenza') { if (cl !== 'VUOTO') out.push('SI'); continue; }
     if (r.scheda.leggi === 'descrizione') { if (o.descrizione.trim()) out.push(o.descrizione); continue; }
-    if (cl === 'TESTO' || cl === 'NUMERO') out.push(o.valore);
+    const pezzi: string[] = [];
+    if (cl === 'TESTO' || cl === 'NUMERO') pezzi.push(o.valore);
     const libero = testoLibero(o).trim();
-    if (libero) out.push(libero);
+    if (libero) pezzi.push(libero);
+    if (r.scheda.leggi === 'colori') {
+      // il colore si cerca in tutta la riga della sigla (descrizione, valore, nota e testo libero), non solo dove la cella lo mostra;
+      // con «finestra» solo nei primi N caratteri dopo la sigla
+      const riga = [o.descrizione, o.valore, o.nota, libero].map(x => x.trim()).filter(Boolean).join(' ');
+      const testo = r.scheda.finestra ? riga.slice(0, r.scheda.finestra) : riga;
+      const trovati = testo ? trovaTutte(testo, { cerca: [`@${r.scheda.gruppo ?? 'COLORI'}`], finestra: null }, gruppi) : [];
+      // i colori trovati; se nessuno, quello che c'e' (valore e testo): una scheda con la sigla ma senza colore riconosciuto non resta vuota
+      out.push(...(trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : []));
+      continue;
+    }
+    out.push(...pezzi);
   }
   return unici(out);
 }
@@ -94,6 +111,7 @@ export interface ComponenteCatalogo { modello: string; codice: string; nome: str
 export function applicaRegole(
   regole: readonly Regola[], opzioni: readonly Opzione[], articoli: readonly ArticoloOrdine[],
   catalogo: readonly ComponenteCatalogo[], modelloScheda: string | null, gruppi: Gruppi,
+  ia: ReadonlyMap<string, readonly string[]> = new Map(),
 ): RisultatoComponente[] {
   const perCodice = new Map<string, ComponenteCatalogo>();
   const mod = (modelloScheda ?? '').toUpperCase();
@@ -116,7 +134,8 @@ export function applicaRegole(
     if (!r.attiva) continue;
     const rm = r.modello.toUpperCase();
     if (rm !== '*' && mod && !(mod.startsWith(rm) || rm.startsWith(mod))) continue;
-    const scheda = normalizzaScheda(leggiScheda(r, opzioni), r, gruppi);
+    const scheda = normalizzaScheda(leggiScheda(r, opzioni, gruppi), r, gruppi);
+    const datiIa = (r.scheda?.sigle ?? []).flatMap(x => ia.get(collapse(x)) ?? []);
     for (const nomeComp of r.componenti) {
       const k = collapse(nomeComp);
       const e = perComp.get(k);
@@ -128,7 +147,7 @@ export function applicaRegole(
         origine = 'default';
       }
       const rc = risultato.get(k) ?? { componente: e?.nome ?? nomeComp, codici: e ? [...e.codici] : [], voci: [] };
-      rc.voci.push({ etichetta: r.etichetta, scheda, nota: origine === 'default' ? [collapse(r.se_no!)] : nota, origine, regola: r.id });
+      rc.voci.push({ etichetta: r.etichetta, scheda, nota: origine === 'default' ? [collapse(r.se_no!)] : nota, origine, regola: r.id, ...(datiIa.length ? { ia: datiIa } : {}) });
       risultato.set(k, rc);
     }
   }

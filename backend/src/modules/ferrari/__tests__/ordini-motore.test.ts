@@ -59,6 +59,37 @@ describe('motore ordini produzione', () => {
   });
 });
 
+describe('scheda «colori»: colori trovati, altrimenti quello che c\'e\'', () => {
+  const rc = (id: number) => regola({ id, scheda: { sigle: ['AAA1'], leggi: 'colori' }, nota: null });
+  it('trova i colori nel testo libero', () => {
+    const r = applicaRegole([rc(1)], [opz('AAA1', '', '', 'Spoiler rosso corsa e nero')], art('X100-SPOILER'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]!.scheda).toEqual(expect.arrayContaining(['ROSSO', 'NERO']));
+  });
+  it('cerca il colore in tutta la riga (anche descrizione e nota) e con «finestra» solo nei primi caratteri', () => {
+    const o = { ...opz('AAA1', '', 'Spoiler ROSSO CORSA'), nota: 'poi nero' };
+    const lungo = regola({ id: 1, scheda: { sigle: ['AAA1'], leggi: 'colori' }, nota: null });
+    expect(applicaRegole([lungo], [o], art('X100-SPOILER'), cat, 'X100', gruppi)[0]!.voci[0]!.scheda).toEqual(expect.arrayContaining(['ROSSO', 'NERO']));
+    const corto = regola({ id: 1, scheda: { sigle: ['AAA1'], leggi: 'colori', finestra: 20 }, nota: null });
+    expect(applicaRegole([corto], [o], art('X100-SPOILER'), cat, 'X100', gruppi)[0]!.voci[0]!.scheda).toEqual(['ROSSO']);
+  });
+  it('senza colori riconosciuti mette il testo cosi\' com\'e\'', () => {
+    const r = applicaRegole([rc(1)], [opz('AAA1', 'Carbonio lucido')], art('X100-SPOILER'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]!.scheda).toEqual(['CARBONIO LUCIDO']);
+  });
+});
+
+describe('marca IA sulle voci', () => {
+  it('le discrepanze della IA sulle sigle della regola arrivano nella voce', () => {
+    const ia = new Map([['AAA1', ['valore diverso']]]);
+    const r = applicaRegole([regola({ id: 1, nota: null })], [opz('AAA1', 'ROSSO')], art('X100-SPOILER'), cat, 'X100', gruppi, ia);
+    expect(r[0]!.voci[0]!.ia).toEqual(['valore diverso']);
+  });
+  it('senza discrepanze non c\'e\' marca', () => {
+    const r = applicaRegole([regola({ id: 1, nota: null })], [opz('AAA1', 'ROSSO')], art('X100-SPOILER'), cat, 'X100', gruppi);
+    expect(r[0]!.voci[0]!.ia).toBeUndefined();
+  });
+});
+
 describe('sequenza: prefisso e tutte le occorrenze', () => {
   it('«PARAURT*» legge PARAURTI e PARAURTO ma non una parola che inizia diversamente', () => {
     expect(trovaSequenza('NUOVO PARAURTI ANT', [{ cerca: ['PARAURT*'], finestra: null }])?.[0]?.testo).toBe('PARAURTI');

@@ -69,8 +69,8 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
   if (lista.length === 0) return [];
   const chiavi = [...new Set(lista.map(chiaveCommessa).filter(Boolean))];
   const [schede, righe, cat, gruppi, tutte] = await Promise.all([
-    db<{ chiave: string; canonico: Canonico }[]>`
-      SELECT DISTINCT ON (ltrim(commessa, '0')) ltrim(commessa, '0') AS chiave, canonico - 'celle' AS canonico   -- senza le celle grezze: non servono e pesano
+    db<{ id: number; chiave: string; canonico: Canonico }[]>`
+      SELECT DISTINCT ON (ltrim(commessa, '0')) id, ltrim(commessa, '0') AS chiave, canonico - 'celle' AS canonico   -- senza le celle grezze: non servono e pesano
       FROM ferrari_file
       WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO')
       ORDER BY ltrim(commessa, '0'), caricato_at DESC`,
@@ -85,13 +85,29 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     regole ? Promise.resolve(regole) : elencoRegole(),
   ]);
   const scheda = new Map(schede.map(s => [s.chiave, s.canonico]));
+  // Dove la IA legge la scheda in modo diverso dalla VM (discrepanze gia' calcolate dall'analisi di «Programma produzione schede»): non si chiede niente alla IA.
+  const discr = schede.length === 0 ? [] : await db<{ file_id: number; discrepanze: { codice: string; tipo: string; dettaglio: string }[] }[]>`
+    SELECT DISTINCT ON (j.file_id) j.file_id, r.discrepanze
+    FROM ferrari_ia_job j JOIN ferrari_ia_risultato r ON r.job_id = j.id
+    WHERE j.file_id = ANY(${schede.map(s => Number(s.id))})
+    ORDER BY j.file_id, r.creato_at DESC`;
+  const iaPerFile = new Map<number, Map<string, string[]>>();
+  for (const d of discr) {
+    const m = new Map<string, string[]>();
+    for (const x of d.discrepanze ?? []) {
+      const k = collapse(x.codice);
+      (m.get(k) ?? m.set(k, []).get(k)!).push(String(x.dettaglio ?? x.tipo).slice(0, 200));
+    }
+    iaPerFile.set(Number(d.file_id), m);
+  }
+  const fileDi = new Map(schede.map(s => [s.chiave, Number(s.id)]));
   const perChiave = new Map<string, ArticoloOrdine[]>();
   for (const r of righe) (perChiave.get(r.chiave) ?? perChiave.set(r.chiave, []).get(r.chiave)!).push({ codice: r.codice, testo: r.testo });
   return lista.map(c => {
     const k = chiaveCommessa(c);
     const s = scheda.get(k);
     const articoli = perChiave.get(k) ?? [];
-    const comp = applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi);
+    const comp = applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1));
     const n = new Set(articoli.map(a => a.codice)).size;
     return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp };
   });

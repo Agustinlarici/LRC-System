@@ -4,14 +4,14 @@ import { api } from '@/lib/api';
 export interface PassoNota { cerca: string[]; finestra: number | null }
 export interface Regola {
   id: number; nome: string; attiva: boolean; modello: string; etichetta: string; componenti: string[];
-  scheda: { sigle: string[]; leggi: 'valore' | 'descrizione' | 'presenza' } | null;
+  scheda: { sigle: string[]; leggi: 'valore' | 'descrizione' | 'presenza' | 'colori'; gruppo?: string; finestra?: number | null } | null;
   nota: { passi: PassoNota[]; tutti: boolean } | null;
   se_no: string | null;
 }
 export type RegolaInput = Omit<Regola, 'id'>;
 
 export type Origine = 'scheda+nota' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
-export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number }
+export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[] }
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
 export interface ComponentiCommessa {
   commessa: string; modello: string | null; ha_scheda: boolean; n_ordini: number;
