@@ -5,6 +5,8 @@ import { useAuth } from '@/lib/auth';
 import { catalogoApi } from '@/lib/ferrari-catalogo';
 import { scaricaFile } from '@/lib/ferrari';
 import { regoleApi, type Regola, type RegolaInput } from '@/lib/ordini-regole';
+import { associazioniApi, type Associazione } from '@/lib/ordini-associazioni';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Errore } from '@/components/ferrari/Comuni';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { Valori } from '@/components/ordini-produzione/Valori';
@@ -68,12 +70,15 @@ export default function RegolePage() {
   const [fSigla, setFSigla] = useState('');
   const [fParola, setFParola] = useState('');
   const [fEtich, setFEtich] = useState('');
+  const [fSenza, setFSenza] = useState(false);                // solo le regole che non arrivano a nessun componente
+  const [assoc, setAssoc] = useState<Associazione[]>([]);
   const [prova, setProva] = useState<{ commessa: string; esito: string | null }>({ commessa: '', esito: null });
 
   const carica = useCallback(async () => {
     try {
-      const [r, c] = await Promise.all([regoleApi.elenco(), catalogoApi.elenco()]);
+      const [r, c, a] = await Promise.all([regoleApi.elenco(), catalogoApi.elenco(), associazioniApi.elenco().catch(() => [] as Associazione[])]);
       setRegole(r);
+      setAssoc(a.filter(x => x.stato === 'approvata'));
       setNomi([...new Set(c.voci.filter(v => v.stato === 'approvata').map(v => v.nome))].sort((a, b) => a.localeCompare(b)));
       setErrore(null);
     } catch (e) { setErrore(errMsg(e)); }
@@ -107,12 +112,23 @@ export default function RegolePage() {
     } catch (e) { toast.error(errMsg(e)); }
   }
 
+  /** A quali componenti arriva una regola: quelli scritti, oppure (se vuoti) quelli associati alle sue sigle (approvati, stesso modello). */
+  const destinazioni = useCallback((r: Regola): { scritti: string[]; associati: string[] } => {
+    if (r.componenti.length > 0) return { scritti: r.componenti, associati: [] };
+    const sigle = new Set((r.scheda?.sigle ?? []).map(x => x.toUpperCase()));
+    const rm = r.modello.toUpperCase();
+    const ass = assoc.filter(a => sigle.has(a.sigla.toUpperCase()) && (rm === '*' || a.modello.startsWith(rm) || rm.startsWith(a.modello)));
+    return { scritti: [], associati: [...new Set(ass.map(a => a.componente))] };
+  }, [assoc]);
+  const senzaComponente = useCallback((r: Regola) => { const d = destinazioni(r); return d.scritti.length === 0 && d.associati.length === 0; }, [destinazioni]);
+  const nSenza = useMemo(() => (regole ?? []).filter(r => r.attiva && senzaComponente(r)).length, [regole, senzaComponente]);
+
   const filtrate = useMemo(() => {
     const k = fComp.trim().toLowerCase(), s = fSigla.trim().toUpperCase(), p = fParola.trim().toUpperCase(), e = fEtich.trim().toLowerCase();
     return (regole ?? []).filter(r =>
-      (!k || r.componenti.some(c => c.toLowerCase().includes(k))) && (!s || (r.scheda?.sigle ?? []).some(x => x.toUpperCase().includes(s)))
+      (!fSenza || senzaComponente(r)) && (!k || r.componenti.some(c => c.toLowerCase().includes(k))) && (!s || (r.scheda?.sigle ?? []).some(x => x.toUpperCase().includes(s)))
       && (!p || (r.nota?.passi ?? []).some(x => x.cerca.some(w => w.toUpperCase().includes(p)))) && (!e || r.etichetta.toLowerCase().includes(e)));
-  }, [regole, fComp, fSigla, fParola, fEtich]);
+  }, [regole, fComp, fSigla, fParola, fEtich, fSenza, senzaComponente]);
 
   const cell = 'input !px-1.5 !py-1 !text-xs';
   const filtro = 'input !px-2.5 !py-1.5 !text-xs font-normal min-w-[6.5rem]';
@@ -182,7 +198,11 @@ export default function RegolePage() {
             </div>
           )}
 
-          <div className="text-sm text-muted">{filtrate.length === regole.length ? regole.length : `${filtrate.length} di ${regole.length}`} regole</div>
+          <div className="flex flex-wrap items-center gap-4 text-sm text-muted">
+            <span>{filtrate.length === regole.length ? regole.length : `${filtrate.length} di ${regole.length}`} regole</span>
+            <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={fSenza} onChange={e => setFSenza(e.target.checked)} />Solo senza componente</label>
+            {nSenza > 0 && <StatusBadge tone="danger">{nSenza} attive senza componente</StatusBadge>}
+          </div>
           {filtrate.length > RIGHE_MAX && <p className="text-sm text-muted">Mostrate le prime {RIGHE_MAX} di {filtrate.length}: usa i filtri per trovare le altre.</p>}
 
           <div className="overflow-x-auto rounded-card bg-white shadow-card">
@@ -237,7 +257,12 @@ export default function RegolePage() {
                   return (
                     <tr key={r.id} className={`border-b border-stone-100 hover:bg-accent-soft/50 ${r.attiva ? '' : 'opacity-60'}`}>
                       <td className="px-3 py-2 font-mono">{r.modello === '*' ? <span className="italic text-muted">tutti</span> : r.modello}</td>
-                      <td className="max-w-[220px] px-3 py-2">{r.componenti.join(', ') || <span className="italic text-muted">da Associazioni</span>}</td>
+                      <td className="max-w-[220px] px-3 py-2">{(() => {
+                          const d = destinazioni(r);
+                          if (d.scritti.length > 0) return d.scritti.join(', ');
+                          if (d.associati.length > 0) return <span className="italic text-muted" title="Componenti a cui sono associate le sue sigle (pagina Associazioni)">da Associazioni: {d.associati.join(', ')}</span>;
+                          return <span title="Nessun componente scritto e nessuna sigla associata (approvata): la regola non si applica a niente"><StatusBadge tone={r.attiva ? 'danger' : 'neutral'}>senza componente</StatusBadge></span>;
+                        })()}</td>
                       <td className="px-3 py-2 font-medium">{r.etichetta}</td>
                       <td className="px-3 py-2 font-mono">{r.scheda ? r.scheda.sigle.join(', ') : nd}</td>
                       <td className="px-3 py-2 text-muted">{r.scheda ? `${LEGGI[r.scheda.leggi]}${r.scheda.finestra ? ` (${r.scheda.finestra} car.)` : ''}` : nd}</td>
