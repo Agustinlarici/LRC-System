@@ -379,36 +379,41 @@ export default function ScadenzePage() {
       )}
 
       <div className="card p-0 overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-2.5 border-b border-stone-100 bg-stone-50 flex-wrap">
-          <MultiSelectDropdown
-            className="w-56"
-            allLabel="Tutte le società"
-            options={companies.map(c => ({ value: String(c.id), label: c.name }))}
-            selected={societaFilter.map(String)}
-            onChange={vals => setSocietaFilter(vals.map(Number))}
-          />
-          <MultiSelectDropdown
-            className="w-56"
-            allLabel="Tutti i responsabili"
-            options={respOptions}
-            selected={respFilter.map(String)}
-            onChange={vals => setRespFilter(vals.map(Number))}
-          />
-          <input
-            type="search"
-            className="input text-sm w-56"
-            placeholder="Cerca nome o cognome"
-            aria-label="Cerca nome o cognome"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-          <label className="flex items-center gap-1.5 text-xs text-muted">
-            Cessazione dal
-            <input type="date" className="input text-sm w-40" value={cessDa} max={cessA || undefined} onChange={e => setCessDa(e.target.value)} />
-            al
-            <input type="date" className="input text-sm w-40" value={cessA} min={cessDa || undefined} onChange={e => setCessA(e.target.value)} />
-          </label>
-          <span className="text-xs text-muted">Solo dipendenti in avviso o scaduti</span>
+        {/* Fondo bianco: i filtri (grigi) si distinguono; nome e cognome, responsabile e società uno accanto all'altro */}
+        <div className="px-4 py-3 border-b border-stone-100 bg-white space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="search"
+              className="input text-sm w-full min-w-0"
+              placeholder="Cerca nome o cognome"
+              aria-label="Cerca nome o cognome"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+            <MultiSelectDropdown
+              className="w-full min-w-0"
+              allLabel="Tutti i responsabili"
+              options={respOptions}
+              selected={respFilter.map(String)}
+              onChange={vals => setRespFilter(vals.map(Number))}
+            />
+            <MultiSelectDropdown
+              className="w-full min-w-0"
+              allLabel="Tutte le società"
+              options={companies.map(c => ({ value: String(c.id), label: c.name }))}
+              selected={societaFilter.map(String)}
+              onChange={vals => setSocietaFilter(vals.map(Number))}
+            />
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <label className="flex items-center gap-1.5 text-xs text-muted">
+              Cessazione dal
+              <input type="date" className="input text-sm w-40" value={cessDa} max={cessA || undefined} onChange={e => setCessDa(e.target.value)} />
+              al
+              <input type="date" className="input text-sm w-40" value={cessA} min={cessDa || undefined} onChange={e => setCessA(e.target.value)} />
+            </label>
+            <span className="text-xs text-muted">Solo dipendenti in avviso o scaduti</span>
+          </div>
         </div>
 
         <div className={`grid ${COLS} gap-x-3 px-4 py-2.5 bg-stone-50 border-b border-stone-100 text-xs font-medium text-muted uppercase tracking-wide`}>
