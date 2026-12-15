@@ -50,7 +50,7 @@ const STATO_FILTER_OPTIONS: { value: string; label: string }[] = [
 const tipoNazLabel = (v: string | null | undefined) => (v === 'ITALIANO' ? 'ITALIA' : (v ?? '').toUpperCase());
 const gridCols = (warn: boolean) => (warn ? '24px ' : '') + GRID_COLS;
 // Larghezza minima della tabella: somma delle colonne, così righe e intestazione hanno lo stesso sfondo
-const TABLE_MIN_WIDTH = 3900;
+const TABLE_MIN_WIDTH = 4030;
 // Righe tutte della stessa altezza: nel DOM stanno solo quelle visibili (+ un margine), le altre sono
 // uno spazio vuoto alto uguale. Con centinaia di schede la pagina era lenta a caricare.
 const ROW_H = 50;
@@ -59,7 +59,7 @@ const ROW_STEP = 10;   // la finestra si sposta a blocchi di 10 righe: meno rend
 const GRID_COLS = '28px minmax(130px,1fr) minmax(110px,1fr) 90px 56px minmax(100px,1fr) minmax(120px,1fr) '
   + 'minmax(100px,1fr) minmax(100px,1fr) 92px minmax(170px,1.2fr) minmax(170px,1.2fr) minmax(110px,1fr) 60px 64px '
   + 'minmax(120px,1fr) minmax(110px,1fr) minmax(110px,1fr) minmax(120px,1fr) 80px '
-  + 'minmax(120px,1fr) minmax(110px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 100px 68px 118px';
+  + 'minmax(120px,1fr) minmax(120px,1fr) minmax(110px,1fr) minmax(150px,1.2fr) minmax(150px,1.2fr) 100px 100px 110px 130px 100px 100px 68px 118px';
 
 // Intestazioni esattamente come nell'Excel STR — il parser CSV le trasforma in
 // minuscolo con underscore al posto degli spazi (mantiene apostrofi).
@@ -364,7 +364,7 @@ export default function DipendentiPage() {
       'Data nascita': e.data_nascita?.slice(0, 10) ?? '', Email: e.email ?? '', Indirizzo: e.indirizzo ?? '',
       Città: e.citta ?? '', Provincia: e.provincia ?? '', CAP: e.cap ?? '',
       Funzione: e.funzione_aziendale ?? '', Reparto: e.reparto_name ?? '', Plant: e.plant_name ?? '',
-      Mansione: e.mansione ?? '', Livello: e.livello ?? '', Responsabile: e.capo_nome ?? '',
+      Mansione: e.mansione ?? '', Livello: e.livello ?? '', Manager: e.manager_nome ?? '', Responsabile: e.capo_nome ?? '',
       'Tipo contratto': e.tipo_contratto ?? '', 'Gruppo orario': e.gruppo_orario ?? '', 'Nome Osti': e.nome_osti ?? '', 'Nome Team System': e.nome_teamsystem ?? '',
       Assunzione: e.data_assunzione?.slice(0, 10) ?? '',
       Cessazione: e.data_cessazione?.slice(0, 10) ?? '', 'In prova': e.in_prova ? 'Sì' : '',
@@ -1110,7 +1110,7 @@ export default function DipendentiPage() {
             <div>Società</div><div>Nazionalità</div><div>Extra UE / Italia</div>
             <div>Data nascita</div><div>Email</div><div>Indirizzo</div><div>Città</div><div>Prov.</div><div>CAP</div>
             <div>Funzione</div><div>Reparto</div><div>Plant</div>
-            <div>Mansione</div><div>Livello</div><div>Responsabile</div><div>Tipo contratto</div><div>Nome Osti</div><div>Nome Team System</div>
+            <div>Mansione</div><div>Livello</div><div>Manager</div><div>Responsabile</div><div>Tipo contratto</div><div>Nome Osti</div><div>Nome Team System</div>
             <div>Assunzione</div><div>Cessazione</div>
             <div className="text-right">Giorni totale</div><div className="text-right">Giorni interinale</div><div className="text-right">Giorni STR</div><div className="text-right">Giorni esterni</div>
             <div className="text-center">Prova</div>
@@ -1201,6 +1201,7 @@ export default function DipendentiPage() {
               <div className="text-sm text-muted truncate">{e.plant_name ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.mansione ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.livello ?? '—'}</div>
+              <div className="text-sm text-muted truncate">{e.manager_nome ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.capo_nome ?? '—'}</div>
               <div className="text-sm text-muted truncate">{e.tipo_contratto ?? '—'}</div>
               <div className="text-sm text-muted truncate" title={e.nome_osti ?? undefined}>{e.nome_osti ?? '—'}</div>

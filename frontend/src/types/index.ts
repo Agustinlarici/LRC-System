@@ -772,6 +772,7 @@ export interface HrEmployee {
   contract_company_name:    string | null;
   capo_id:                  number | null;
   capo_nome:                string | null;
+  manager_nome:             string | null;
   user_id:                  number | null;
   account_username:         string | null;
   data_assunzione:          string;
