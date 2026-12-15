@@ -4,7 +4,8 @@ import { db } from '../../db/client.js';
 import { logger } from '../../lib/logger.js';
 import { getShipments } from '../edi/dynamics-client.js';
 import { getRigheDespachi, getFornitoriRiceventi } from './bc.js';
-import { haMarca } from './regole-forn.js';
+import { haMarca, richiedeFornitori, type RegolaForn } from './regole-forn.js';
+import { indicizza, normalizza, type Gruppi, type Passo, type Regola } from './regole-base.js';
 
 const GIORNI = 90;
 const PAGINA = 500;           // despachi per pagina letta da BC
@@ -39,16 +40,28 @@ export async function sincronizzaGiaAvviata(periodo?: { da?: string; a?: string 
       if (pagina.length < PAGINA) break;
     }
     // Regole per fornitore attive: solo se ce ne sono si interroga BC per distinta base e ricevimenti.
-    const regoleForn = await db<{ marca: string; fornitore: string }[]>`SELECT marca, fornitore FROM fatt_regola_forn WHERE attiva`;
+    const regoleForn = (await db<{ id: string; nome: string; attiva: boolean; marca: string; article_code: string; fornitore: string; prezzo: string }[]>`
+      SELECT id, nome, attiva, marca, article_code, fornitore, prezzo::text FROM fatt_regola_forn WHERE attiva`)
+      .map((r): RegolaForn => ({ ...r, id: Number(r.id), prezzo: Number(r.prezzo) }));
     const marche = [...new Set(regoleForn.map(r => r.marca))];
     const fornitoriCercati = [...new Set(regoleForn.map(r => r.fornitore))];
+    // Le regole normali con un passo «[MARCA]» chiedono i fornitori anche se la descrizione non ha la marca.
+    let regolePerArticolo: (articolo: string) => Regola[] = () => [];
+    let gruppi: Gruppi = new Map();
+    if (marche.length > 0) {
+      const regole = (await db<{ id: string; nome: string; attiva: boolean; article_code: string; prezzo: string; condizioni: { passi: Passo[] }[] }[]>`
+        SELECT id, nome, attiva, article_code, prezzo::text, condizioni FROM fatt_regola WHERE attiva`)
+        .map((r): Regola => ({ id: Number(r.id), nome: r.nome, attiva: r.attiva, article_code: r.article_code, prezzo: Number(r.prezzo), passi: r.condizioni[0]?.passi ?? [] }));
+      regolePerArticolo = indicizza(regole);
+      gruppi = new Map((await db<{ nome: string; parole: string[] }[]>`SELECT nome, parole FROM fatt_gruppo`).map(x => [normalizza(x.nome), x.parole]));
+    }
     let n = 0;
     for (let i = 0; i < spedizioni.length; i += BLOCCO) {
       const parte = spedizioni.slice(i, i + BLOCCO);
       const righe = await getRigheDespachi(parte.map(s => s.shipment_id));
       const info = new Map(parte.map(s => [s.shipment_id, s]));
       const forn = marche.length === 0 ? new Map<string, string[]>() : await getFornitoriRiceventi(
-        righe.filter(r => r.commessa && marche.some(m => haMarca(r.descrizione, m))).map(r => ({ article_code: r.article_code, commessa: r.commessa })),
+        righe.filter(r => r.commessa && (marche.some(m => haMarca(r.descrizione, m)) || richiedeFornitori(r.descrizione, r.article_code, regolePerArticolo(r.article_code), gruppi, regoleForn))).map(r => ({ article_code: r.article_code, commessa: r.commessa })),
         fornitoriCercati);
       const dati = righe.flatMap(r => {
         const s = info.get(r.shipment_id);

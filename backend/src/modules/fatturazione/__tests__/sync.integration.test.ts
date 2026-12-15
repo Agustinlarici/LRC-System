@@ -10,6 +10,7 @@ vi.mock('../../edi/dynamics-client.js', () => ({
   ]),
 }));
 vi.mock('../bc.js', () => ({
+  getFornitoriRiceventi: vi.fn(async () => new Map<string, string[]>()),
   getRigheDespachi: vi.fn(async (ids: string[]) => ids.flatMap(id => [
     { shipment_id: id, line_no: 1, article_code: 'ART1', quantity: 2, order_no: 'O1', descrizione: 'PPE1 ROSSO' },
     ...(id === 'D1' ? [{ shipment_id: id, line_no: 2, article_code: 'ART2', quantity: 1, order_no: 'O1', descrizione: '' }] : []),
@@ -67,5 +68,28 @@ describe.skipIf(!URL)('Fatturazione — sincronizzazione', () => {
     expect(await sync.sincronizza()).toBe(-1);
     await db`UPDATE fatt_sync_stato SET in_corso_da = now() - interval '2 hours'`;   // bloccata da troppo: si riparte
     expect(await sync.sincronizza()).toBe(3);
+  });
+
+  it('interroga BC per i fornitori anche senza [MARCA] in descrizione se una regola normale ha un passo-marca', async () => {
+    const { getRigheDespachi, getFornitoriRiceventi } = await import('../bc.js');
+    const riga = (line_no: number, article_code: string, descrizione: string, commessa: string) =>
+      ({ shipment_id: 'D1', line_no, article_code, quantity: 1, order_no: 'O1', descrizione, descrizione_articolo: '', lsa_model: '', commessa });
+    vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'ART1', 'PARAURTI PNMT', 'C100'), riga(2, 'ART1', 'PARAURTI ROSSO', 'C101'), riga(3, 'ART2', 'PNMT', 'C102')] as never);
+    vi.mocked(getFornitoriRiceventi).mockClear();
+    vi.mocked(getFornitoriRiceventi).mockResolvedValue(new Map([['C100|ART1', ['F3454']]]));
+    await db`DELETE FROM fatt_regola`; await db`DELETE FROM fatt_regola_forn`;
+    await db`INSERT INTO fatt_regola_forn (nome, attiva, marca, article_code, fornitore, prezzo) VALUES ('', true, 'CPC', '*', 'F3454', 0)`;
+    await db`INSERT INTO fatt_regola (ordine, nome, attiva, article_code, prezzo, condizioni) VALUES (1, 'PNMT CPC', true, 'ART1', 921.46,
+      ${db.json([{ passi: [{ cerca: ['PNMT'], finestra: null }, { cerca: ['[CPC]'], finestra: null }] }])})`;
+    try {
+      await db`UPDATE fatt_sync_stato SET in_corso_da = NULL`;
+      expect(await sync.sincronizza()).toBe(3);
+      // solo la riga ART1 con PNMT (regola con passo-marca che si applicherebbe) va in BC: la 2 non ha PNMT, la 3 e' di un altro articolo
+      expect(vi.mocked(getFornitoriRiceventi).mock.calls[0]![0]).toEqual([{ article_code: 'ART1', commessa: 'C100' }]);
+      const righe = await db<{ line_no: number; fornitori: string }[]>`SELECT line_no, fornitori FROM fatt_riga ORDER BY line_no`;
+      expect(righe.map(x => x.fornitori)).toEqual(['F3454', '', '']);
+    } finally {
+      await db`DELETE FROM fatt_regola`; await db`DELETE FROM fatt_regola_forn`;
+    }
   });
 });

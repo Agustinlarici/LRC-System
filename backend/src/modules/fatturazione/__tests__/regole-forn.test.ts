@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calcolaForn, haMarca, normalizzaMarca, unisci, RegolaFornInputSchema, type RegolaForn } from '../regole-forn.js';
+import { calcolaForn, calcolaRiga, contestoMarche, haMarca, normalizzaMarca, richiedeFornitori, unisci, RegolaFornInputSchema, type RegolaForn } from '../regole-forn.js';
+import type { Regola } from '../regole-base.js';
 
 let n = 0;
 const r = (x: Partial<RegolaForn>): RegolaForn =>
@@ -52,5 +53,45 @@ describe('regole per fornitore', () => {
     expect(RegolaFornInputSchema.safeParse({ nome: '', attiva: true, marca: '[]', article_code: '*', fornitore: 'F1', prezzo: 1 }).success).toBe(false);
     expect(RegolaFornInputSchema.safeParse({ nome: '', attiva: true, marca: 'A[B', article_code: '*', fornitore: 'F1', prezzo: 1 }).success).toBe(false);
     expect(RegolaFornInputSchema.safeParse({ nome: '', attiva: true, marca: 'CPC', article_code: '*', fornitore: "F1'; --", prezzo: 1 }).success).toBe(false);
+  });
+
+  describe('marca come condizione di una regola normale', () => {
+    const normale = (x: Partial<Regola> = {}): Regola => ({ id: 1, nome: 'PNMT CPC', attiva: true, article_code: 'A1', prezzo: 921.46, passi: [{ cerca: ['PNMT'], finestra: null }, { cerca: ['[CPC]'], finestra: null }], ...x });
+    const forn = [r({ marca: 'CPC', fornitore: 'F3454', prezzo: 0 }), r({ marca: 'ZANASI', fornitore: 'F1701', prezzo: 0 })];
+    const g = new Map<string, string[]>();
+
+    it('contestoMarche: fornitore -> marca; due marche diverse = nessuna condizione soddisfatta; regole disattive non contano', () => {
+      expect([...contestoMarche(['F3454'], 'A1', forn).soddisfatte]).toEqual(['CPC']);
+      expect([...contestoMarche(['F3454', 'F1701'], 'A1', forn).soddisfatte]).toEqual([]);
+      expect([...contestoMarche([], 'A1', forn).soddisfatte]).toEqual([]);
+      expect([...contestoMarche(['F3454'], 'A1', [r({ attiva: false })]).conosciute]).toEqual([]);
+      expect([...contestoMarche(['F3454'], 'A1', [r({ article_code: 'B2' })]).soddisfatte]).toEqual([]);   // regola di un altro articolo
+    });
+    it('caso reale: PNMT nella descrizione + fornitore CPC trovato = prezzo della regola normale', () => {
+      expect(calcolaRiga('PARAURTI PNMT', 'A1', 'F3454', [normale()], g, forn).totale).toBe(921.46);
+    });
+    it('senza fornitore trovato o con quello di un\'altra marca la regola non si applica', () => {
+      expect(calcolaRiga('PARAURTI PNMT', 'A1', '', [normale()], g, forn).totale).toBe(0);
+      expect(calcolaRiga('PARAURTI PNMT', 'A1', 'F1701', [normale()], g, forn).totale).toBe(0);
+      expect(calcolaRiga('PARAURTI PNMT', 'A1', 'F3454,F1701', [normale()], g, forn).totale).toBe(0);   // due marche: a mano
+    });
+    it('niente doppia somma: [CPC] in descrizione + regola per fornitore con prezzo + regola normale con passo-marca', () => {
+      const conPrezzo = [r({ marca: 'CPC', fornitore: 'F3454', prezzo: 50 })];
+      const c = calcolaRiga('PARAURTI PNMT [CPC]', 'A1', 'F3454', [normale()], g, conPrezzo);
+      expect(c.totale).toBe(921.46);
+      expect(c.applicate).toHaveLength(1);
+      // se la regola normale non si applica (manca PNMT) vale come prima il prezzo della regola per fornitore
+      expect(calcolaRiga('PARAURTI [CPC]', 'A1', 'F3454', [normale()], g, conPrezzo).totale).toBe(50);
+    });
+    it('senza regole per fornitore attive [CPC] resta testo: stesso risultato di prima', () => {
+      expect(calcolaRiga('PARAURTI PNMT [CPC]', 'A1', '', [normale()], g, []).totale).toBe(921.46);
+      expect(calcolaRiga('PARAURTI PNMT', 'A1', '', [normale()], g, []).totale).toBe(0);
+    });
+    it('richiedeFornitori: solo se una regola con passo-marca si applicherebbe (valutazione ottimistica)', () => {
+      expect(richiedeFornitori('PARAURTI PNMT', 'A1', [normale()], g, forn)).toBe(true);
+      expect(richiedeFornitori('PARAURTI ROSSO', 'A1', [normale()], g, forn)).toBe(false);            // manca PNMT: BC non serve
+      expect(richiedeFornitori('PARAURTI PNMT', 'A1', [normale({ passi: [{ cerca: ['PNMT'], finestra: null }] })], g, forn)).toBe(false);   // nessun passo-marca
+      expect(richiedeFornitori('PARAURTI PNMT', 'A1', [normale()], g, [])).toBe(false);                // nessuna regola per fornitore
+    });
   });
 });

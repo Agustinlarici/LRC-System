@@ -10,7 +10,7 @@ import { logger } from '../../lib/logger.js';
 import { avviaSync, sincronizzaGiaAvviata } from './sync.js';
 import { calcola, chiaveRegola, indicizza, normalizza, MAX_REGOLE, RegolaInputSchema, type Gruppi, type Passo, type Regola, type RegolaInput } from './regole-base.js';
 import { importaRegole } from './import-regole.js';
-import { calcolaForn, elencoFornitori, unisci, MAX_REGOLE_FORN, RegolaFornInputSchema, type RegolaForn, type RegolaFornInput } from './regole-forn.js';
+import { calcolaRiga, MAX_REGOLE_FORN, RegolaFornInputSchema, type RegolaForn, type RegolaFornInput } from './regole-forn.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 
 export const fatturazioneRoutes = new Hono();
@@ -91,7 +91,7 @@ fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => 
   const per = new Map<string, { shipment_id: string; shipment_date: string | null; customer_account: string; line_count: number; totale_str: number; senza_regola: number }>();
   for (const r of righe) {
     const d = per.get(r.shipment_id) ?? { shipment_id: r.shipment_id, shipment_date: r.shipment_date, customer_account: r.customer_account, line_count: 0, totale_str: 0, senza_regola: 0 };
-    const calc = unisci(calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g), calcolaForn(r.descrizione, r.article_code, elencoFornitori(r.fornitori), regoleForn));
+    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn);
     d.line_count += 1; d.totale_str += calc.totale * Number(r.quantity); if (calc.applicate.length === 0) d.senza_regola += 1;
     per.set(r.shipment_id, d);
   }
@@ -110,7 +110,7 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const g = mappaGruppi(gruppi);
   const perArticolo = indicizza(regole);
   const out = righe.map(r => {
-    const calc = unisci(calcola(r.descrizione, r.article_code, perArticolo(r.article_code), g), calcolaForn(r.descrizione, r.article_code, elencoFornitori(r.fornitori), regoleForn));
+    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn);
     const quantity = Number(r.quantity);
     return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione, descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa,
              prezzo_str: calc.totale, totale_riga: arrotonda(calc.totale * quantity), regole: calc.applicate };
