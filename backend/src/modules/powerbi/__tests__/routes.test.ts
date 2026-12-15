@@ -20,9 +20,9 @@ describe('toCsv', () => {
     expect(BOM_COLUMNS).toHaveLength(7);
   });
 
-  it('eventi: 13 colonne, con i 4 campi extra', () => {
-    expect(EVENTI_COLUMNS).toHaveLength(13);
-    expect(toCsv(EVENTI_COLUMNS, []).split('\r\n')[0]).toContain('Versione,Operatore,Colore,Protocollo_Cesta');
+  it('eventi: 15 colonne, con i campi extra (vettore e orario spedizione in coda)', () => {
+    expect(EVENTI_COLUMNS).toHaveLength(15);
+    expect(toCsv(EVENTI_COLUMNS, []).split('\r\n')[0]).toContain('Versione,Operatore,Colore,Protocollo_Cesta,Vettore,Orario_Spedizione');
   });
 
   it('formatta la data senza fuso e lascia vuoti i valori nulli', () => {

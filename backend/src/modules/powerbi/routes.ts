@@ -25,6 +25,7 @@ export const BOM_COLUMNS = ['Data_Inserimento', 'Descrizione', 'Codice_Vendita',
 export const EVENTI_COLUMNS = [
   'Giorno', 'Data_Inserimento', 'Data_Inserimento_Roma', 'Fase', 'Modello', 'Componente', 'Cod_Seriale',
   'Commessa', 'Esito_Delibera', 'Versione', 'Operatore', 'Colore', 'Protocollo_Cesta',
+  'Vettore', 'Orario_Spedizione',
 ] as const;
 
 /** Confronto della chiave a tempo costante. */
@@ -104,7 +105,9 @@ powerbiRoutes.get('/eventi.csv', async (c) => {
              versione                    AS "Versione",
              operatore                   AS "Operatore",
              colore                      AS "Colore",
-             protocollo_cesta            AS "Protocollo_Cesta"
+             protocollo_cesta            AS "Protocollo_Cesta",
+             vettore                     AS "Vettore",
+             orario_spedizione           AS "Orario_Spedizione"
       FROM v_iknow_ultimi_3_mesi
       ORDER BY data_inserimento ASC
     `;
