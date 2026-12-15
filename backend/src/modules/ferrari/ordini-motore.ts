@@ -93,8 +93,9 @@ function normalizzaScheda(valori: string[], r: Pick<Regola, 'nota'>, gruppi: Gru
   }));
 }
 
-function confronta(scheda: string[], nota: string[]): Origine {
+function confronta(scheda: string[], nota: string[], soloPresenza = false): Origine {
   if (scheda.length && nota.length) {
+    if (soloPresenza) return 'scheda+nota';   // «Solo se c'è»: la sigla e' nella scheda e la nota la nomina: basta, non si confrontano i testi
     const a = [...scheda].sort().join('|'), b = [...nota].sort().join('|');
     return a === b ? 'scheda+nota' : 'non coincide';
   }
@@ -145,7 +146,7 @@ export function applicaRegole(
       const e = perComp.get(k);
       if (!e && !scheda.length) continue;        // il componente non e' ne' negli ordini ne' nella scheda
       const nota = e ? leggiNota(r, e.testi, gruppi) : [];
-      let origine = confronta(scheda, nota);
+      let origine = confronta(scheda, nota, r.scheda?.leggi === 'presenza');
       if (!scheda.length && !nota.length) {
         if (r.se_no == null) continue;
         origine = 'default';

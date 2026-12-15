@@ -71,6 +71,7 @@ export default function RegolePage() {
   const [fParola, setFParola] = useState('');
   const [fEtich, setFEtich] = useState('');
   const [fSenza, setFSenza] = useState(false);                // solo le regole che non arrivano a nessun componente
+  const [fUnLato, setFUnLato] = useState(false);              // solo le regole che leggono solo la scheda o solo la nota
   const [assoc, setAssoc] = useState<Associazione[]>([]);
   const [prova, setProva] = useState<{ commessa: string; esito: string | null }>({ commessa: '', esito: null });
 
@@ -121,14 +122,16 @@ export default function RegolePage() {
     return { scritti: [], associati: [...new Set(ass.map(a => a.componente))] };
   }, [assoc]);
   const senzaComponente = useCallback((r: Regola) => { const d = destinazioni(r); return d.scritti.length === 0 && d.associati.length === 0; }, [destinazioni]);
+  const unLato = (r: Regola) => !r.scheda || !r.nota;
+  const nUnLato = useMemo(() => (regole ?? []).filter(r => r.attiva && unLato(r)).length, [regole]);
   const nSenza = useMemo(() => (regole ?? []).filter(r => r.attiva && senzaComponente(r)).length, [regole, senzaComponente]);
 
   const filtrate = useMemo(() => {
     const k = fComp.trim().toLowerCase(), s = fSigla.trim().toUpperCase(), p = fParola.trim().toUpperCase(), e = fEtich.trim().toLowerCase();
     return (regole ?? []).filter(r =>
-      (!fSenza || senzaComponente(r)) && (!k || r.componenti.some(c => c.toLowerCase().includes(k))) && (!s || (r.scheda?.sigle ?? []).some(x => x.toUpperCase().includes(s)))
+      (!fSenza || senzaComponente(r)) && (!fUnLato || unLato(r)) && (!k || r.componenti.some(c => c.toLowerCase().includes(k))) && (!s || (r.scheda?.sigle ?? []).some(x => x.toUpperCase().includes(s)))
       && (!p || (r.nota?.passi ?? []).some(x => x.cerca.some(w => w.toUpperCase().includes(p)))) && (!e || r.etichetta.toLowerCase().includes(e)));
-  }, [regole, fComp, fSigla, fParola, fEtich, fSenza, senzaComponente]);
+  }, [regole, fComp, fSigla, fParola, fEtich, fSenza, fUnLato, senzaComponente]);
 
   const cell = 'input !px-1.5 !py-1 !text-xs';
   const filtro = 'input !px-2.5 !py-1.5 !text-xs font-normal min-w-[6.5rem]';
@@ -202,6 +205,8 @@ export default function RegolePage() {
             <span>{filtrate.length === regole.length ? regole.length : `${filtrate.length} di ${regole.length}`} regole</span>
             <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={fSenza} onChange={e => setFSenza(e.target.checked)} />Solo senza componente</label>
             {nSenza > 0 && <StatusBadge tone="danger">{nSenza} attive senza componente</StatusBadge>}
+            <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={fUnLato} onChange={e => setFUnLato(e.target.checked)} />Solo con un lato solo (scheda o nota)</label>
+            {nUnLato > 0 && <StatusBadge tone="warning">{nUnLato} attive con un lato solo</StatusBadge>}
           </div>
           {filtrate.length > RIGHE_MAX && <p className="text-sm text-muted">Mostrate le prime {RIGHE_MAX} di {filtrate.length}: usa i filtri per trovare le altre.</p>}
 
@@ -263,7 +268,7 @@ export default function RegolePage() {
                           if (d.associati.length > 0) return <span className="italic text-muted" title="Componenti a cui sono associate le sue sigle (pagina Associazioni)">da Associazioni: {d.associati.join(', ')}</span>;
                           return <span title="Nessun componente scritto e nessuna sigla associata (approvata): la regola non si applica a niente"><StatusBadge tone={r.attiva ? 'danger' : 'neutral'}>senza componente</StatusBadge></span>;
                         })()}</td>
-                      <td className="px-3 py-2 font-medium">{r.etichetta}</td>
+                      <td className="px-3 py-2 font-medium">{r.etichetta}{unLato(r) && <span className="ml-2" title={r.scheda ? 'Legge solo la scheda: non c’è un confronto con la nota ordine' : 'Legge solo la nota: non c’è un confronto con la scheda'}><StatusBadge tone="neutral">{r.scheda ? 'solo scheda' : 'solo nota'}</StatusBadge></span>}</td>
                       <td className="px-3 py-2 font-mono">{r.scheda ? r.scheda.sigle.join(', ') : nd}</td>
                       <td className="px-3 py-2 text-muted">{r.scheda ? `${LEGGI[r.scheda.leggi]}${r.scheda.finestra ? ` (${r.scheda.finestra} car.)` : ''}` : nd}</td>
                       {[0, 1, 2].map(i => {
