@@ -32,6 +32,16 @@ describe('motore ordini produzione', () => {
     expect(applicaRegole([regola({ id: 1 })], [opz('AAA1', 'NERO')], [], cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo scheda');
     expect(applicaRegole([regola({ id: 1 })], [], art('X100-SPOILER ROSSO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo nota');
   });
+  it('«Solo se c\'è»: sigla nella scheda e parola nella nota = scheda+nota; gli altri modi con testi diversi restano non coincide', () => {
+    const solo = (leggi: 'presenza' | 'valore') => regola({ id: 1, scheda: { sigle: ['PNTI'], leggi }, nota: { passi: [{ cerca: ['PNTI'], finestra: null }], tutti: false } });
+    const scheda = [opz('PNTI', 'ALFA')];
+    expect(applicaRegole([solo('presenza')], scheda, art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('scheda+nota');
+    expect(applicaRegole([solo('valore')], scheda, art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('non coincide');
+    // la nota la nomina tre volte (stesso valore): un solo valore, nessun problema
+    expect(applicaRegole([solo('presenza')], scheda, [...art('PNTI uno'), ...art('PNTI due'), ...art('PNTI tre')], cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('scheda+nota');
+    // solo la nota nomina la sigla: resta un problema (cosa detta solo dalla nota)
+    expect(applicaRegole([solo('presenza')], [], art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo nota');
+  });
   it('senza ordini lo stato e\' «solo scheda»', () => {
     expect(statoCommessa(0, [])).toEqual({ stato: 'solo_scheda', problemi: 0 });
     expect(statoCommessa(2, [])).toEqual({ stato: 'ordini_arrivati', problemi: 0 });   // ordini arrivati ma nessuna regola li ha confrontati: non e' «OK»
