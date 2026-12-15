@@ -7,15 +7,16 @@ const note = (testo: string, n: number, componente = 'Paraurti ant.') => ({ mode
 const sigle = new Map([['X100', new Set(['GPE1', 'PPE1', 'ZZZ9'])]]);
 
 describe('proposte sigla ↔ componente', () => {
-  it('propone ogni sigla che compare come parola intera nelle note del componente, dalla piu\' frequente', () => {
-    const p = proponi([note('PARAURTI ANT GPE1 ROSSO', 8), note('PARAURTI ANT GPE1 NERO', 4), note('PARAURTI ANT PPE1', 1)], sigle);
+  it('propone ogni sigla che compare come parola intera nelle note di almeno due commesse, dalla piu\' frequente', () => {
+    const p = proponi([note('PARAURTI ANT GPE1 ROSSO', 8), note('PARAURTI ANT GPE1 NERO', 4), note('PARAURTI ANT PPE1', 2), note('PARAURTI ANT ZZZ9', 1)], sigle);
     expect(p).toEqual([
-      { modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 12, n_totale: 13 },
-      { modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'PPE1', n_note: 1, n_totale: 13 },
+      { modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 12, n_totale: 15 },
+      { modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'PPE1', n_note: 2, n_totale: 15 },
     ]);
   });
-  it('basta una sola commessa e nessuna quota minima; non propone se la sigla e\' dentro un\'altra parola o non compare', () => {
-    expect(proponi([note('GPE1', 1), note('ALTRO', 30)], sigle)).toEqual([{ modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 1, n_totale: 31 }]);
+  it('due commesse bastano, anche se sono una piccola parte; una sola no; non propone se la sigla e\' dentro un\'altra parola o non compare', () => {
+    expect(proponi([note('GPE1', 2), note('ALTRO', 98)], sigle)).toEqual([{ modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 2, n_totale: 100 }]);
+    expect(proponi([note('GPE1', 1), note('ALTRO', 30)], sigle)).toEqual([]);                // una sola commessa
     expect(proponi([note('GPE10 ROSSO', 20)], sigle)).toEqual([]);                           // GPE10 non e' GPE1
     expect(proponi([note('ROSSO', 20)], sigle)).toEqual([]);                                 // nessuna sigla nelle note
   });

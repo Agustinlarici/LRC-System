@@ -2,8 +2,7 @@
 // nelle note degli articoli di quel componente in abbastanza commesse. Il programma propone; approva una persona.
 import { collapse } from './text.js';
 
-export const SOGLIA_MIN_COMMESSE = 1;     // basta che la sigla compaia nelle note: la persona decide, il programma mostra tutto
-export const SOGLIA_QUOTA = 0;            // nessuna quota minima (si ordinano dalla piu' frequente)
+export const SOGLIA_MIN_COMMESSE = 2;     // la sigla deve comparire nelle note di almeno due commesse; nessuna percentuale minima
 
 /** Chiave speciale della mappa delle sigle: valgono per qualsiasi modello (tutte le sigle viste nelle schede e nelle regole). */
 export const TUTTI_MODELLI = '*';
@@ -36,11 +35,10 @@ export function proponi(note: readonly NotaComponente[], sigle: ReadonlyMap<stri
       const p = parole(sigla);
       if (p.trim() === '') continue;
       const n = e.testi.reduce((a, t) => a + (t.p.includes(p) ? t.n : 0), 0);
-      if (n >= SOGLIA_MIN_COMMESSE && n / e.tot >= SOGLIA_QUOTA) out.push({ modello: e.modello, componente: e.componente, sigla: sigla.toUpperCase(), n_note: n, n_totale: e.tot });
+      if (n >= SOGLIA_MIN_COMMESSE) out.push({ modello: e.modello, componente: e.componente, sigla: sigla.toUpperCase(), n_note: n, n_totale: e.tot });
     }
   }
-  const quota = (x: Proposta) => (x.n_totale ? x.n_note / x.n_totale : 0);
-  return out.sort((a, b) => a.modello.localeCompare(b.modello) || a.componente.localeCompare(b.componente) || quota(b) - quota(a) || a.sigla.localeCompare(b.sigla));
+  return out.sort((a, b) => a.modello.localeCompare(b.modello) || a.componente.localeCompare(b.componente) || b.n_note - a.n_note || a.sigla.localeCompare(b.sigla));
 }
 
 export interface Associazione { modello: string; sigla: string; componente: string }

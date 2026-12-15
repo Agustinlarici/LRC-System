@@ -23,7 +23,7 @@ export interface VoceAssociazione {
 export async function elencoAssociazioni(): Promise<VoceAssociazione[]> {
   return (await db<VoceAssociazione[]>`
     SELECT id, modello, sigla, componente, stato, origine, n_note, n_totale, creato_da, deciso_da
-    FROM ferrari_sigla_componente ORDER BY modello, componente, (n_note::float / NULLIF(n_totale, 0)) DESC NULLS LAST, sigla LIMIT 20000`).map(r => ({ ...r, id: Number(r.id) }));
+    FROM ferrari_sigla_componente ORDER BY modello, componente, n_note DESC NULLS LAST, sigla LIMIT 20000`).map(r => ({ ...r, id: Number(r.id) }));
 }
 
 /** Associazioni approvate: la regola senza componenti scritti le usa per sapere dove si applica. */
