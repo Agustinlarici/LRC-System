@@ -28,6 +28,7 @@ import { aggiornaRegola, componentiCommesse, tabellaOrdini, creaRegola, elencoRe
 import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
 import { AssociazioneInputSchema, calcolaProposte, decidiAssociazione, eliminaAssociazione, elencoAssociazioni, salvaAssociazione } from './associazioni.js';
 import { esportaRegoleOrdini, importaRegoleOrdini } from './ordini-regole-excel.js';
+import { esportaCatalogoExcel, importaCatalogoExcel } from './catalogo-excel.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
 import { aggiornaRegolaPrezzo, confrontoPrezzi, creaRegolaPrezzo, elencoRegolePrezzo, eliminaRegolaPrezzo } from './prezzi.js';
@@ -114,6 +115,14 @@ ferrariRoutes.get('/ordini-stato', requireModule(VISTA), async (c) => {
 // Catalogo dei componenti per modello. Quello che trova il programma (ricerca nei pedidi) e' solo una proposta: serve l'approvazione.
 ferrariRoutes.get('/catalogo', requireModule(VISTA), async (c) => c.json(await elencoCatalogo(c.req.query('modello')?.slice(0, 30))));
 ferrariRoutes.post('/catalogo/ricerca', requireManage(VISTA), async (c) => c.json(await cercaNeiPedidi(utente(c))));
+ferrariRoutes.get('/catalogo/excel', requireModule(VISTA), async (c) =>
+  scarica(c, `catalogo-componenti-${new Date().toISOString().slice(0, 10)}.xlsx`, await esportaCatalogoExcel(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+ferrariRoutes.post('/catalogo/import-excel', requireManage(VISTA), async (c) => {
+  const f = (await leggiFile(c, 'file'))[0];
+  if (!f) throw new HTTPException(400, { message: 'File mancante (campo "file")' });
+  validateSpmaFile(f.buf, f.name);
+  return c.json(await importaCatalogoExcel(f.buf, utente(c)));
+});
 ferrariRoutes.post('/catalogo', requireManage(VISTA), async (c) => {
   const b = await parseBody(c, z.object({ modello: z.string().min(1).max(30), codice_articolo: z.string().min(1).max(60), nome: z.string().min(1).max(200) }));
   return c.json({ id: await salvaVoce(utente(c), b) });

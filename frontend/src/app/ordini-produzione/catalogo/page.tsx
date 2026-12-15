@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/lib/auth';
 import { catalogoApi, type ElencoCatalogo, type VoceCatalogo } from '@/lib/ferrari-catalogo';
+import { scaricaFile } from '@/lib/ferrari';
+import { ExcelImportButton } from '@/app/produzione/_components/ExcelImportButton';
 import { Errore } from '@/components/ferrari/Comuni';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -71,7 +73,13 @@ export default function CatalogoPage() {
       <PageHeader
         title="Ordini produzione"
         description="Catalogo dei componenti per modello"
-        actions={puoModificare && <button className="btn-primary" disabled={occupato} onClick={cerca}>{occupato ? 'Cerco…' : 'Cerca nei pedidi'}</button>}
+        actions={(
+          <div className="flex flex-wrap items-start gap-2">
+            <button className="btn-secondary" onClick={() => void scaricaFile('/api/ferrari/catalogo/excel', { nome: 'catalogo-componenti.xlsx' }).catch(e => setErrore((e as Error).message))}>Scarica Excel</button>
+            {puoModificare && <ExcelImportButton endpoint="/api/ferrari/catalogo/import-excel" onDone={() => void carica()} label="Carica Excel" />}
+            {puoModificare && <button className="btn-primary" disabled={occupato} onClick={cerca}>{occupato ? 'Cerco…' : 'Cerca nei pedidi'}</button>}
+          </div>
+        )}
       />
       <Errore messaggio={errore} />
       <OrdiniNav />
@@ -79,6 +87,7 @@ export default function CatalogoPage() {
       <p className="mb-4 max-w-3xl text-sm text-muted">
         Per ogni modello, i suoi componenti: <b>un codice articolo = un componente</b>. «Cerca nei pedidi» legge le descrizioni (es. <i>F171VS-PARAURTI ANTERIORE</i>) e propone i componenti.
         Una proposta vale solo se la approvi; quello che scrivi tu non lo cambia mai il programma.
+        Per molti codici insieme: <b>Carica Excel</b> con le colonne <b>Codice</b>, <b>Modello</b>, <b>Componente</b> (una riga per codice; quello che carichi è approvato subito e aggiorna il componente se il codice esiste già). «Scarica Excel» dà lo stesso formato.
       </p>
       {info && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{info}</div>}
 
