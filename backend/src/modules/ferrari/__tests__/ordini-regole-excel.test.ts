@@ -11,6 +11,11 @@ const xlsx = (righe: unknown[][]) => {
 const testa = ['Attiva', 'Modello', 'Componenti', 'Etichetta', 'Sigle scheda', 'Cosa leggo', 'Cerca 1', 'Distanza 1', 'Cerca 2', 'Distanza 2', 'Se non lo trova'];
 
 describe('regole ordini in Excel', () => {
+  it('«Cosa leggo» vuoto = colori (altrimenti il testo), come la schermata; «Valore» resta valore', () => {
+    const r = leggiRegoleOrdiniExcel(xlsx([testa, ['Sì', '*', 'Spoiler', 'Colore', 'AAA1', '', '', '', '', '', ''], ['Sì', '*', 'Spoiler', 'Tipo', 'BBB2', 'Valore', '', '', '', '', '']]));
+    expect(r.regole.map(x => x.scheda?.leggi)).toEqual(['colori', 'valore']);
+  });
+
   it('legge una riga con scheda e nota; componenti e sigle separati da virgola', () => {
     const r = leggiRegoleOrdiniExcel(xlsx([testa, ['Sì', 'X100', 'Spoiler, Paraurti ant.', 'Colore', 'AAA1, BBB2', 'Colori, altrimenti il testo', 'GPE1', '', '@COLORI', 10, 'Standard']]));
     expect(r.skipped).toBe(0);

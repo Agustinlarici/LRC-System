@@ -25,7 +25,8 @@ const leggiDa = (v: unknown): Leggi => {
   if (t.includes('COLOR')) return 'colori';
   if (t.includes('DESCR')) return 'descrizione';
   if (t.includes('PRESEN') || t.startsWith('SOLO')) return 'presenza';
-  return 'valore';
+  if (t === 'VALORE' || t === 'VALORI') return 'valore';
+  return 'colori';   // vuoto o altro = come la schermata: i colori se ci sono, altrimenti il testo (valore e testo libero)
 };
 const testoLeggi: Record<Leggi, string> = { valore: 'Valore', descrizione: 'Descrizione', presenza: 'Solo se c\'è', colori: 'Colori, altrimenti il testo' };
 
