@@ -4,7 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
-import { proponi, type Associazione, type NotaComponente } from './associazioni-base.js';
+import { proponi, TUTTI_MODELLI, type Associazione, type NotaComponente } from './associazioni-base.js';
 import { collapse } from './text.js';
 
 type Tx = typeof db;
@@ -23,7 +23,7 @@ export interface VoceAssociazione {
 export async function elencoAssociazioni(): Promise<VoceAssociazione[]> {
   return (await db<VoceAssociazione[]>`
     SELECT id, modello, sigla, componente, stato, origine, n_note, n_totale, creato_da, deciso_da
-    FROM ferrari_sigla_componente ORDER BY modello, componente, sigla LIMIT 20000`).map(r => ({ ...r, id: Number(r.id) }));
+    FROM ferrari_sigla_componente ORDER BY modello, componente, (n_note::float / NULLIF(n_totale, 0)) DESC NULLS LAST, sigla LIMIT 20000`).map(r => ({ ...r, id: Number(r.id) }));
 }
 
 /** Associazioni approvate: la regola senza componenti scritti le usa per sapere dove si applica. */
@@ -53,6 +53,11 @@ export async function calcolaProposte(user: Utente): Promise<{ nuove: number; ag
     WHERE f.canonico IS NOT NULL AND f.modello IS NOT NULL AND f.stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO') AND coalesce(o->>'codice', '') <> ''`;
   const sigle = new Map<string, Set<string>>();
   for (const s of sigleRighe) sigle.set(s.modello, (sigle.get(s.modello) ?? new Set<string>()).add(s.sigla));
+  // Le note possono nominare sigle che la scheda caricata di questo modello non ha: si cercano anche tutte le sigle viste in qualsiasi scheda
+  // e quelle delle regole, e decide la persona.
+  const tutte = new Set<string>(sigleRighe.map(s => s.sigla));
+  for (const r of await db<{ scheda: { sigle?: string[] } | null }[]>`SELECT scheda FROM ferrari_regola_ordine WHERE scheda IS NOT NULL`) for (const x of r.scheda?.sigle ?? []) tutte.add(x.toUpperCase());
+  sigle.set(TUTTI_MODELLI, tutte);
 
   const proposte = proponi(note, sigle);
   return db.begin(async raw => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { componentiAssociati, proponi, stessoModello } from '../associazioni-base.js';
+import { componentiAssociati, proponi, stessoModello, TUTTI_MODELLI } from '../associazioni-base.js';
 import { applicaRegole, RegolaSchema, type Regola } from '../ordini-motore.js';
 import type { Opzione } from '../types.js';
 
@@ -7,14 +7,21 @@ const note = (testo: string, n: number, componente = 'Paraurti ant.') => ({ mode
 const sigle = new Map([['X100', new Set(['GPE1', 'PPE1', 'ZZZ9'])]]);
 
 describe('proposte sigla ↔ componente', () => {
-  it('propone la sigla che compare come parola intera in abbastanza commesse del componente', () => {
+  it('propone ogni sigla che compare come parola intera nelle note del componente, dalla piu\' frequente', () => {
     const p = proponi([note('PARAURTI ANT GPE1 ROSSO', 8), note('PARAURTI ANT GPE1 NERO', 4), note('PARAURTI ANT PPE1', 1)], sigle);
-    expect(p).toEqual([{ modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 12, n_totale: 13 }]);
+    expect(p).toEqual([
+      { modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 12, n_totale: 13 },
+      { modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'PPE1', n_note: 1, n_totale: 13 },
+    ]);
   });
-  it('non propone: troppo poche commesse, quota bassa, o la sigla e\' dentro un\'altra parola', () => {
-    expect(proponi([note('GPE1', 2)], sigle)).toEqual([]);                                   // meno di 3 commesse
-    expect(proponi([note('GPE1', 3), note('ALTRO', 10)], sigle)).toEqual([]);                // 3 su 13: sotto il 60 %
+  it('basta una sola commessa e nessuna quota minima; non propone se la sigla e\' dentro un\'altra parola o non compare', () => {
+    expect(proponi([note('GPE1', 1), note('ALTRO', 30)], sigle)).toEqual([{ modello: 'X100VS', componente: 'Paraurti ant.', sigla: 'GPE1', n_note: 1, n_totale: 31 }]);
     expect(proponi([note('GPE10 ROSSO', 20)], sigle)).toEqual([]);                           // GPE10 non e' GPE1
+    expect(proponi([note('ROSSO', 20)], sigle)).toEqual([]);                                 // nessuna sigla nelle note
+  });
+  it('con la chiave «tutti i modelli» propone anche le sigle viste solo nelle schede di altri modelli', () => {
+    const tutte = new Map([[TUTTI_MODELLI, new Set(['GPE1', 'ALFA'])]]);
+    expect(proponi([{ modello: 'Y200', componente: 'Spoiler', testo: 'SPOILER ALFA', n: 2 }], tutte)).toEqual([{ modello: 'Y200', componente: 'Spoiler', sigla: 'ALFA', n_note: 2, n_totale: 2 }]);
   });
   it('usa solo le sigle delle schede di quel modello (F171 e F171VS sono lo stesso)', () => {
     expect(stessoModello('F171VS', 'F171')).toBe(true);
