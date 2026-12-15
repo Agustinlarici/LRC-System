@@ -3,6 +3,7 @@
  *
  *   GET /api/powerbi/bom.csv      BOM di iKnow (vista v_iknow_bom)
  *   GET /api/powerbi/eventi.csv   eventi iKnow degli ultimi 6 mesi (vista v_iknow_ultimi_3_mesi: il nome è storico)
+ *   GET /api/powerbi/ultima-fase.csv   una riga per seriale: la fase più recente degli ultimi 6 mesi (vista v_iknow_ultima_fase_6_mesi)
  *
  * Intestazione richiesta:  X-Api-Key: <POWERBI_API_KEY>
  *
@@ -109,6 +110,34 @@ powerbiRoutes.get('/eventi.csv', async (c) => {
              vettore                     AS "Vettore",
              orario_spedizione           AS "Orario_Spedizione"
       FROM v_iknow_ultimi_3_mesi
+      ORDER BY data_inserimento ASC
+    `;
+    return toCsv(EVENTI_COLUMNS, rows as unknown as Array<Record<string, unknown>>);
+  });
+  return c.body(body, 200, CSV_HEADERS);
+});
+
+// Stesse colonne di eventi.csv; la vista tiene solo l'evento più recente di ogni seriale.
+powerbiRoutes.get('/ultima-fase.csv', async (c) => {
+  guard(c.req.header('x-api-key'));
+  const body = await cachedCsv('ultima-fase', async () => {
+    const rows = await db`
+      SELECT giorno::text                AS "Giorno",
+             data_inserimento            AS "Data_Inserimento",
+             data_inserimento_roma::text AS "Data_Inserimento_Roma",
+             fase                        AS "Fase",
+             modello                     AS "Modello",
+             componente                  AS "Componente",
+             cod_seriale                 AS "Cod_Seriale",
+             commessa                    AS "Commessa",
+             esito_delibera              AS "Esito_Delibera",
+             versione                    AS "Versione",
+             operatore                   AS "Operatore",
+             colore                      AS "Colore",
+             protocollo_cesta            AS "Protocollo_Cesta",
+             vettore                     AS "Vettore",
+             orario_spedizione           AS "Orario_Spedizione"
+      FROM v_iknow_ultima_fase_6_mesi
       ORDER BY data_inserimento ASC
     `;
     return toCsv(EVENTI_COLUMNS, rows as unknown as Array<Record<string, unknown>>);
