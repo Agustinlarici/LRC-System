@@ -234,7 +234,7 @@ type DateFilter =
 
 /** Ore per rebanadina nelle letture di giorni interi: ~1000 documenti al massimo, query da pochi ms. */
 const RANGE_SLICE_HOURS = 4;
-const SLICE_ROW_LIMIT   = 20_000;
+const SLICE_ROW_LIMIT   = 40_000;
 /** Ore per rebanadina nella passata lastup: una settimana, come la carica dei 180 giorni. */
 const LASTUP_SLICE_HOURS = 168;
 
