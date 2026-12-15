@@ -60,6 +60,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const [loading, setLoading] = useState(true);
   const [funzioneSel, setFunzioneSel] = useState<string[]>([]);
   const [respSel, setRespSel] = useState<string[]>([]);
+  const [societaSel, setSocietaSel] = useState<string[]>([]);
   const [dividi, setDividi] = useState<Dividi>('');
   const [capi, setCapi] = useState<Capo[]>([]);
   const [taglie, setTaglie] = useState<{ employee_id: number; capo_id: number; taglia: string }[]>([]);
@@ -123,6 +124,13 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     [attivi],
   );
 
+  // Società di contratto presenti tra i dipendenti attivi
+  const societaOptions = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const e of attivi) if (e.contract_company_id != null) m.set(e.contract_company_id, e.contract_company_name ?? String(e.contract_company_id));
+    return Array.from(m, ([id, name]) => ({ value: String(id), label: name })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [attivi]);
+
   // Consegna del vestiario: una data per dipendente
   const consegnaOf = useMemo(() => new Map(consegne.map(c => [c.employee_id, c])), [consegne]);
   const minG = minGiorni.trim() === '' ? null : Math.max(0, parseInt(minGiorni, 10) || 0);
@@ -138,13 +146,14 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       }
       if (funzioneSel.length && !funzioneSel.includes(funzioneOf(e))) return false;
       if (respSel.length && !(e.capo_id != null && respSel.includes(String(e.capo_id)))) return false;
+      if (societaSel.length && !(e.contract_company_id != null && societaSel.includes(String(e.contract_company_id)))) return false;
       if (statoSel === 'consegnato' && !c) return false;
       if (statoSel === 'da_consegnare' && (c || esclusi.has(e.id))) return false;
       if (statoSel === 'non_consegnare' && !esclusi.has(e.id)) return false;
       if (minG != null && (!c || c.giorni <= minG)) return false;   // «più di N giorni»
       return true;
     });
-  }, [attivi, cerca, funzioneSel, respSel, statoSel, minG, consegnaOf, esclusi]);
+  }, [attivi, cerca, funzioneSel, respSel, societaSel, statoSel, minG, consegnaOf, esclusi]);
 
   const groupOf = (e: HrEmployee) => (dividi === 'responsabile' ? respOf(e) : funzioneOf(e));
 
@@ -320,6 +329,10 @@ export function VestiarioView({ tab }: { tab: Tab }) {
           <div className="w-56">
             <label className="label">Responsabile</label>
             <MultiSelectDropdown options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
+          </div>
+          <div className="w-56">
+            <label className="label">Società contratto</label>
+            <MultiSelectDropdown options={societaOptions} selected={societaSel} onChange={setSocietaSel} allLabel="Tutte le società" />
           </div>
           <div className="w-44">
             <label className="label">Stato consegna</label>
