@@ -632,7 +632,7 @@ const employeeSelect = db`
     e.plant_id, e.plant_ids,
     (SELECT string_agg(pl.name, ', ' ORDER BY pl.name) FROM hr_plant pl WHERE pl.id = ANY(e.plant_ids)) AS plant_name,
     e.contract_company_id, cc.name AS contract_company_name,
-    e.capo_id, (capo.nome || ' ' || capo.cognome) AS capo_nome,
+    e.capo_id, (capo.nome || ' ' || capo.cognome) AS capo_nome, (mg.nome || ' ' || mg.cognome) AS manager_nome,
     e.user_id, u.username AS account_username, e.data_assunzione, e.data_cessazione, e.data_cessazione_bloccata, e.stato, e.note,
     e.tag_id, tg.name AS tag_name, tg.color AS tag_color,
     e.in_prova, e.import_warning,
@@ -660,6 +660,17 @@ const employeeSelect = db`
   LEFT JOIN hr_department d ON d.id = e.reparto_id
   LEFT JOIN hr_contract_company cc ON cc.id = e.contract_company_id
   LEFT JOIN hr_employee capo ON capo.id = e.capo_id
+  -- Manager = persona di secondo livello: risalendo la catena dei responsabili fino al vertice (presidente),
+  -- è quella subito sotto di lui. Il presidente non ha manager; un manager risulta manager di se stesso.
+  LEFT JOIN LATERAL (
+    WITH RECURSIVE su AS (
+      SELECT x.id, x.capo_id, 0 AS lvl FROM hr_employee x WHERE x.id = e.id
+      UNION ALL
+      SELECT p.id, p.capo_id, su.lvl + 1 FROM hr_employee p JOIN su ON p.id = su.capo_id WHERE su.lvl < 20
+    )
+    SELECT m.nome, m.cognome FROM su JOIN hr_employee m ON m.id = su.id
+    WHERE su.lvl = (SELECT MAX(lvl) - 1 FROM su) AND (SELECT MAX(lvl) FROM su) >= 1
+  ) mg ON true
   LEFT JOIN hr_employee_tag tg ON tg.id = e.tag_id
   LEFT JOIN users u ON u.id = e.user_id
 `;
