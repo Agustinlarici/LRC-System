@@ -8,17 +8,17 @@ import { compatta, leggiPedidi, riconcilia, type VoceCatalogo } from './catalogo
 
 type Tx = typeof db;
 
-const modelloValido = (m: string): string => {
+export const modelloValido = (m: string): string => {
   const v = String(m ?? '').replace(/\s+/g, '').toUpperCase();
   if (v.length < 2 || v.length > 30) throw new HTTPException(400, { message: 'Scrivi il modello (per esempio F171VS)' });
   return v;
 };
-const codiceValido = (c: string): string => {
+export const codiceValido = (c: string): string => {
   const v = compatta(String(c ?? '')).toUpperCase();
   if (!v || v.length > 60) throw new HTTPException(400, { message: 'Scrivi il codice articolo' });
   return v;
 };
-const nomeValido = (n: string): string => {
+export const nomeValido = (n: string): string => {
   const v = compatta(String(n ?? ''));
   if (!v || v.length > 200) throw new HTTPException(400, { message: 'Scrivi il nome del componente' });
   return v;

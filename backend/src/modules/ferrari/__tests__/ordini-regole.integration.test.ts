@@ -155,4 +155,30 @@ describe.skipIf(!URL)('Ordini produzione — regole e componenti', () => {
     await db`DELETE FROM ferrari_sigla_componente WHERE modello = 'ZZ100'`;
     await db`DELETE FROM prod_order WHERE commessa IN ('0991002', '0991003', '0991004')`;
   });
+
+  it('catalogo in Excel: carica nuove e aggiorna, approvate; senza permesso no; export con le stesse colonne', async () => {
+    const XLSX = await import('xlsx');
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Codice', 'Modello', 'Componente'], ['ORT-7', 'ZZ100', 'Specchio prova'], ['ORT-1', 'ZZ100', 'Spoiler prova 2'], ['ORT-8', 'ZZ100', '']]), 'C');
+    const file = Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    const invia = (token?: string) => {
+      const fd = new FormData();
+      fd.append('file', new File([new Uint8Array(file)], 'catalogo.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      return app.request('/api/ferrari/catalogo/import-excel', { method: 'POST', headers: token ? { Cookie: `lrc_session=${token}` } : {}, body: fd });
+    };
+    expect([401, 403]).toContain((await invia()).status);
+    expect((await invia(senza)).status).toBe(403);
+    const r = await invia(admin);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ total_rows: 3, nuove: 1, aggiornate: 1, skipped: 1 });
+    const righe = await db<{ codice_articolo: string; nome: string; stato: string }[]>`
+      SELECT codice_articolo, nome, stato FROM ferrari_catalogo_componente WHERE codice_articolo IN ('ORT-1', 'ORT-7') ORDER BY codice_articolo`;
+    expect(righe).toEqual([{ codice_articolo: 'ORT-1', nome: 'Spoiler prova 2', stato: 'approvata' }, { codice_articolo: 'ORT-7', nome: 'Specchio prova', stato: 'approvata' }]);
+    const e = await chiama('GET', '/catalogo/excel', admin);
+    expect(e.status).toBe(200);
+    const letto = XLSX.read(Buffer.from(await e.arrayBuffer()), { type: 'buffer' });
+    const celle = XLSX.utils.sheet_to_json<string[]>(letto.Sheets[letto.SheetNames[0]!]!, { header: 1 });
+    expect(celle[0]).toEqual(['Codice', 'Modello', 'Componente']);
+    expect(celle.some(c => c[0] === 'ORT-7' && c[1] === 'ZZ100')).toBe(true);
+  });
 });
