@@ -64,7 +64,8 @@ export default function AssociazioniPage() {
   }, [voci]);
   const filtrate = useMemo(() => {
     const m = fModello.trim().toUpperCase(), c = fComp.trim().toLowerCase(), s = fSigla.trim().toUpperCase();
-    return (voci ?? []).filter(v => (!m || v.modello.includes(m)) && (!c || v.componente.toLowerCase().includes(c)) && (!s || v.sigla.includes(s)) && (!fStato || v.stato === fStato));
+    return (voci ?? []).filter(v => (!m || v.modello.includes(m)) && (!c || v.componente.toLowerCase().includes(c)) && (!s || v.sigla.includes(s)) && (!fStato || v.stato === fStato)
+    );
   }, [voci, fModello, fComp, fSigla, fStato]);
   const conteggi = useMemo(() => ({ proposta: (voci ?? []).filter(v => v.stato === 'proposta').length }), [voci]);
   const filtro = 'input !px-2.5 !py-1.5 !text-xs font-normal min-w-[6.5rem]';
@@ -78,7 +79,7 @@ export default function AssociazioniPage() {
       {!voci ? <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div> : (
         <div className="space-y-4">
           <p className="text-sm text-muted">
-            «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone le sigle delle schede che compaiono quasi sempre (almeno 3 commesse e il 60 % di quelle del componente).
+            «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone ogni sigla (di qualsiasi scheda caricata o di una regola) che compare nelle note di almeno due commesse, dalla più frequente alla meno frequente. Nessuna percentuale minima: decidi tu.
             Non cambia niente da solo: approva quelle giuste. Una regola senza componenti scritti si applica ai componenti a cui le sue sigle sono associate. Quello che scrivi a mano vale sempre.
           </p>
           {puoModificare && (
@@ -120,7 +121,7 @@ export default function AssociazioniPage() {
                     <td className="px-4 py-2 font-mono">{v.modello}</td>
                     <td className="px-4 py-2 font-medium">{v.componente}</td>
                     <td className="px-4 py-2 font-mono">{v.sigla}{(inMolti.get(`${v.modello}|${v.sigla}`) ?? 0) > 2 && <span className="ml-2" title="Questa sigla è associata a molti componenti: controlla"><StatusBadge tone="warning">in molti componenti</StatusBadge></span>}</td>
-                    <td className="px-4 py-2 text-muted">{v.origine === 'manuale' ? 'a mano' : `${v.n_note} di ${v.n_totale} commesse (${v.n_totale ? Math.round(100 * v.n_note / v.n_totale) : 0} %)`}</td>
+                    <td className="px-4 py-2 text-muted">{v.origine === 'manuale' ? 'a mano' : `${v.n_note} commesse (su ${v.n_totale})`}</td>
                     <td className="px-4 py-2"><StatusBadge tone={TONO[v.stato]}>{NOME[v.stato]}</StatusBadge></td>
                     <td className="whitespace-nowrap px-4 py-2 text-right">
                       {puoModificare && (

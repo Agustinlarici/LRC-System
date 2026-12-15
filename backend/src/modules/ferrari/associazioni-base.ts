@@ -2,8 +2,10 @@
 // nelle note degli articoli di quel componente in abbastanza commesse. Il programma propone; approva una persona.
 import { collapse } from './text.js';
 
-export const SOGLIA_MIN_COMMESSE = 3;     // almeno tante commesse con la sigla nelle note
-export const SOGLIA_QUOTA = 0.6;          // e almeno questa parte delle commesse del componente
+export const SOGLIA_MIN_COMMESSE = 2;     // la sigla deve comparire nelle note di almeno due commesse; nessuna percentuale minima
+
+/** Chiave speciale della mappa delle sigle: valgono per qualsiasi modello (tutte le sigle viste nelle schede e nelle regole). */
+export const TUTTI_MODELLI = '*';
 
 export interface NotaComponente { modello: string; componente: string; testo: string; n: number }   // n = commesse con questo testo
 export interface Proposta { modello: string; componente: string; sigla: string; n_note: number; n_totale: number }
@@ -28,15 +30,15 @@ export function proponi(note: readonly NotaComponente[], sigle: ReadonlyMap<stri
   const out: Proposta[] = [];
   for (const e of perComp.values()) {
     const candidate = new Set<string>();
-    for (const [m, s] of sigle) if (stessoModello(m, e.modello)) for (const x of s) candidate.add(x);
+    for (const [m, s] of sigle) if (m === TUTTI_MODELLI || stessoModello(m, e.modello)) for (const x of s) candidate.add(x);
     for (const sigla of candidate) {
       const p = parole(sigla);
       if (p.trim() === '') continue;
       const n = e.testi.reduce((a, t) => a + (t.p.includes(p) ? t.n : 0), 0);
-      if (n >= SOGLIA_MIN_COMMESSE && n / e.tot >= SOGLIA_QUOTA) out.push({ modello: e.modello, componente: e.componente, sigla: sigla.toUpperCase(), n_note: n, n_totale: e.tot });
+      if (n >= SOGLIA_MIN_COMMESSE) out.push({ modello: e.modello, componente: e.componente, sigla: sigla.toUpperCase(), n_note: n, n_totale: e.tot });
     }
   }
-  return out.sort((a, b) => a.modello.localeCompare(b.modello) || a.componente.localeCompare(b.componente) || a.sigla.localeCompare(b.sigla));
+  return out.sort((a, b) => a.modello.localeCompare(b.modello) || a.componente.localeCompare(b.componente) || b.n_note - a.n_note || a.sigla.localeCompare(b.sigla));
 }
 
 export interface Associazione { modello: string; sigla: string; componente: string }
