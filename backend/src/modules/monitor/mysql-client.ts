@@ -209,6 +209,8 @@ export interface WebthronEvent {
   operatore?:        string | null;   // campo 21
   colore?:           string | null;   // campo 28
   protocollo_cesta?: string | null;   // campo 554
+  vettore?:          string | null;   // campo 558 (lista: id → testo in ikExtraTab)
+  orario_spedizione?: string | null;   // campo 559 (lista, spesso vuoto)
   lastup?:           Date | null;     // ultima modifica della scheda in iKnow (serve a scegliere la commessa più recente)
 }
 
@@ -260,7 +262,7 @@ const BULK_ROW_LIMIT = 150_000;
 //   - connectionLimit = 1 — mai query parallele su WebThron
 //   - 'since' e ogni rebanadina di 'range' filtrano su `datain` (indice): nessuna scansione
 //
-// 'versione' (44) e 'colore' (28) sono liste (id → testo in ikExtraTab);
+// 'versione' (44), 'colore' (28), 'vettore' (558) e 'orario_spedizione' (559) sono liste (id → testo in ikExtraTab);
 // 'operatore' (21) e 'protocollo_cesta' (554) sono testo libero.
 
 /** Esito di una lettura a giorni interi: `troncato` = una rebanadina è arrivata al limite di righe e mancano dati. */
@@ -306,6 +308,8 @@ export async function queryWebthronEvents(
       Extra21.stringa       AS operatore,
       ikExtra28Tab.stringa  AS colore,
       Extra554.stringa      AS protocollo_cesta,
+      ikExtra558Tab.stringa AS vettore,
+      ikExtra559Tab.stringa AS orario_spedizione,
       ubi.lastup            AS lastup
     FROM ubidocum ubi
     LEFT JOIN ikExtra    Extra62    ON ubi.iddocu = Extra62.iddocu    AND Extra62.idcampo  = 62  AND Extra62.idcomm = 0 AND Extra62.seq = 0
@@ -321,6 +325,8 @@ export async function queryWebthronEvents(
     LEFT JOIN ikExtra    Extra21    ON ubi.iddocu = Extra21.iddocu    AND Extra21.idcampo  = 21  AND Extra21.idcomm = 0 AND Extra21.seq  = 0
     LEFT JOIN ikExtra    Extra28    ON ubi.iddocu = Extra28.iddocu    AND Extra28.idcampo  = 28  AND Extra28.idcomm = 0 AND Extra28.seq  = 0
     LEFT JOIN ikExtra    Extra554   ON ubi.iddocu = Extra554.iddocu   AND Extra554.idcampo = 554 AND Extra554.idcomm = 0 AND Extra554.seq = 0
+    LEFT JOIN ikExtra    Extra558   ON ubi.iddocu = Extra558.iddocu   AND Extra558.idcampo = 558 AND Extra558.idcomm = 0 AND Extra558.seq = 0
+    LEFT JOIN ikExtra    Extra559   ON ubi.iddocu = Extra559.iddocu   AND Extra559.idcampo = 559 AND Extra559.idcomm = 0 AND Extra559.seq = 0
     LEFT JOIN ikExtraTab ikExtra62Tab  ON ikExtra62Tab.id  = Extra62.stringa
     LEFT JOIN ikExtraTab ikExtra43Tab  ON ikExtra43Tab.id  = Extra43.stringa
     LEFT JOIN ikExtraTab ikExtra45Tab  ON ikExtra45Tab.id  = Extra45.stringa
@@ -329,6 +335,8 @@ export async function queryWebthronEvents(
     LEFT JOIN ikExtraTab ikExtra41Tab  ON ikExtra41Tab.id  = Extra41.stringa
     LEFT JOIN ikExtraTab ikExtra44Tab  ON ikExtra44Tab.id  = Extra44.stringa
     LEFT JOIN ikExtraTab ikExtra28Tab  ON ikExtra28Tab.id  = Extra28.stringa
+    LEFT JOIN ikExtraTab ikExtra558Tab ON ikExtra558Tab.id = Extra558.stringa
+    LEFT JOIN ikExtraTab ikExtra559Tab ON ikExtra559Tab.id = Extra559.stringa
     WHERE
       ubi.tipdoc IN ('0080','1520','5004','5005','5006','5007','5010','5016','PX01','0160','0090','5019','1040','5009','5018','0480','5020')
       ${dateClause}
@@ -366,6 +374,8 @@ export async function queryWebthronEvents(
       operatore:        (r.operatore        as string | null) ?? null,
       colore:           (r.colore           as string | null) ?? null,
       protocollo_cesta: (r.protocollo_cesta as string | null) ?? null,
+      vettore:          (r.vettore          as string | null) ?? null,
+      orario_spedizione: (r.orario_spedizione as string | null) ?? null,
       lastup:           (r.lastup           as Date   | null) ?? null,
     }));
   };

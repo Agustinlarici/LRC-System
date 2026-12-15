@@ -322,6 +322,8 @@ export async function syncWebthronToPostgres(): Promise<void> {
       operatore:        r.operatore ?? null,
       colore:           r.colore ?? null,
       protocollo_cesta: r.protocollo_cesta ?? null,
+      vettore:          r.vettore ?? null,
+      orario_spedizione: r.orario_spedizione ?? null,
     })));
 
     // Gli eventi riletti nella sovrapposizione esistono già: si completano solo i campi ancora vuoti
@@ -335,13 +337,17 @@ export async function syncWebthronToPostgres(): Promise<void> {
         versione         = COALESCE(webthron_events_history.versione,         EXCLUDED.versione),
         operatore        = COALESCE(webthron_events_history.operatore,        EXCLUDED.operatore),
         colore           = COALESCE(webthron_events_history.colore,           EXCLUDED.colore),
-        protocollo_cesta = COALESCE(webthron_events_history.protocollo_cesta, EXCLUDED.protocollo_cesta)
+        protocollo_cesta = COALESCE(webthron_events_history.protocollo_cesta, EXCLUDED.protocollo_cesta),
+        vettore          = COALESCE(webthron_events_history.vettore,          EXCLUDED.vettore),
+        orario_spedizione = COALESCE(webthron_events_history.orario_spedizione, EXCLUDED.orario_spedizione)
       WHERE (webthron_events_history.commessa         IS NULL AND EXCLUDED.commessa         IS NOT NULL)
          OR (webthron_events_history.nuova_commessa   IS NULL AND EXCLUDED.nuova_commessa   IS NOT NULL)
          OR (webthron_events_history.versione         IS NULL AND EXCLUDED.versione         IS NOT NULL)
          OR (webthron_events_history.operatore        IS NULL AND EXCLUDED.operatore        IS NOT NULL)
          OR (webthron_events_history.colore           IS NULL AND EXCLUDED.colore           IS NOT NULL)
          OR (webthron_events_history.protocollo_cesta IS NULL AND EXCLUDED.protocollo_cesta IS NOT NULL)
+         OR (webthron_events_history.vettore          IS NULL AND EXCLUDED.vettore          IS NOT NULL)
+         OR (webthron_events_history.orario_spedizione IS NULL AND EXCLUDED.orario_spedizione IS NOT NULL)
     `;
 
     // Una commessa nuova vale per tutto il seriale: si allineano anche le righe nuove senza il campo 174
@@ -439,6 +445,8 @@ export async function loadDayIntoHistory(dateStr: string): Promise<number> {
     operatore:        r.operatore ?? null,
     colore:           r.colore ?? null,
     protocollo_cesta: r.protocollo_cesta ?? null,
+    vettore:          r.vettore ?? null,
+    orario_spedizione: r.orario_spedizione ?? null,
   })));
 
   const changed = await upsertHistory(records);
@@ -451,6 +459,7 @@ type HistoryRecord = {
   fase: string; modello: string; componente: string; cod_seriale: string;
   commessa: string | null; nuova_commessa: string | null; esito_delibera: string | null; data_inserimento: Date; data_cache: string;
   versione: string | null; operatore: string | null; colore: string | null; protocollo_cesta: string | null;
+  vettore: string | null; orario_spedizione: string | null;
 };
 
 /** Scrive le righe nello storico (upsert idempotente, a blocchi). Ritorna le righe modificate. */
@@ -466,7 +475,9 @@ async function upsertHistory(records: HistoryRecord[]): Promise<number> {
         versione         = COALESCE(EXCLUDED.versione,         webthron_events_history.versione),
         operatore        = COALESCE(EXCLUDED.operatore,        webthron_events_history.operatore),
         colore           = COALESCE(EXCLUDED.colore,           webthron_events_history.colore),
-        protocollo_cesta = COALESCE(EXCLUDED.protocollo_cesta, webthron_events_history.protocollo_cesta)
+        protocollo_cesta = COALESCE(EXCLUDED.protocollo_cesta, webthron_events_history.protocollo_cesta),
+        vettore          = COALESCE(EXCLUDED.vettore,          webthron_events_history.vettore),
+        orario_spedizione = COALESCE(EXCLUDED.orario_spedizione, webthron_events_history.orario_spedizione)
     `;
     changed += result.count;
   }
@@ -505,6 +516,8 @@ export async function loadRangeIntoHistory(from: string, to: string): Promise<nu
     operatore:        r.operatore ?? null,
     colore:           r.colore ?? null,
     protocollo_cesta: r.protocollo_cesta ?? null,
+    vettore:          r.vettore ?? null,
+    orario_spedizione: r.orario_spedizione ?? null,
   })));
 
   const changed = await upsertHistory(records);
