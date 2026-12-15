@@ -1,8 +1,10 @@
 // Fatturazione: regole «per fornitore». Puro (senza DB né BC), così si prova senza BC.
 // Una marca tra parentesi quadre nella descrizione ([CPC], [ZANASI]) attiva la regola: il fornitore da cui è arrivato
 // un componente della distinta base (cercato in BC in sincronizzazione) decide il prezzo.
+// La stessa marca puo' anche comparire come passo «[MARCA]» di una regola normale (vedi regole-base.ts): allora la regola per
+// fornitore serve solo a collegare marca -> codice fornitore e il prezzo e' quello della regola normale.
 import { z } from 'zod';
-import { codice, normalizza, type Calcolo, type RegolaApplicata } from './regole-base.js';
+import { calcola, codice, normalizza, type Calcolo, type Gruppi, type Marche, type Regola, type RegolaApplicata } from './regole-base.js';
 
 export const MAX_REGOLE_FORN = 2000;
 
@@ -27,13 +29,14 @@ export const haMarca = (descrizione: string, marca: string): boolean => normaliz
  * Regole per fornitore applicabili a una riga. `fornitori` = fornitori trovati in BC per la riga.
  * - serve la marca nella descrizione e il fornitore tra quelli trovati;
  * - articolo specifico batte '*' (non si sommano due prezzi per lo stesso fornitore);
- * - se i fornitori trovati con un prezzo sono più di uno il caso è ambiguo: nessun prezzo (la riga si controlla a mano).
+ * - se i fornitori trovati con un prezzo sono più di uno il caso è ambiguo: nessun prezzo (la riga si controlla a mano);
+ * - `marcheUsate` = marche gia' usate come condizione da una regola normale applicata: non si sommano una seconda volta.
  */
-export function calcolaForn(descrizione: string, articolo: string, fornitori: string[], regole: RegolaForn[]): RegolaApplicata[] {
+export function calcolaForn(descrizione: string, articolo: string, fornitori: string[], regole: RegolaForn[], marcheUsate: readonly string[] = []): RegolaApplicata[] {
   if (fornitori.length === 0) return [];
   const art = codice(articolo);
   const trovati = new Set(fornitori.map(f => f.toUpperCase()));
-  const candidate = regole.filter(r => r.attiva && trovati.has(r.fornitore) && haMarca(descrizione, r.marca)
+  const candidate = regole.filter(r => r.attiva && trovati.has(r.fornitore) && !marcheUsate.includes(r.marca) && haMarca(descrizione, r.marca)
     && (r.article_code === '*' || r.article_code === art));
   const scelte = candidate.some(r => r.article_code !== '*') ? candidate.filter(r => r.article_code !== '*') : candidate;
   if (new Set(scelte.map(r => r.fornitore)).size !== 1) return [];
@@ -51,3 +54,29 @@ export function unisci(base: Calcolo, extra: RegolaApplicata[]): Calcolo {
 }
 
 export const elencoFornitori = (s: string): string[] => s.split(',').map(x => x.trim()).filter(Boolean);
+
+/** Marche conosciute (regole per fornitore attive) e marche soddisfatte per una riga, dati i fornitori trovati in BC.
+ *  Se i fornitori trovati corrispondono a DUE marche diverse e' ambiguo: nessuna condizione-marca si cumple (la riga si controlla a mano). */
+export function contestoMarche(fornitori: string[], articolo: string, regole: RegolaForn[]): Marche {
+  const attive = regole.filter(r => r.attiva);
+  const conosciute = new Set(attive.map(r => r.marca));
+  const art = codice(articolo);
+  const trovati = new Set(fornitori.map(f => f.toUpperCase()));
+  const marche = new Set(attive.filter(r => trovati.has(r.fornitore) && (r.article_code === '*' || r.article_code === art)).map(r => r.marca));
+  return { conosciute, soddisfatte: marche.size === 1 ? marche : new Set() };
+}
+
+/** In sincronizzazione: questa riga (articolo) ha una regola normale con passo-marca che si applicherebbe se la marca fosse soddisfatta?
+ *  Valuta la regola «ottimisticamente» (tutte le marche soddisfatte): serve solo a non interrogare BC per le righe che non ne hanno bisogno. */
+export function richiedeFornitori(descrizione: string, articolo: string, regoleArticolo: Regola[], gruppi: Gruppi, regoleForn: RegolaForn[]): boolean {
+  const { conosciute } = contestoMarche([], articolo, regoleForn);
+  if (conosciute.size === 0) return false;
+  return (calcola(descrizione, articolo, regoleArticolo, gruppi, { conosciute, soddisfatte: conosciute }).marcheUsate?.length ?? 0) > 0;
+}
+
+/** Prezzo di una riga: regole normali (con passi-marca) + regole per fornitore, senza doppia somma. Unico punto usato da fatturazione e da «Prezzi in prova». */
+export function calcolaRiga(descrizione: string, articolo: string, fornitori: string, regoleArticolo: Regola[], gruppi: Gruppi, regoleForn: RegolaForn[]): Calcolo {
+  const trovati = elencoFornitori(fornitori);
+  const base = calcola(descrizione, articolo, regoleArticolo, gruppi, contestoMarche(trovati, articolo, regoleForn));
+  return unisci(base, calcolaForn(descrizione, articolo, trovati, regoleForn, base.marcheUsate));
+}

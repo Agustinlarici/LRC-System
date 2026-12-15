@@ -5,8 +5,8 @@
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
-import { calcola, indicizza, normalizza, type Gruppi, type Passo, type Regola as RegolaFatt } from '../fatturazione/regole-base.js';
-import { calcolaForn, elencoFornitori, unisci, type RegolaForn } from '../fatturazione/regole-forn.js';
+import { indicizza, normalizza, type Gruppi, type Passo, type Regola as RegolaFatt } from '../fatturazione/regole-base.js';
+import { calcolaRiga, type RegolaForn } from '../fatturazione/regole-forn.js';
 import { componentiCommesse } from './ordini-regole.js';
 import { calcolaPrezzoNuovo, confrontaPrezzi, type RegolaPrezzo, type RegolaPrezzoInput, type StatoConfronto } from './prezzi-base.js';
 
@@ -112,7 +112,7 @@ export async function confrontoPrezzi(f: FiltroConfronto): Promise<{ riepilogo: 
 
   const out: RigaConfronto[] = righeDb.map(r => {
     const q = Number(r.quantity);
-    const att = unisci(calcola(r.descrizione, r.article_code, perArticolo(r.article_code), gruppi), calcolaForn(r.descrizione, r.article_code, elencoFornitori(r.fornitori), forn));
+    const att = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), gruppi, forn);
     const nuovo = calcolaPrezzoNuovo(r.article_code, perCommessa.get(r.commessa)?.componenti ?? [], regoleNuove);
     return {
       shipment_id: r.shipment_id, line_no: r.line_no, shipment_date: r.shipment_date, commessa: r.commessa, article_code: r.article_code, quantity: q,
