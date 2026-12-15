@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { keyMatches, toCsv, BOM_COLUMNS, EVENTI_COLUMNS } from '../routes.js';
+import { describe, it, expect, afterEach } from 'vitest';
+import { keyMatches, toCsv, BOM_COLUMNS, EVENTI_COLUMNS, powerbiRoutes } from '../routes.js';
 
 describe('keyMatches', () => {
   it('accetta solo la chiave esatta', () => {
@@ -33,5 +33,23 @@ describe('toCsv', () => {
   it('mette tra virgolette virgole, virgolette e a capo', () => {
     const csv = toCsv(BOM_COLUMNS, [{ Descrizione: 'Pannello, "DX"\nnuovo' }]);
     expect(csv).toContain('"Pannello, ""DX""\nnuovo"');
+  });
+});
+
+describe('/ultima-fase.csv: accesso', () => {
+  const chiaveOriginale = process.env.POWERBI_API_KEY;
+  afterEach(() => {
+    if (chiaveOriginale === undefined) delete process.env.POWERBI_API_KEY; else process.env.POWERBI_API_KEY = chiaveOriginale;
+  });
+
+  it('spento (503) senza POWERBI_API_KEY', async () => {
+    delete process.env.POWERBI_API_KEY;
+    expect((await powerbiRoutes.request('/ultima-fase.csv', { headers: { 'x-api-key': 'x' } })).status).toBe(503);
+  });
+
+  it('rifiuta chiave assente o sbagliata (401), prima di toccare il DB', async () => {
+    process.env.POWERBI_API_KEY = 'segreto-di-prova';
+    expect((await powerbiRoutes.request('/ultima-fase.csv')).status).toBe(401);
+    expect((await powerbiRoutes.request('/ultima-fase.csv', { headers: { 'x-api-key': 'sbagliata' } })).status).toBe(401);
   });
 });
