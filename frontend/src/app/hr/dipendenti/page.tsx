@@ -120,6 +120,7 @@ export default function DipendentiPage() {
   const [fMatricola, setFMatricola] = useState('');
   const [fMansione, setFMansione] = useState<string[]>([]);
   const [fResp, setFResp] = useState<string[]>([]);
+  const [fManager, setFManager] = useState<string[]>([]);
   const [fSesso, setFSesso] = useState<string[]>([]);
   const [fCategoria, setFCategoria] = useState<string[]>([]);
   const [fNazionalita, setFNazionalita] = useState<string[]>([]);
@@ -269,12 +270,12 @@ export default function DipendentiPage() {
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
   const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv, fGruppo, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
-  const hasFilters = !!(fNominativo || fMatricola || fMansione.length || fResp.length || fSesso.length || fCategoria.length
+  const hasFilters = !!(fNominativo || fMatricola || fMansione.length || fResp.length || fManager.length || fSesso.length || fCategoria.length
     || fNazionalita.length || fTipoNaz.length || fLivello.length || fTipoContratto.length || funzioneFilter.length || repartoFilter.length || plantFilter.length
     || societaFilter.length || tagFilter.length || inProvaFilter || avvisoFilter || !(statoFilter.length === 1 && statoFilter[0] === 'attivo')
     || extraCount > 0);
   function resetFilters() {
-    setFNominativo(''); setFMatricola(''); setFMansione([]); setFResp([]);
+    setFNominativo(''); setFMatricola(''); setFMansione([]); setFResp([]); setFManager([]);
     setFSesso([]); setFCategoria([]); setFNazionalita([]); setFTipoNaz([]); setFLivello([]); setFTipoContratto([]);
     setFunzioneFilter([]); setRepartoFilter([]); setPlantFilter([]); setSocietaFilter([]);
     setTagFilter([]); setInProvaFilter(''); setAvvisoFilter(''); setStatoFilter(['attivo']);
@@ -284,7 +285,7 @@ export default function DipendentiPage() {
   // `skip` esclude un filtro dal confronto: serve a calcolare le opzioni di quel menu
   // in base a tutti gli ALTRI filtri attivi.
   type FilterKey = 'sesso' | 'categoria' | 'societa' | 'nazionalita' | 'tipoNaz' | 'funzione' | 'reparto' | 'plant'
-    | 'mansione' | 'livello' | 'resp' | 'tipoContratto' | 'tag' | 'inProva' | 'avviso' | 'stato' | 'prov' | 'gruppo';
+    | 'mansione' | 'livello' | 'resp' | 'manager' | 'tipoContratto' | 'tag' | 'inProva' | 'avviso' | 'stato' | 'prov' | 'gruppo';
   const matches = (e: HrEmployee, skip?: FilterKey) => {
     const has = (v: string | null | undefined, q: string) => !q.trim() || (v ?? '').toLowerCase().includes(q.trim().toLowerCase());
     // Filtro a scelta multipla: lista vuota = nessun filtro, altrimenti il valore deve essere tra quelli scelti
@@ -307,6 +308,7 @@ export default function DipendentiPage() {
       && inRange(e.data_cessazione, fCessazioneDa, fCessazioneA)
       && (skip === 'mansione' || sel(fMansione, e.mansione))
       && (skip === 'resp' || sel(fResp, e.capo_nome))
+      && (skip === 'manager' || sel(fManager, e.manager_nome))
       && (skip === 'nazionalita' || sel(fNazionalita, e.nazionalita))
       && (skip === 'tipoNaz' || sel(fTipoNaz, e.tipo_nazionalita))
       && (skip === 'livello' || sel(fLivello, e.livello))
@@ -340,6 +342,7 @@ export default function DipendentiPage() {
   const mansioni = distinctOf(pool('mansione'), e => e.mansione, fMansione);
   const livelli = distinctOf(pool('livello'), e => e.livello, fLivello);
   const responsabili = distinctOf(pool('resp'), e => e.capo_nome, fResp);
+  const manager = distinctOf(pool('manager'), e => e.manager_nome, fManager);
   const tipiContratto = distinctOf(pool('tipoContratto'), e => e.tipo_contratto, fTipoContratto);
   const sessoDisponibili = new Set(pool('sesso').map(e => e.sesso));
   const societaDisponibili = new Set(pool('societa').map(e => e.contract_company_id));
@@ -1025,6 +1028,7 @@ export default function DipendentiPage() {
           <MultiSelectDropdown options={plantsShown.map(p => ({ value: String(p.id), label: p.name }))} selected={plantFilter} onChange={setPlantFilter} allLabel="Plant" className={`w-full min-w-0 ${hl(plantFilter)}`} />
           <MultiSelectDropdown options={mansioni.map(v => ({ value: v, label: v }))} selected={fMansione} onChange={setFMansione} allLabel="Mansione" className={`w-full min-w-0 ${hl(fMansione)}`} />
           <MultiSelectDropdown options={livelli.map(v => ({ value: v, label: v }))} selected={fLivello} onChange={setFLivello} allLabel="Livello" className={`w-full min-w-0 ${hl(fLivello)}`} />
+          <MultiSelectDropdown options={manager.map(v => ({ value: v, label: v }))} selected={fManager} onChange={setFManager} allLabel="Manager" className={`w-full min-w-0 ${hl(fManager)}`} />
           <MultiSelectDropdown options={responsabili.map(v => ({ value: v, label: v }))} selected={fResp} onChange={setFResp} allLabel="Responsabile" className={`w-full min-w-0 ${hl(fResp)}`} />
           <MultiSelectDropdown options={tipiContratto.map(v => ({ value: v, label: v }))} selected={fTipoContratto} onChange={setFTipoContratto} allLabel="Tipo contratto" className={`w-full min-w-0 ${hl(fTipoContratto)}`} />
           <MultiSelectDropdown options={tagsShown.map(t => ({ value: String(t.id), label: t.name }))} selected={tagFilter} onChange={setTagFilter} allLabel="Etichetta" className={`w-full min-w-0 ${hl(tagFilter)}`} />
