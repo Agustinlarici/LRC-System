@@ -8,6 +8,7 @@ import { cellaOpzione } from './matrice.js';
 import { associazioniApprovate } from './associazioni.js';
 import { collapse } from './text.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO } from './ordini-stato.js';
+import { righeOrdini } from './ordini-sorgente.js';
 import { applicaRegole, statoCommessa, type ArticoloOrdine, type ComponenteCatalogo, type Regola, type RegolaInput, type RisultatoComponente, type StatoCommessa } from './ordini-motore.js';
 import { leggiGruppi } from './valori.js';
 import type { Canonico } from './types.js';
@@ -76,11 +77,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
       FROM ferrari_file
       WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO')
       ORDER BY ltrim(commessa, '0'), caricato_at DESC`,
-    db<{ chiave: string; codice: string; testo: string }[]>`
-      SELECT ltrim(commessa, '0') AS chiave, codice_articolo AS codice,
-             concat_ws(' ', descrizione, descrizione_estesa) AS testo
-      FROM prod_order_unified
-      WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND codice_articolo <> ''`,
+    righeOrdini(chiavi),
     db<ComponenteCatalogo[]>`
       SELECT modello, codice_articolo AS codice, nome FROM ferrari_catalogo_componente WHERE stato = 'approvata'`,
     leggiGruppi(),
