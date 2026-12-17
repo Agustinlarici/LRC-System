@@ -549,7 +549,7 @@ export interface DatiContratto {
 // Scrive la correzione a mano di un contratto (con eventi della timeline). Usata dalla modifica dalla scheda
 // e dall'allineamento con la data di cessazione della scheda.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function scriviCorrezioneContratto(tx: any, id: number, b: DatiContratto, user: { id: number | null; display_name: string }, today: string, senzaEventi = false) {
+async function scriviCorrezioneContratto(tx: any, id: number, b: DatiContratto, user: { id: number | null; display_name: string }, today: string, senzaEventi = false, registraModifica = false) {
   const fine = b.data_fine || null;
   const [old] = await tx<{ employee_id: number; data_inizio: string; data_fine: string | null; orig_inizio: string | null; modificato: boolean }[]>`
     SELECT employee_id, data_inizio::text AS data_inizio, data_fine::text AS data_fine, orig_inizio::text AS orig_inizio, modificato
@@ -586,6 +586,21 @@ async function scriviCorrezioneContratto(tx: any, id: number, b: DatiContratto, 
         WHERE NOT EXISTS (SELECT 1 FROM hr_employee_event WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${fine}::date)`;
     }
   }
+  // Correzione fatta a mano dalla scheda: una riga nella cronologia per ogni data cambiata (da → a), con l'ora in cui è stata fatta.
+  // (Gli eventi «Assunzione» del contratto si aggiornano sul posto e non mostrano quando.) Non per l'allineamento automatico:
+  // lì la modifica della data di cessazione è già registrata dalla scheda.
+  if (registraModifica && !senzaEventi) {
+    const dataIt = (v: string | null) => (v ? v.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1') : '—');
+    const cambi = [
+      { label: 'Inizio contratto', da: old.data_inizio, a: b.data_inizio },
+      { label: 'Fine contratto', da: old.data_fine, a: fine },
+    ].filter(c => c.da !== c.a);
+    for (const c of cambi) {
+      await tx`
+        INSERT INTO hr_employee_event (employee_id, event_type, event_date, from_value, to_value, note, created_by_user_id, created_by_name)
+        VALUES (${old.employee_id}, 'altro'::hr_event_type, ${today}::date, ${dataIt(c.da)}, ${dataIt(c.a)}, ${`Modifica: ${c.label}`}, ${user.id}, ${user.display_name})`;
+    }
+  }
   return { employee_id: old.employee_id, prima: { inizio: old.data_inizio, fine: old.data_fine } };
 }
 
@@ -604,7 +619,7 @@ hrContractRoutes.patch('/:id', requireManage('hr'), async (c) => {
       WHERE employee_id = (SELECT employee_id FROM hr_employee_contract WHERE id = ${id})
       ORDER BY data_inizio DESC, id DESC LIMIT 1`)[0]?.id;
     const eraUltimo = (await ultimoId()) === id;
-    const r = await scriviCorrezioneContratto(tx, id, b, user, today);
+    const r = await scriviCorrezioneContratto(tx, id, b, user, today, false, true);
     // La scheda segue solo se questo contratto era o è diventato l'ultimo (correggerne uno vecchio non la cambia)
     if (eraUltimo || (await ultimoId()) === id) await allineaSchedaAlContratto(tx, r.employee_id, user, today);
     return r;
