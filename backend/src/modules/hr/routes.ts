@@ -1023,7 +1023,8 @@ hrRoutes.get('/employees/:id/events', requireModuleAny('hr', 'hr_team'), async (
     SELECT id, employee_id, event_type, event_date, end_date, from_value, to_value, note, created_by_name, created_at
     FROM hr_employee_event
     WHERE employee_id = ${id}
-    ORDER BY event_date DESC, created_at DESC
+    -- Cronologia = ordine in cui gli eventi sono stati registrati (la data mostrata è quella dell'evento, non per forza l'ultima)
+    ORDER BY created_at DESC, id DESC
   `;
   return c.json(rows);
 });
