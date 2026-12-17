@@ -131,15 +131,22 @@ export const elencoImport = () => db<ImportSop[]>`
 export interface ChiaveDifferenza { commessa: string; colonna: string; sop: string; vm: string }
 const chiaveDifferenza = (d: ChiaveDifferenza) => [d.commessa, d.colonna, d.sop, d.vm].join('\u0000');
 
-async function leggiViste(): Promise<Map<string, { da: string | null; at: string }>> {
-  const righe = await db<{ commessa: string; colonna: string; sop: string; vm: string; visto_da: string | null; visto_at: Date }[]>`
-    SELECT commessa, colonna, sop, vm, visto_da, visto_at FROM ordini_sop_visto`;
-  return new Map(righe.map(r => [chiaveDifferenza(r), { da: r.visto_da, at: r.visto_at.toISOString() }]));
+export const MAX_NOTA = 500;
+interface Visto { da: string | null; at: string; nota: string | null }
+
+async function leggiViste(): Promise<Map<string, Visto>> {
+  const righe = await db<{ commessa: string; colonna: string; sop: string; vm: string; visto_da: string | null; visto_at: Date; nota: string | null }[]>`
+    SELECT commessa, colonna, sop, vm, visto_da, visto_at, nota FROM ordini_sop_visto`;
+  return new Map(righe.map(r => [chiaveDifferenza(r), { da: r.visto_da, at: r.visto_at.toISOString(), nota: r.nota }]));
 }
 
-/** Segna come viste (o torna «da vedere») le differenze indicate. Ritorna quante ne ha cambiate. */
-export async function segnaViste(user: Utente, differenze: ChiaveDifferenza[], viste: boolean): Promise<number> {
+/**
+ * Segna come viste (o torna «da vedere») le differenze indicate. Ritorna quante ne ha cambiate.
+ * `nota` (cosa e' successo): se c'e' si salva (anche su una differenza gia' vista, cosi' si corregge); vuota = si toglie; senza `nota` (undefined) quella esistente resta.
+ */
+export async function segnaViste(user: Utente, differenze: ChiaveDifferenza[], viste: boolean, nota?: string): Promise<number> {
   if (differenze.length === 0) return 0;
+  const testo = nota === undefined ? undefined : nota.trim().slice(0, MAX_NOTA) || null;
   const unici = [...new Map(differenze.map(d => [chiaveDifferenza(d), d])).values()];
   return db.begin(async raw => {
     const tx = raw as unknown as typeof db;
@@ -148,16 +155,21 @@ export async function segnaViste(user: Utente, differenze: ChiaveDifferenza[], v
       const blocco = unici.slice(i, i + 500);
       const arr = (k: keyof ChiaveDifferenza) => blocco.map(d => d[k]);
       const r = viste
-        ? await tx`
-            INSERT INTO ordini_sop_visto (commessa, colonna, sop, vm, visto_da)
-            SELECT t.c, t.col, t.s, t.v, ${user.username} FROM unnest(${arr('commessa')}::text[], ${arr('colonna')}::text[], ${arr('sop')}::text[], ${arr('vm')}::text[]) AS t(c, col, s, v)
-            ON CONFLICT DO NOTHING RETURNING 1`
+        ? testo === undefined
+          ? await tx`
+              INSERT INTO ordini_sop_visto (commessa, colonna, sop, vm, visto_da)
+              SELECT t.c, t.col, t.s, t.v, ${user.username} FROM unnest(${arr('commessa')}::text[], ${arr('colonna')}::text[], ${arr('sop')}::text[], ${arr('vm')}::text[]) AS t(c, col, s, v)
+              ON CONFLICT DO NOTHING RETURNING 1`
+          : await tx`
+              INSERT INTO ordini_sop_visto (commessa, colonna, sop, vm, visto_da, nota)
+              SELECT t.c, t.col, t.s, t.v, ${user.username}, ${testo} FROM unnest(${arr('commessa')}::text[], ${arr('colonna')}::text[], ${arr('sop')}::text[], ${arr('vm')}::text[]) AS t(c, col, s, v)
+              ON CONFLICT (commessa, colonna, sop, vm) DO UPDATE SET nota = EXCLUDED.nota RETURNING 1`
         : await tx`
             DELETE FROM ordini_sop_visto v USING unnest(${arr('commessa')}::text[], ${arr('colonna')}::text[], ${arr('sop')}::text[], ${arr('vm')}::text[]) AS t(c, col, s, vv)
             WHERE v.commessa = t.c AND v.colonna = t.col AND v.sop = t.s AND v.vm = t.vv RETURNING 1`;
       n += r.length;
     }
-    if (n > 0) await audit(tx, user, viste ? 'ordini_sop.viste' : 'ordini_sop.da_rivedere', 'ordini_sop', null, { differenze: n });
+    if (n > 0) await audit(tx, user, viste ? 'ordini_sop.viste' : 'ordini_sop.da_rivedere', 'ordini_sop', null, { differenze: n, con_nota: !!testo });
     return n;
   });
 }

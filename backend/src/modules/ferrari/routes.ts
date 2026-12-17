@@ -196,8 +196,9 @@ ferrariRoutes.post('/ordini-sop/viste', requireManage(VISTA), async (c) => {
   const b = await parseBody(c, z.object({
     viste: z.boolean(),
     differenze: z.array(z.object({ commessa: z.string().max(40), colonna: z.string().max(60), sop: z.string().max(500), vm: z.string().max(1000) })).min(1).max(5000),
+    nota: z.string().max(ordiniSop.MAX_NOTA).optional(),
   }));
-  return c.json({ cambiate: await ordiniSop.segnaViste(utente(c), b.differenze, b.viste) });
+  return c.json({ cambiate: await ordiniSop.segnaViste(utente(c), b.differenze, b.viste, b.nota) });
 });
 ferrariRoutes.get('/ordini-sop/regole', requireModule(VISTA), async (c) => c.json({ regole: await ordiniSop.leggiRegoleColonne() }));
 ferrariRoutes.put('/ordini-sop/regole', requireManage(VISTA), async (c) => {
