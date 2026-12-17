@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import jwt from 'jsonwebtoken';
 import * as XLSX from 'xlsx';
+import { REGOLE_SUGGERITE } from '../sop-base.js';
 
 const URL = process.env.FERRARI_TEST_DATABASE_URL;
 
@@ -85,13 +86,28 @@ describe.skipIf(!URL)('Ordini produzione — controllo SOP', () => {
     expect(c3.differenze[0]!.visto).toBeUndefined();
   });
 
-  it('suggerisce le regole per le colonne che hanno il nome di un componente', async () => {
+  it('regole come nel vecchio SOP: sigle con valore base e colore; il valore base vale se la sigla manca', async () => {
+    await carica(xlsxSop([['COMMESSA', 'LIV', 'ALI', 'COL'], ['992001', 'ZZ11', 'PUR', 'ROSSO']]));
+    const r = [
+      { colonna: 'LIV', tipo: 'sigle', sigle: ['ZZ11', 'ZZ99'], base: '', unisci: '/' },
+      { colonna: 'ALI', tipo: 'sigle', sigle: ['ZZ98'], base: 'PUR', unisci: '/' },
+      { colonna: 'COL', tipo: 'colore', codici: ['ZZ12'], extra: 'EXTRACAMPIONARIO' },
+    ];
+    expect((await chiama('PUT', '/ordini-sop/regole', { token: admin, corpo: { regole: r } })).status).toBe(200);
+    const j = await (await chiama('GET', '/ordini-sop/confronto', { token: admin })).json() as { differenze: { colonna: string; sop: string; vm: string; tipo: string }[]; colonne: { colonna: string; ok: number }[] };
+    // LIV: la scheda ha ZZ11 → «ZZ11»; ALI: nessuna sigla → valore base «PUR»; COL: il valore di ZZ12 e' AS07, il SOP dice ROSSO
+    expect(j.colonne.filter(c => c.ok === 1).map(c => c.colonna).sort()).toEqual(['ALI', 'LIV']);
+    expect(j.differenze).toEqual([expect.objectContaining({ colonna: 'COL', sop: 'ROSSO', vm: 'AS07', tipo: 'diverso' })]);
+  });
+
+  it('«Aggiungi le regole suggerite»: quelle del vecchio SOP + una regola «componente» per le colonne che hanno il nome di un componente', async () => {
     await chiama('PUT', '/ordini-sop/regole', { token: admin, corpo: { regole: [] } });
     await carica(xlsxSop([['COMMESSA', 'Livrea prova', 'ALTRO'], ['992001', 'AS06', '']]));
     const r = await (await chiama('POST', '/ordini-sop/regole/suggerite', { token: admin })).json() as { aggiunte: number };
-    expect(r.aggiunte).toBe(1);
-    const l = await (await chiama('GET', '/ordini-sop/regole', { token: admin })).json() as { regole: { colonna: string; componente: string }[] };
-    expect(l.regole).toEqual([{ colonna: 'Livrea prova', tipo: 'componente', componente: 'Livrea prova', base: '' }]);
+    expect(r.aggiunte).toBe(REGOLE_SUGGERITE.length + 1);
+    const l = await (await chiama('GET', '/ordini-sop/regole', { token: admin })).json() as { regole: { colonna: string; tipo: string }[] };
+    expect(l.regole.find(x => x.colonna === 'ANT')).toMatchObject({ tipo: 'sigle', sigle: ['PACF'], base: 'PUR' });
+    expect(l.regole.find(x => x.colonna === 'Livrea prova')).toMatchObject({ tipo: 'componente', componente: 'Livrea prova' });
   });
 
   it('senza permesso: nessuna rotta; una colonna con due regole e\' rifiutata', async () => {

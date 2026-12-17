@@ -21,6 +21,8 @@ export interface ConfrontoSop {
 }
 
 export type RegolaSop =
+  | { colonna: string; tipo: 'sigle'; sigle: string[]; base: string; unisci: string }
+  | { colonna: string; tipo: 'colore'; codici: string[]; extra: string }
   | { colonna: string; tipo: 'componente'; componente: string; base: string }
   | { colonna: string; tipo: 'mercato'; mappa: Record<string, string> };
 
