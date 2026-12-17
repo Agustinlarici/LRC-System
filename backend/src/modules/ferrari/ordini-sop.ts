@@ -18,7 +18,8 @@ import type { Opzione } from './types.js';
 
 const MAX_IMPORT_CONSERVATI = 5;
 const MAX_DIFFERENZE = 20000;
-const BLOCCO = 200;
+// Ogni blocco rilegge gli ordini (la vista prod_order_unified si scorre tutta ogni volta): pochi blocchi grandi, non tanti piccoli
+const BLOCCO = 1000;
 const UNISCI = '/';
 
 // ─── Regole delle colonne ─────────────────────────────────────────────────────
@@ -180,11 +181,12 @@ export async function confrontoSop(importId?: number) {
   const viste = await leggiViste();
   let confrontate = 0, tutteOk = 0, conDifferenze = 0, senzaRegolaMercato = 0, vedute = 0;
   const serveOpzioni = regole.some(r => r.tipo !== 'componente');   // sigle, colore e mercato leggono le opzioni della scheda
+  const serveComponenti = regole.some(r => r.tipo === 'componente');   // il calcolo dei componenti (regole, ordini) pesa: solo se una regola lo usa
 
   for (let i = 0; i < righe.length; i += BLOCCO) {
     const blocco = righe.slice(i, i + BLOCCO);
     const chiavi = [...new Set(blocco.map(r => chiaveCommessa(r.commessa)).filter(Boolean))];
-    const calcolate = new Map((await componentiCommesse(blocco.map(r => r.commessa))).map(c => [chiaveCommessa(c.commessa), c]));
+    const calcolate = new Map((serveComponenti ? await componentiCommesse(blocco.map(r => r.commessa), undefined, BLOCCO) : []).map(c => [chiaveCommessa(c.commessa), c]));
     // la scheda (le opzioni per sigle/colore/mercato e il collegamento): la stessa che usano le regole, cioe' l'ultima valida della commessa
     const schede = new Map<string, SchedaCommessa>();
     if (regole.length > 0) {
@@ -199,13 +201,13 @@ export async function confrontoSop(importId?: number) {
       const k = chiaveCommessa(riga.commessa);
       const calc = calcolate.get(k);
       const scheda = schede.get(k);
-      if (!calc?.ha_scheda || !scheda) { nonCaricate.push(riga.commessa); continue; }
+      if (!scheda || (serveComponenti && !calc?.ha_scheda)) { nonCaricate.push(riga.commessa); continue; }
       confrontate++;
       const nuoveDiff: Differenza[] = [];
       for (const r of regole) {
         const sop = riga.valori[r.colonna] ?? '';
         let vm: string; let nota: 'senza_regola' | undefined; let esito: EsitoCella;
-        if (r.tipo === 'componente') { vm = valoreComponente(calc.componenti, r.componente, r.base); esito = confrontaCella(sop, vm); }
+        if (r.tipo === 'componente') { vm = valoreComponente(calc?.componenti ?? [], r.componente, r.base); esito = confrontaCella(sop, vm); }
         else {
           const v = ricava(scheda.opzioni, r);
           vm = v.valore; nota = v.nota;
