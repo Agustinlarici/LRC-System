@@ -6,7 +6,10 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
-import { confrontaCella, leggiSop, rigaConDati, ricava, SopError, type Differenza, type EsitoCella, type RigaSop, type StatoColonna } from './sop-base.js';
+import {
+  confrontaCella, confrontaColore, leggiSop, REGOLE_SUGGERITE, rigaConDati, ricava, SopError,
+  type Differenza, type EsitoCella, type RigaSop, type StatoColonna,
+} from './sop-base.js';
 import { componentiCommesse } from './ordini-regole.js';
 import { chiaveCommessa } from './ordini-stato.js';
 import { collapse } from './text.js';
@@ -22,6 +25,9 @@ const UNISCI = '/';
 
 const Nome = z.string().trim().min(1).max(60);
 export const RegolaColonnaSchema = z.discriminatedUnion('tipo', [
+  // come nel vecchio SOP: sigle della scheda (con valore base) e colore
+  z.object({ colonna: Nome, tipo: z.literal('sigle'), sigle: z.array(z.string().trim().min(1).max(60)).max(200), base: z.string().trim().max(40), unisci: z.string().max(3) }),
+  z.object({ colonna: Nome, tipo: z.literal('colore'), codici: z.array(z.string().trim().min(1).max(30)).max(40), extra: z.string().trim().max(40) }),
   z.object({ colonna: Nome, tipo: z.literal('componente'), componente: z.string().trim().min(1).max(80), base: z.string().trim().max(40) }),
   z.object({ colonna: Nome, tipo: z.literal('mercato'), mappa: z.record(z.string().max(60), z.string().max(60)) }),
 ]);
@@ -54,19 +60,23 @@ export async function salvaRegoleColonne(user: Utente, regole: RegolaColonna[]):
   return regole.length;
 }
 
-/** Una regola per ogni colonna del SOP che ha lo stesso nome di un componente del catalogo (approvato) e non ne ha ancora una. Ritorna quante. */
+/**
+ * Come nel vecchio SOP: le regole suggerite (ANT = PACF/PUR, CODINI = EXAB/EXAT...) per le colonne che non ne hanno una; poi, per le colonne ancora
+ * senza regola che hanno lo stesso nome di un componente del catalogo, la regola «componente». Ritorna quante.
+ */
 export async function aggiungiRegoleSuggerite(user: Utente): Promise<number> {
   const imp = (await elencoImport())[0];
-  if (!imp) return 0;
   const attuali = await leggiRegoleColonne();
   const usate = new Set(attuali.map(r => collapse(r.colonna)));
+  const nuove: RegolaColonna[] = REGOLE_SUGGERITE
+    .filter(r => !usate.has(collapse(r.colonna))).map(({ ordine: _o, ...r }) => r as RegolaColonna);
+  for (const r of nuove) usate.add(collapse(r.colonna));
   const nomi = await db<{ nome: string }[]>`SELECT DISTINCT nome FROM ferrari_catalogo_componente WHERE stato = 'approvata'`;
   const perNome = new Map(nomi.map(n => [collapse(n.nome), n.nome]));
-  const nuove: RegolaColonna[] = [];
-  for (const col of imp.colonne) {
+  for (const col of imp?.colonne ?? []) {
     const k = collapse(col);
     const comp = perNome.get(k);
-    if (comp && !usate.has(k)) nuove.push({ colonna: col, tipo: 'componente', componente: comp, base: '' });
+    if (comp && !usate.has(k)) { nuove.push({ colonna: col, tipo: 'componente', componente: comp, base: '' }); usate.add(k); }
   }
   if (nuove.length === 0) return 0;
   await salvaRegoleColonne(user, [...attuali, ...nuove]);
@@ -169,17 +179,17 @@ export async function confrontoSop(importId?: number) {
   const nonCaricate: string[] = [];
   const viste = await leggiViste();
   let confrontate = 0, tutteOk = 0, conDifferenze = 0, senzaRegolaMercato = 0, vedute = 0;
-  const serveMercato = regole.some(r => r.tipo === 'mercato');
+  const serveOpzioni = regole.some(r => r.tipo !== 'componente');   // sigle, colore e mercato leggono le opzioni della scheda
 
   for (let i = 0; i < righe.length; i += BLOCCO) {
     const blocco = righe.slice(i, i + BLOCCO);
     const chiavi = [...new Set(blocco.map(r => chiaveCommessa(r.commessa)).filter(Boolean))];
     const calcolate = new Map((await componentiCommesse(blocco.map(r => r.commessa))).map(c => [chiaveCommessa(c.commessa), c]));
-    // la scheda (per il mercato e per il collegamento): la stessa che usano le regole, cioe' l'ultima valida della commessa
+    // la scheda (le opzioni per sigle/colore/mercato e il collegamento): la stessa che usano le regole, cioe' l'ultima valida della commessa
     const schede = new Map<string, SchedaCommessa>();
     if (regole.length > 0) {
       const trovate = await db<{ id: number; chiave: string; opzioni: SchedaCommessa['opzioni'] | null }[]>`
-        SELECT DISTINCT ON (ltrim(commessa, '0')) id, ltrim(commessa, '0') AS chiave, ${serveMercato ? db`canonico->'opzioni'` : db`NULL::jsonb`} AS opzioni
+        SELECT DISTINCT ON (ltrim(commessa, '0')) id, ltrim(commessa, '0') AS chiave, ${serveOpzioni ? db`canonico->'opzioni'` : db`NULL::jsonb`} AS opzioni
         FROM ferrari_file
         WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO')
         ORDER BY ltrim(commessa, '0'), caricato_at DESC`;
@@ -194,10 +204,13 @@ export async function confrontoSop(importId?: number) {
       const nuoveDiff: Differenza[] = [];
       for (const r of regole) {
         const sop = riga.valori[r.colonna] ?? '';
-        let vm: string; let nota: 'senza_regola' | undefined;
-        if (r.tipo === 'componente') vm = valoreComponente(calc.componenti, r.componente, r.base);
-        else { const m = ricava(scheda.opzioni, { tipo: 'mercato', mappa: r.mappa }); vm = m.valore; nota = m.nota; }
-        const esito: EsitoCella = confrontaCella(sop, vm);
+        let vm: string; let nota: 'senza_regola' | undefined; let esito: EsitoCella;
+        if (r.tipo === 'componente') { vm = valoreComponente(calc.componenti, r.componente, r.base); esito = confrontaCella(sop, vm); }
+        else {
+          const v = ricava(scheda.opzioni, r);
+          vm = v.valore; nota = v.nota;
+          esito = r.tipo === 'colore' ? confrontaColore(sop, v.candidati ?? [], r.extra) : confrontaCella(sop, vm);
+        }
         colonne.get(r.colonna)![esito]++;
         if (nota === 'senza_regola') senzaRegolaMercato++;
         if (esito !== 'ok') nuoveDiff.push({ commessa: riga.commessa, file_id: scheda.file_id, colonna: r.colonna, sop, vm, tipo: esito, ...(nota ? { nota } : {}) });
