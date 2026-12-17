@@ -8,6 +8,7 @@ import { sopApi, TIPO_DIFFERENZA, type ChiaveDifferenza, type ConfrontoSop, type
 import { Errore } from '@/components/ferrari/Comuni';
 import { SopRegole } from '@/components/ordini-produzione/SopRegole';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
+import { NotaVistaDialog } from '@/components/ordini-produzione/NotaVistaDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
@@ -34,6 +35,8 @@ export default function OrdiniSopPage() {
   const [fCom, setFCom] = useState('');
   const [fStato, setFStato] = useState<'' | 'da_vedere' | 'viste'>('');
   const [limite, setLimite] = useState(PASSO);
+  // finestra della nota: quali differenze, cosa dice e cosa fa il bottone (segnare come viste o solo correggere la nota)
+  const [dialogo, setDialogo] = useState<{ ds: DifferenzaSop[]; titolo: string; messaggio?: string; iniziale: string; conferma: string } | null>(null);
 
   const confronta = useCallback(async () => {
     setCalcolo(true);
@@ -70,16 +73,16 @@ export default function OrdiniSopPage() {
   const chiave = (d: ChiaveDifferenza) => [d.commessa, d.colonna, d.sop, d.vm].join('\u0000');
 
   /** Segna come viste (o da vedere) delle differenze: prima sul server, poi nella lista che si vede. */
-  async function segna(ds: DifferenzaSop[], viste: boolean) {
+  async function segna(ds: DifferenzaSop[], viste: boolean, nota?: string) {
     if (ds.length === 0) return;
     setErrore(null);
     try {
-      for (let i = 0; i < ds.length; i += 2000) await sopApi.segnaViste(ds.slice(i, i + 2000).map(({ commessa, colonna, sop, vm }) => ({ commessa, colonna, sop, vm })), viste);
+      for (let i = 0; i < ds.length; i += 2000) await sopApi.segnaViste(ds.slice(i, i + 2000).map(({ commessa, colonna, sop, vm }) => ({ commessa, colonna, sop, vm })), viste, nota);
       const ora = new Date().toISOString();
       const toccate = new Set(ds.map(chiave));
       setConf(c => c && ({
         ...c,
-        differenze: c.differenze.map(d => (toccate.has(chiave(d)) ? { ...d, visto: viste ? { da: user?.display_name ?? user?.username ?? null, at: ora } : undefined } : d)),
+        differenze: c.differenze.map(d => (toccate.has(chiave(d)) ? { ...d, visto: viste ? { ...(d.visto ?? { da: user?.display_name ?? user?.username ?? null, at: ora }), nota: nota === undefined ? d.visto?.nota ?? null : nota || null } : undefined } : d)),
       }));
     } catch (e) { setErrore((e as Error).message); }
   }
@@ -90,7 +93,7 @@ export default function OrdiniSopPage() {
     const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     const diff = (d: DifferenzaSop) => ({ Commessa: d.commessa, Colonna: d.colonna, SOP: d.sop, VM: d.vm, Tipo: TIPO_DIFFERENZA[d.tipo], Nota: d.nota === 'senza_regola' ? 'MRKT senza regola' : '',
-      Visto: d.visto ? 'Sì' : 'No', 'Visto da': d.visto?.da ?? '' });
+      Visto: d.visto ? 'Sì' : 'No', 'Visto da': d.visto?.da ?? '', 'Nota della persona': d.visto?.nota ?? '' });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(differenze.map(diff)), 'Differenze');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(conf.colonne.map(c => ({ Colonna: c.colonna, Coincidono: c.ok, 'Valori diversi': c.diverso, 'Solo nel SOP': c.solo_sop, 'Solo nella VM': c.solo_vm }))), 'Per colonna');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(conf.non_caricate.map(c => ({ Commessa: c }))), 'Non caricate nella VM');
@@ -111,6 +114,10 @@ export default function OrdiniSopPage() {
             <p className="text-base font-semibold text-ink">Rilascia l&apos;Excel del SOP</p>
           </div>
         </div>
+      )}
+      {dialogo && (
+        <NotaVistaDialog titolo={dialogo.titolo} messaggio={dialogo.messaggio} iniziale={dialogo.iniziale} conferma={dialogo.conferma}
+          onAnnulla={() => setDialogo(null)} onConferma={nota => { const d = dialogo; setDialogo(null); void segna(d.ds, true, nota); }} />
       )}
       <PageHeader
         title="Ordini produzione"
@@ -208,7 +215,10 @@ export default function OrdiniSopPage() {
                 {(fCol || fTipo || fCom || fStato) && <button className="btn-secondary !py-1" onClick={() => { setFCol(''); setFTipo(''); setFCom(''); setFStato(''); }}>Azzera i filtri</button>}
                 {puoGestire && daSegnare.length > 0 && (
                   <button className="btn-secondary ml-auto !py-1"
-                    onClick={() => { if (daSegnare.length <= 20 || confirm(`${fStato === 'viste' ? 'Rimettere da vedere' : 'Segnare come viste'} ${num(daSegnare.length)} differenze?`)) void segna(daSegnare, fStato !== 'viste'); }}>
+                    onClick={() => {
+                      if (fStato !== 'viste') setDialogo({ ds: daSegnare, titolo: 'Segna come viste', messaggio: `${num(daSegnare.length)} differenze: la stessa nota vale per tutte.`, iniziale: '', conferma: `Segna come viste (${num(daSegnare.length)})` });
+                      else if (daSegnare.length <= 20 || confirm(`Rimettere da vedere ${num(daSegnare.length)} differenze?`)) void segna(daSegnare, false);
+                    }}>
                     {fStato === 'viste' ? `Rimetti da vedere (${num(daSegnare.length)})` : `Segna come viste (${num(daSegnare.length)})`}
                   </button>
                 )}
@@ -224,13 +234,19 @@ export default function OrdiniSopPage() {
                     <tbody className="divide-y divide-line">
                       {differenze.slice(0, limite).map((d, i) => (
                         <tr key={`${d.commessa}-${d.colonna}-${i}`} className={`hover:bg-stone-50 ${d.visto ? 'text-muted' : ''}`}>
-                          {puoGestire && <td className="px-4 py-2"><input type="checkbox" checked={!!d.visto} aria-label={`Differenza vista: commessa ${d.commessa}, ${d.colonna}`} onChange={e => void segna([d], e.target.checked)} /></td>}
+                          {puoGestire && <td className="px-4 py-2"><input type="checkbox" checked={!!d.visto} aria-label={`Differenza vista: commessa ${d.commessa}, ${d.colonna}`} onChange={e => { if (e.target.checked) setDialogo({ ds: [d], titolo: 'Segna come vista', messaggio: `Commessa ${d.commessa}, ${d.colonna}`, iniziale: '', conferma: 'Segna come vista' }); else void segna([d], false); }} /></td>}
                           <td className="px-4 py-2 font-semibold"><Link href={`/ferrari/${d.file_id}`} className="text-accent-ink hover:underline">{d.commessa}</Link></td>
                           <td className="px-4 py-2">{d.colonna}</td>
                           <td className="px-4 py-2 font-mono text-xs">{d.sop || '—'}</td>
                           <td className="px-4 py-2 font-mono text-xs">{d.vm || '—'}</td>
                           <td className="px-4 py-2"><StatusBadge tone={TONO[d.tipo]}>{TIPO_DIFFERENZA[d.tipo]}</StatusBadge>{d.nota === 'senza_regola' && <span className="ml-2 text-xs text-muted">MRKT senza traduzione</span>}
-                            {d.visto && <div className="mt-0.5 text-xs text-muted">Vista{d.visto.da ? ` da ${d.visto.da}` : ''} · {data(d.visto.at)}</div>}</td>
+                            {d.visto && (
+                              <div className="mt-0.5 text-xs text-muted">
+                                Vista{d.visto.da ? ` da ${d.visto.da}` : ''} · {data(d.visto.at)}
+                                {puoGestire && <button className="ml-2 text-accent-ink hover:underline" onClick={() => setDialogo({ ds: [d], titolo: d.visto?.nota ? 'Modifica la nota' : 'Aggiungi una nota', messaggio: `Commessa ${d.commessa}, ${d.colonna}`, iniziale: d.visto?.nota ?? '', conferma: 'Salva la nota' })}>{d.visto.nota ? 'Modifica nota' : 'Aggiungi nota'}</button>}
+                                {d.visto.nota && <p className="mt-0.5 whitespace-pre-wrap break-words text-ink-700">{d.visto.nota}</p>}
+                              </div>
+                            )}</td>
                         </tr>
                       ))}
                     </tbody>

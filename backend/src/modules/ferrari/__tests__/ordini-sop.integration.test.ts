@@ -86,6 +86,27 @@ describe.skipIf(!URL)('Ordini produzione — controllo SOP', () => {
     expect(c3.differenze[0]!.visto).toBeUndefined();
   });
 
+  it('una nota quando si segna come vista: si vede, si corregge, si toglie; senza nota quella esistente resta', async () => {
+    await carica(sop('AS06', 'EUROPA/GIAPPONE'));
+    await chiama('PUT', '/ordini-sop/regole', { token: admin, corpo: { regole } });
+    const leggi = async () => (await (await chiama('GET', '/ordini-sop/confronto', { token: admin })).json() as { differenze: { commessa: string; colonna: string; sop: string; vm: string; visto?: { nota: string | null; da: string } }[] }).differenze[0]!;
+    const d = await leggi();
+    const chiave = { commessa: d.commessa, colonna: d.colonna, sop: d.sop, vm: d.vm };
+    const viste = (corpo: object) => chiama('POST', '/ordini-sop/viste', { token: admin, corpo: { viste: true, differenze: [chiave], ...corpo } });
+    expect((await viste({ nota: '  SOP corretto a mano  ' })).status).toBe(200);
+    expect((await leggi()).visto).toMatchObject({ nota: 'SOP corretto a mano', da: 'Admin' });
+    await viste({});                                                    // senza nota: resta quella di prima
+    expect((await leggi()).visto?.nota).toBe('SOP corretto a mano');
+    await viste({ nota: 'Scheda aggiornata dal cliente' });            // correzione di una gia' vista
+    expect((await leggi()).visto?.nota).toBe('Scheda aggiornata dal cliente');
+    await viste({ nota: '   ' });                                       // nota vuota: si toglie
+    expect((await leggi()).visto?.nota).toBeNull();
+    expect((await viste({ nota: 'x'.repeat(501) })).status).toBe(400);   // troppo lunga
+    expect((await chiama('POST', '/ordini-sop/viste', { token: senza, corpo: { viste: true, differenze: [chiave], nota: 'no' } })).status).toBe(403);
+    await chiama('POST', '/ordini-sop/viste', { token: admin, corpo: { viste: false, differenze: [chiave] } });   // da rivedere: la nota se ne va con la «vista»
+    expect((await leggi()).visto).toBeUndefined();
+  });
+
   it('regole come nel vecchio SOP: sigle con valore base e colore; il valore base vale se la sigla manca', async () => {
     await carica(xlsxSop([['COMMESSA', 'LIV', 'ALI', 'COL'], ['992001', 'ZZ11', 'PUR', 'ROSSO']]));
     const r = [
