@@ -10,6 +10,7 @@ import { logger } from '../../lib/logger.js';
 import { avviaSync, sincronizzaGiaAvviata } from './sync.js';
 import { calcola, chiaveRegola, indicizza, normalizza, MAX_REGOLE, RegolaInputSchema, type Gruppi, type Passo, type Regola, type RegolaInput } from './regole-base.js';
 import { importaRegole } from './import-regole.js';
+import { valutaFatturato, type StatoFatturato } from './fatturato.js';
 import { calcolaRiga, MAX_REGOLE_FORN, RegolaFornInputSchema, type RegolaForn, type RegolaFornInput } from './regole-forn.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 
@@ -116,6 +117,66 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
              prezzo_str: calc.totale, totale_riga: arrotonda(calc.totale * quantity), regole: calc.applicate };
   });
   return c.json({ shipment_id: id, shipment_date: righe[0]!.shipment_date, customer_account: righe[0]!.customer_account, righe: out, totale_str: arrotonda(out.reduce((s, r) => s + r.totale_riga, 0)) });
+});
+
+// Tutte le righe di tutte le spedizioni in una tabella sola (stesse colonne del dettaglio) con il valore fatturato letto da BC e il confronto col totale STR.
+// Le regole si calcolano in codice, quindi si leggono fino a MAX_RIGHE_TABELLA righe del filtro e poi si pagina; `troncato` avvisa se ce ne sono di piu'.
+const MAX_RIGHE_TABELLA = 20000;
+interface RigaTabella extends RigaDb { fatt_importo: string | null; fatt_qta: string | null; fatt_n_sped: number | null }
+const StatoFattSchema = z.enum(['coincide', 'differisce', 'non_fatturato', 'parziale', 'non_letto']);
+fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
+  const parsed = z.object({ from: DataSchema.optional(), to: DataSchema.optional(), search: z.string().max(60).optional(),
+    articolo: z.string().max(60).optional(), testo: z.string().max(60).optional(), descart: z.string().max(60).optional(),
+    model: z.string().max(60).optional(), commessa: z.string().max(60).optional(), cliente: z.string().max(60).optional(),
+    stato: StatoFattSchema.optional(), senza_regola: z.enum(['1']).optional(),
+    limit: z.coerce.number().int().min(1).max(500).default(200), offset: z.coerce.number().int().min(0).default(0) }).safeParse(c.req.query());
+  if (!parsed.success) throw new HTTPException(400, { message: 'Filtri non validi' });
+  const q = parsed.data;
+  const like = (v: string) => '%' + v.replace(/[%_\\]/g, m => '\\' + m) + '%';
+  const righe = await db<RigaTabella[]>`
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa, fornitori,
+           fatt_importo::text, fatt_qta::text, fatt_n_sped
+    FROM fatt_riga
+    WHERE customer_account IN (SELECT conto FROM fatt_conto)
+      ${q.from ? db`AND shipment_date >= ${q.from}` : db``}
+      ${q.to ? db`AND shipment_date <= ${q.to}` : db``}
+      ${q.search ? db`AND shipment_id ILIKE ${like(q.search)}` : db``}
+      ${q.cliente ? db`AND customer_account = ${q.cliente}` : db``}
+      ${q.articolo ? db`AND article_code ILIKE ${like(q.articolo)}` : db``}
+      ${q.testo ? db`AND descrizione ILIKE ${like(q.testo)}` : db``}
+      ${q.descart ? db`AND descrizione_articolo ILIKE ${like(q.descart)}` : db``}
+      ${q.model ? db`AND lsa_model ILIKE ${like(q.model)}` : db``}
+      ${q.commessa ? db`AND commessa ILIKE ${like(q.commessa)}` : db``}
+    ORDER BY shipment_date DESC NULLS LAST, shipment_id DESC, line_no
+    LIMIT ${MAX_RIGHE_TABELLA + 1}`;
+  const troncato = righe.length > MAX_RIGHE_TABELLA;
+  const [regole, regoleForn] = await Promise.all([leggiRegole(), leggiRegoleForn()]);
+  const g = mappaGruppi(await leggiGruppi());
+  const perArticolo = indicizza(regole);
+  const num = (v: string | null) => (v == null ? null : Number(v));
+  const tutte = righe.slice(0, MAX_RIGHE_TABELLA).map(r => {
+    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn);
+    const quantity = Number(r.quantity);
+    const totale_riga = arrotonda(calc.totale * quantity);
+    const fatturato = valutaFatturato(quantity, totale_riga, { fatt_importo: num(r.fatt_importo), fatt_qta: num(r.fatt_qta), fatt_n_sped: r.fatt_n_sped });
+    return { shipment_id: r.shipment_id, shipment_date: r.shipment_date, customer_account: r.customer_account, line_no: r.line_no, article_code: r.article_code,
+             descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa, descrizione: r.descrizione, quantity,
+             regole: calc.applicate.map(a => ({ nome: a.nome, prezzo: a.prezzo })), prezzo_str: calc.totale, totale_riga, fatturato };
+  });
+  const filtrate = tutte.filter(r => (!q.stato || r.fatturato.stato === q.stato) && (!q.senza_regola || r.regole.length === 0));
+  const conta = (s: StatoFatturato) => filtrate.filter(r => r.fatturato.stato === s).length;
+  const confrontabili = filtrate.filter(r => r.fatturato.differenza != null);
+  const riepilogo = {
+    righe: filtrate.length, senza_regola: filtrate.filter(r => r.regole.length === 0).length,
+    totale_str: arrotonda(filtrate.reduce((s, r) => s + r.totale_riga, 0)),
+    coincide: conta('coincide'), differisce: conta('differisce'), non_fatturato: conta('non_fatturato'), parziale: conta('parziale'), non_letto: conta('non_letto'),
+    // Solo le righe confrontabili (unica spedizione e quantita' uguale): fatturato e STR dello stesso insieme di righe.
+    totale_fatturato_confrontabili: arrotonda(confrontabili.reduce((s, r) => s + (r.fatturato.importo ?? 0), 0)),
+    totale_str_confrontabili: arrotonda(confrontabili.reduce((s, r) => s + r.totale_riga, 0)),
+    differenza_confrontabili: arrotonda(confrontabili.reduce((s, r) => s + (r.fatturato.differenza ?? 0), 0)),
+    troncato,
+  };
+  return c.json({ riepilogo, righe: filtrate.slice(q.offset, q.offset + q.limit) });
 });
 
 // Prova di una descrizione, senza BC (per scrivere e controllare le regole).

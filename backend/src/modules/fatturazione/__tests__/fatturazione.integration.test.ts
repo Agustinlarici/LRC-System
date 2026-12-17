@@ -125,6 +125,42 @@ describe.skipIf(!URL)('Fatturazione — rotte', () => {
     expect(await (await chiama('GET', '/regole-fornitore', { token: admin })).json()).toHaveLength(1);
   });
 
+  it('tabella di tutte le righe: totale STR, fatturato letto da BC, confronto, filtri e paginazione', async () => {
+    expect((await chiama('GET', '/righe')).status).toBe(401);
+    expect((await chiama('GET', '/righe', { token: senzaPermessi })).status).toBe(403);
+    await semina(regola({ nome: 'ppe', prezzo: 10, passi: [passo(['PPE1'])] }));
+    await db`INSERT INTO fatt_riga (shipment_id, line_no, shipment_date, customer_account, article_code, quantity, order_no, descrizione, fatt_importo, fatt_qta, fatt_n_sped) VALUES
+      ('D3', 1, '2026-01-12', 'C1', 'ART1', 1, 'O3', 'PPE1', 99.5, 1, 1),
+      ('D3', 2, '2026-01-12', 'C1', 'ART1', 1, 'O3', 'PPE1', 10, 1, 2)`;
+    await db`UPDATE fatt_riga SET fatt_importo = 20, fatt_qta = 2, fatt_n_sped = 1 WHERE shipment_id = 'D1' AND line_no = 1`;   // 2 x 10 = 20: coincide
+    await db`UPDATE fatt_riga SET fatt_importo = 0, fatt_qta = 0, fatt_n_sped = 1 WHERE shipment_id = 'D1' AND line_no = 2`;   // non fatturata
+    const r = await (await chiama('GET', '/righe', { token: admin })).json() as {
+      riepilogo: Record<string, number | boolean>;
+      righe: { shipment_id: string; line_no: number; totale_riga: number; regole: { nome: string }[]; fatturato: { stato: string; importo: number | null; differenza: number | null } }[] };
+    expect(r.righe.map(x => `${x.shipment_id}/${x.line_no}`)).toEqual(['D3/1', 'D3/2', 'D1/1', 'D1/2']);       // solo il conto C1, dalla piu recente; D2 (conto C9) fuori
+    const per = (id: string) => r.righe.find(x => `${x.shipment_id}/${x.line_no}` === id)!;
+    expect(per('D1/1')).toMatchObject({ totale_riga: 20, fatturato: { stato: 'coincide', importo: 20, differenza: 0 } });
+    expect(per('D1/2')).toMatchObject({ regole: [], fatturato: { stato: 'non_fatturato', importo: null } });
+    expect(per('D3/1')).toMatchObject({ totale_riga: 10, fatturato: { stato: 'differisce', importo: 99.5, differenza: 89.5 } });
+    expect(per('D3/2').fatturato).toMatchObject({ stato: 'parziale', importo: 10, differenza: null });          // piu spedizioni sulla stessa riga d'ordine: non si confronta
+    expect(r.riepilogo).toMatchObject({ righe: 4, senza_regola: 1, coincide: 1, differisce: 1, non_fatturato: 1, parziale: 1, non_letto: 0,
+      totale_str: 40, totale_fatturato_confrontabili: 119.5, totale_str_confrontabili: 30, differenza_confrontabili: 89.5, troncato: false });
+    // filtri e paginazione: il riepilogo e' sempre dell'insieme filtrato, non della pagina
+    const solo = await (await chiama('GET', '/righe?stato=differisce', { token: admin })).json() as { riepilogo: { righe: number }; righe: unknown[] };
+    expect([solo.riepilogo.righe, solo.righe.length]).toEqual([1, 1]);
+    const senza = await (await chiama('GET', '/righe?senza_regola=1', { token: admin })).json() as { righe: { shipment_id: string; line_no: number }[] };
+    expect(senza.righe.map(x => `${x.shipment_id}/${x.line_no}`)).toEqual(['D1/2']);
+    const pag = await (await chiama('GET', '/righe?limit=1&offset=2', { token: admin })).json() as { riepilogo: { righe: number }; righe: { shipment_id: string }[] };
+    expect([pag.riepilogo.righe, pag.righe.map(x => x.shipment_id)]).toEqual([4, ['D1']]);
+    expect((await chiama('GET', '/righe?limit=9999', { token: admin })).status).toBe(400);
+    expect((await chiama('GET', '/righe?stato=boh', { token: admin })).status).toBe(400);
+  });
+
+  it('righe non lette da BC (colonne NULL) risultano «non_letto», non «non fatturato»', async () => {
+    const r = await (await chiama('GET', '/righe', { token: admin })).json() as { riepilogo: { non_letto: number; non_fatturato: number } };
+    expect([r.riepilogo.non_letto, r.riepilogo.non_fatturato]).toEqual([2, 0]);
+  });
+
   it('prova senza BC e stato della sincronizzazione', async () => {
     await semina(regola({ prezzo: 7 }));
     const p = (await (await chiama('POST', '/prova', { token: admin, corpo: { article_code: 'ART1', descrizione: 'x' } })).json()) as { totale: number };

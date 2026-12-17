@@ -3,7 +3,7 @@
 import { db } from '../../db/client.js';
 import { logger } from '../../lib/logger.js';
 import { getShipments } from '../edi/dynamics-client.js';
-import { getRigheDespachi, getFornitoriRiceventi } from './bc.js';
+import { getRigheDespachi, getFornitoriRiceventi, getFatturato, type Fatturato } from './bc.js';
 import { haMarca, richiedeFornitori, type RegolaForn } from './regole-forn.js';
 import { indicizza, normalizza, type Gruppi, type Passo, type Regola } from './regole-base.js';
 
@@ -63,12 +63,18 @@ export async function sincronizzaGiaAvviata(periodo?: { da?: string; a?: string 
       const forn = marche.length === 0 ? new Map<string, string[]>() : await getFornitoriRiceventi(
         righe.filter(r => r.commessa && (marche.some(m => haMarca(r.descrizione, m)) || richiedeFornitori(r.descrizione, r.article_code, regolePerArticolo(r.article_code), gruppi, regoleForn))).map(r => ({ article_code: r.article_code, commessa: r.commessa })),
         fornitoriCercati);
+      // Fatturato: se BC non risponde la sincronizzazione continua (i prezzi non dipendono da questo) e le righe restano «non lette» (NULL).
+      let fatt = new Map<string, Fatturato>();
+      try { fatt = await getFatturato(righe.map(r => ({ order_no: r.order_no, order_line_no: r.order_line_no }))); }
+      catch (e) { logger.warn(`[fatturazione] fatturato non letto da BC: ${e instanceof Error ? e.message : String(e)}`); }
       const dati = righe.flatMap(r => {
         const s = info.get(r.shipment_id);
+        const f = fatt.get(`${r.order_no}|${r.order_line_no}`);
         return s ? [{ shipment_id: r.shipment_id, line_no: r.line_no, shipment_date: s.shipment_date, customer_account: s.customer_account,
                       article_code: r.article_code, quantity: r.quantity, order_no: r.order_no, descrizione: r.descrizione,
                       descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa,
-                      fornitori: (forn.get(`${r.commessa}|${r.article_code}`) ?? []).join(',') }] : [];
+                      fornitori: (forn.get(`${r.commessa}|${r.article_code}`) ?? []).join(','),
+                      fatt_importo: f?.importo ?? null, fatt_qta: f?.qta ?? null, fatt_n_sped: f?.nSped ?? null }] : [];
       });
       await db.begin(async raw => {
         const tx = raw as unknown as typeof db;
