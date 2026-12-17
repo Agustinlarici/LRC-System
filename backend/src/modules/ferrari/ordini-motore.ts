@@ -133,6 +133,7 @@ export function applicaRegole(
     perComp.set(k, e);
   }
   const risultato = new Map<string, RisultatoComponente>();
+  const gruppoVoce = new Map<VoceComponente, string>();   // voci della stessa etichetta e della stessa lettura di scheda: varianti dello stesso valore
   for (const r of regole) {
     if (!r.attiva) continue;
     const rm = r.modello.toUpperCase();
@@ -152,11 +153,44 @@ export function applicaRegole(
         origine = 'default';
       }
       const rc = risultato.get(k) ?? { componente: e?.nome ?? nomeComp, codici: e ? [...e.codici] : [], voci: [] };
-      rc.voci.push({ etichetta: r.etichetta, scheda, nota: origine === 'default' ? [collapse(r.se_no!)] : nota, origine, regola: r.id, ...(datiIa.length ? { ia: datiIa } : {}) });
+      const voce: VoceComponente = { etichetta: r.etichetta, scheda, nota: origine === 'default' ? [collapse(r.se_no!)] : nota, origine, regola: r.id, ...(datiIa.length ? { ia: datiIa } : {}) };
+      rc.voci.push(voce);
+      if (r.scheda) gruppoVoce.set(voce, [collapse(r.etichetta), [...r.scheda.sigle.map(collapse)].sort().join(','), r.scheda.leggi, r.scheda.gruppo ?? '', r.scheda.finestra ?? ''].join('|'));
       risultato.set(k, rc);
     }
   }
+  for (const rc of risultato.values()) rc.voci = unisciVarianti(rc.voci, gruppoVoce);
   return [...risultato.values()].sort((a, b) => a.componente.localeCompare(b.componente));
+}
+
+const PRIORITA: Record<Origine, number> = { 'non coincide': 4, 'solo nota': 3, 'solo scheda': 2, default: 1, 'scheda+nota': 0 };
+
+/**
+ * Le regole con la stessa etichetta e la stessa lettura di scheda (es. PPE1 «solo», PPE1+CECM, PPE1+CECM+OPACO) sono varianti dello stesso valore:
+ * si confrontano come una riga sola. Se una variante coincide con la scheda la riga e' OK; se nessuna trova niente nella nota e' «solo scheda»
+ * (non e' un errore); «non coincide» solo se la nota dice qualcosa e nessuna variante coincide. La nota della riga e' l'insieme di quello che
+ * hanno letto le varianti.
+ */
+function unisciVarianti(voci: readonly VoceComponente[], gruppoVoce: ReadonlyMap<VoceComponente, string>): VoceComponente[] {
+  const gruppi = new Map<string, VoceComponente[]>();
+  for (const v of voci) { const g = gruppoVoce.get(v); if (g) gruppi.set(g, [...(gruppi.get(g) ?? []), v]); }
+  const fatti = new Set<string>();
+  const out: VoceComponente[] = [];
+  for (const v of voci) {
+    const g = gruppoVoce.get(v);
+    const membri = g ? gruppi.get(g)! : [];
+    if (!g || membri.length < 2) { out.push(v); continue; }
+    if (fatti.has(g)) continue;
+    fatti.add(g);
+    const buono = membri.find(m => m.origine === 'scheda+nota');
+    const base = buono ?? [...membri].sort((a, b) => PRIORITA[b.origine] - PRIORITA[a.origine])[0]!;
+    const conNota = membri.filter(m => m.origine !== 'default');   // il valore «se non lo trova» conta solo se nessuna variante ha letto qualcosa
+    const note = [...new Set((conNota.length > 0 ? conNota : membri).flatMap(m => m.nota))];
+    const schede = [...new Set(membri.flatMap(m => m.scheda))];
+    const ia = membri.find(m => m.ia)?.ia;
+    out.push({ ...base, scheda: buono ? buono.scheda : schede, nota: note, ...(ia ? { ia } : {}) });
+  }
+  return out;
 }
 
 export type StatoCommessa = 'solo_scheda' | 'ordini_arrivati' | 'ok' | 'attenzione';
