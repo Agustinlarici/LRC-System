@@ -28,6 +28,7 @@ import { aggiornaRegola, componentiCommesse, tabellaOrdini, creaRegola, elencoRe
 import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
 import { AssociazioneInputSchema, calcolaProposte, decidiAssociazione, eliminaAssociazione, elencoAssociazioni, salvaAssociazione } from './associazioni.js';
 import { esportaRegoleOrdini, importaRegoleOrdini } from './ordini-regole-excel.js';
+import * as ordiniSop from './ordini-sop.js';
 import { esportaCatalogoExcel, importaCatalogoExcel } from './catalogo-excel.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
@@ -179,6 +180,31 @@ ferrariRoutes.post('/regole-ordini/prova', requireModule(VISTA), async (c) => {
 // Tabella commesse × siglas: le colonne sono quelle delle regole attive (non dipendono dalla configurazione del programma «schede»).
 ferrariRoutes.get('/ordini-tabella', requireModule(VISTA), async (c) =>
   c.json(await tabellaOrdini(c.req.query('modello')?.slice(0, 30), c.req.query('q')?.slice(0, 100))));
+
+// Ordini produzione: controllo con il SOP (stesso funzionamento di /sop, con tabelle proprie e i componenti delle regole nuove).
+ferrariRoutes.get('/ordini-sop/importazioni', requireModule(VISTA), async (c) => c.json({ importazioni: await ordiniSop.elencoImport() }));
+ferrariRoutes.post('/ordini-sop/import', requireManage(VISTA), async (c) => {
+  const [f] = await leggiFile(c, 'file', 1);
+  if (!/\.(xls|xlsx)$/i.test(f!.name)) throw new HTTPException(400, { message: 'Estensione non consentita (solo .xls / .xlsx)' });
+  return c.json(await ordiniSop.importaSop(utente(c), f!.name, f!.buf));
+});
+ferrariRoutes.get('/ordini-sop/confronto', requireModule(VISTA), async (c) => {
+  const id = c.req.query('import');
+  return c.json(await ordiniSop.confrontoSop(id ? parseId(id) : undefined));
+});
+ferrariRoutes.post('/ordini-sop/viste', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({
+    viste: z.boolean(),
+    differenze: z.array(z.object({ commessa: z.string().max(40), colonna: z.string().max(60), sop: z.string().max(500), vm: z.string().max(1000) })).min(1).max(5000),
+  }));
+  return c.json({ cambiate: await ordiniSop.segnaViste(utente(c), b.differenze, b.viste) });
+});
+ferrariRoutes.get('/ordini-sop/regole', requireModule(VISTA), async (c) => c.json({ regole: await ordiniSop.leggiRegoleColonne() }));
+ferrariRoutes.put('/ordini-sop/regole', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ regole: z.array(ordiniSop.RegolaColonnaSchema).max(60) }));
+  return c.json({ salvate: await ordiniSop.salvaRegoleColonne(utente(c), b.regole) });
+});
+ferrariRoutes.post('/ordini-sop/regole/suggerite', requireManage(VISTA), async (c) => c.json({ aggiunte: await ordiniSop.aggiungiRegoleSuggerite(utente(c)) }));
 
 // Componenti di una o piu' commesse, letti dalla scheda e dalla nota ordine con le regole attive; serve anche per lo «Stato» delle commesse.
 ferrariRoutes.get('/ordini-componenti', requireModule(VISTA), async (c) => {

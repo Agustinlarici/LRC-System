@@ -10,6 +10,7 @@ const VOCI: { href: string; testo: string; permesso?: 'fatturazione' }[] = [
   { href: '/ordini-produzione/regole', testo: 'Regole' },
   { href: '/ordini-produzione/catalogo', testo: 'Catalogo componenti' },
   { href: '/ordini-produzione/associazioni', testo: 'Associazioni' },
+  { href: '/ordini-produzione/sop', testo: 'Controllo SOP' },
   // i prezzi si vedono solo con il permesso di Fatturazione (non basta quello delle schede)
   { href: '/ordini-produzione/prezzi', testo: 'Prezzi (prova)', permesso: 'fatturazione' },
 ];
