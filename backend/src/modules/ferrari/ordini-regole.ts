@@ -65,8 +65,8 @@ export interface ComponentiCommessa {
 }
 
 /** Componenti letti dalla scheda e dalla nota ordine, per commessa. `regole` si puo' passare (la «prova» usa una regola non ancora salvata). */
-export async function componentiCommesse(commesse: readonly string[], regole?: readonly Regola[]): Promise<ComponentiCommessa[]> {
-  const lista = [...new Set(commesse.map(x => x.trim()).filter(Boolean))].slice(0, MAX_COMMESSE_STATO);
+export async function componentiCommesse(commesse: readonly string[], regole?: readonly Regola[], max = MAX_COMMESSE_STATO): Promise<ComponentiCommessa[]> {
+  const lista = [...new Set(commesse.map(x => x.trim()).filter(Boolean))].slice(0, max);
   if (lista.length === 0) return [];
   const chiavi = [...new Set(lista.map(chiaveCommessa).filter(Boolean))];
   const associazioni = await associazioniApprovate();

@@ -9,15 +9,29 @@ function normChar(ch: string): string {
   return base ?? up;
 }
 
+const SOLO_ASCII = /^[\x00-\x7f]*$/;
+
 export function norm(text: string): string {
+  // solo ASCII: stesso risultato di prima (maiuscolo, spazi come ' ', stessa lunghezza) senza guardare un carattere alla volta
+  if (SOLO_ASCII.test(text)) return text.replace(/\s/g, ' ').toUpperCase();
   let out = '';
   for (const ch of text) out += normChar(ch);
   return out;
 }
 
+// «collapse» si chiama migliaia di volte sugli stessi testi (le sigle di ogni scheda per ogni regola, le descrizioni degli ordini):
+// il risultato dipende solo dal testo, quindi si ricorda. Limite di voci per non crescere senza fine.
+const MEMO = new Map<string, string>();
+const MEMO_MAX = 50_000;
+
 /** Normalizza e comprime gli spazi: serve per confronti di uguaglianza, non per gli offset. */
 export function collapse(text: string): string {
-  return norm(text).replace(/\s+/g, ' ').trim();
+  const noto = MEMO.get(text);
+  if (noto !== undefined) return noto;
+  const r = norm(text).replace(/\s+/g, ' ').trim();
+  if (MEMO.size >= MEMO_MAX) MEMO.clear();
+  MEMO.set(text, r);
+  return r;
 }
 
 export function escapeRegExp(s: string): string {

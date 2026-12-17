@@ -31,10 +31,25 @@ export function proponi(note: readonly NotaComponente[], sigle: ReadonlyMap<stri
   for (const e of perComp.values()) {
     const candidate = new Set<string>();
     for (const [m, s] of sigle) if (m === TUTTI_MODELLI || stessoModello(m, e.modello)) for (const x of s) candidate.add(x);
+    // Una sigla di una sola parola e' nel testo se e' una delle sue parole: si scorrono le parole di ogni testo una volta sola
+    // (invece di cercare ogni sigla in ogni testo). Le sigle di piu' parole («AB-C») si cercano come sequenza, come prima.
+    const singole = new Map<string, string[]>();
+    const multiple: { p: string; sigla: string }[] = [];
     for (const sigla of candidate) {
       const p = parole(sigla);
-      if (p.trim() === '') continue;
-      const n = e.testi.reduce((a, t) => a + (t.p.includes(p) ? t.n : 0), 0);
+      const w = p.trim();
+      if (w === '') continue;
+      if (!w.includes(' ')) singole.set(w, [...(singole.get(w) ?? []), sigla]);
+      else multiple.push({ p, sigla });
+    }
+    const conti = new Map<string, number>();
+    for (const t of e.testi) {
+      for (const w of new Set(t.p.split(' '))) {
+        for (const sigla of singole.get(w) ?? []) conti.set(sigla, (conti.get(sigla) ?? 0) + t.n);
+      }
+      for (const m of multiple) if (t.p.includes(m.p)) conti.set(m.sigla, (conti.get(m.sigla) ?? 0) + t.n);
+    }
+    for (const [sigla, n] of conti) {
       if (n >= SOGLIA_MIN_COMMESSE) out.push({ modello: e.modello, componente: e.componente, sigla: sigla.toUpperCase(), n_note: n, n_totale: e.tot });
     }
   }
