@@ -42,6 +42,36 @@ describe('motore ordini produzione', () => {
     // solo la nota nomina la sigla: resta un problema (cosa detta solo dalla nota)
     expect(applicaRegole([solo('presenza')], [], art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo nota');
   });
+  describe('varianti della stessa regola (stessa etichetta e stessa sigla di scheda): una riga sola', () => {
+    const solo = regola({ id: 1, nota: { passi: [{ cerca: ['PNTI'], finestra: null }], tutti: false } });                                  // la parola sola
+    const colore = regola({ id: 2, nota: { passi: [{ cerca: ['PNTI'], finestra: null }, { cerca: ['@COLORI'], finestra: null }], tutti: false } });   // parola + colore
+    const altra = regola({ id: 3, nota: { passi: [{ cerca: ['PNTI'], finestra: null }, { cerca: ['OPACO'], finestra: 20 }], tutti: false } });
+    const sch = (v: string) => [{ ...opz('AAA1', v) }];
+    it('se una variante coincide la riga e\' OK (e le altre non danno errore)', () => {
+      const r = applicaRegole([solo, colore, altra], sch('NERO'), art('X100 PNTI NERO'), cat, 'X100', gruppi);
+      expect(r[0]!.voci).toHaveLength(1);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['NERO'] });
+      expect(statoCommessa(1, r)).toEqual({ stato: 'ok', problemi: 0 });
+    });
+    it('se nessuna trova niente nella nota e\' «solo scheda», senza errore', () => {
+      const r = applicaRegole([solo, colore, altra], sch('NERO'), art('X100 ALTRO'), cat, 'X100', gruppi);
+      expect(r[0]!.voci).toHaveLength(1);
+      expect(r[0]!.voci[0]!.origine).toBe('solo scheda');
+      expect(statoCommessa(1, r).problemi).toBe(0);
+    });
+    it('se la nota dice altro e nessuna variante coincide e\' «non coincide», con quello che hanno letto le varianti', () => {
+      const r = applicaRegole([solo, colore, altra], sch('NERO'), art('X100 PNTI ROSSO'), cat, 'X100', gruppi);
+      expect(r[0]!.voci).toHaveLength(1);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'non coincide' });
+      expect(r[0]!.voci[0]!.nota.sort()).toEqual(['PNTI', 'ROSSO']);
+      expect(statoCommessa(1, r)).toEqual({ stato: 'attenzione', problemi: 1 });
+    });
+    it('etichetta o sigla diversa: restano righe separate', () => {
+      const x = regola({ id: 4, etichetta: 'Altro' });
+      const y = regola({ id: 5, scheda: { sigle: ['BBB2'], leggi: 'valore' } });
+      expect(applicaRegole([colore, x, y], [opz('AAA1', 'NERO'), opz('BBB2', 'NERO')], art('X100 PNTI NERO'), cat, 'X100', gruppi)[0]!.voci).toHaveLength(3);
+    });
+  });
   it('senza ordini lo stato e\' «solo scheda»', () => {
     expect(statoCommessa(0, [])).toEqual({ stato: 'solo_scheda', problemi: 0 });
     expect(statoCommessa(2, [])).toEqual({ stato: 'ordini_arrivati', problemi: 0 });   // ordini arrivati ma nessuna regola li ha confrontati: non e' «OK»
