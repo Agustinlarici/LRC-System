@@ -20,7 +20,7 @@ vi.mock('../../../db/client.js', () => {
 vi.mock('../../../lib/logger.js', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 import { applyEmployeeUpdate, cessaScaduti } from '../employee-update.js';
-import { buildPlan, contrattiOf, ostiDate, applyPlan, type Ctx, type Plan } from '../osti-sync.js';
+import { buildPlan, contrattiOf, ostiDate, applyPlan, pickBest, type Ctx, type Plan } from '../osti-sync.js';
 import { todayRome } from '../../../lib/date.js';
 import { registraContratto } from '../contracts.js';
 
@@ -339,5 +339,20 @@ describe('date', () => {
 
   it('todayRome: formato YYYY-MM-DD', () => {
     expect(todayRome()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('pickBest: quale riga Osti vale per la scheda', () => {
+  const inter = { dip_matricola: '5302', ditta: 'Adecco', dip_assunto: '15/12/2025', dip_licenziato: '18/12/2026' };
+  const str = { dip_matricola: '3556', ditta: 'STR', dip_assunto: '07/01/2027', dip_licenziato: '' };
+  it('un contratto futuro non scavalca quello vigente (anche nell\'ultimo giorno)', () => {
+    expect(pickBest([inter, str] as never, '2026-12-10').dip_matricola).toBe('5302');
+    expect(pickBest([str, inter] as never, '2026-12-18').dip_matricola).toBe('5302');
+  });
+  it('finito l\'interinale e iniziato lo STR, vale lo STR', () => {
+    expect(pickBest([inter, str] as never, '2027-01-07').dip_matricola).toBe('3556');
+  });
+  it('nessun vigente: resta il criterio di prima (senza cessazione passata, poi il più recente)', () => {
+    expect(pickBest([inter, str] as never, '2026-12-25').dip_matricola).toBe('3556');
   });
 });

@@ -117,11 +117,17 @@ export interface Plan {
   takeFrom: number[];                                         // schede a cui si toglie la matricola (stesso numero)
 }
 
-// Tra più righe Osti per la stessa persona vale quella in corso; a parità, l'assunzione più recente.
-function pickBest(rows: Row[], today: string): Row {
+// Tra più righe Osti per la stessa persona vale il contratto vigente oggi (già iniziato e non finito: l'ultimo
+// giorno conta ancora); un contratto futuro non scavalca quello in corso. Se nessuno è vigente: quello senza
+// cessazione passata, poi l'assunzione più recente.
+export function pickBest(rows: Row[], today: string): Row {
   const inCorso = (r: Row) => { const d = ostiDate(r.dip_licenziato); return !d || d > today; };
+  const vigente = (r: Row) => {
+    const i = ostiDate(r.dip_assunto), f = ostiDate(r.dip_licenziato);
+    return !!i && i <= today && (!f || f >= today);
+  };
   return [...rows].sort((a, b) =>
-    Number(inCorso(b)) - Number(inCorso(a)) || (ostiDate(b.dip_assunto) ?? '').localeCompare(ostiDate(a.dip_assunto) ?? ''))[0];
+    Number(vigente(b)) - Number(vigente(a)) || Number(inCorso(b)) - Number(inCorso(a)) || (ostiDate(b.dip_assunto) ?? '').localeCompare(ostiDate(a.dip_assunto) ?? ''))[0];
 }
 
 interface ContrattoOsti { matricola: string | null; qualifica: string | null; tipo: 'STR' | 'INTERINALE' | 'ESTERNO' | null; inizio: string; fine: string | null }
