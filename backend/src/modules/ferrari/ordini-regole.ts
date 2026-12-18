@@ -1,6 +1,7 @@
 // Ordini produzione: regole assegnate ai componenti e calcolo dei componenti di una commessa (scheda + nota ordine).
 // La logica di lettura e di confronto e' in ordini-motore.ts. Del testo degli ordini non esce mai niente: solo i valori letti dalle regole.
 
+import { iaPerSigla, sigleIgnorate } from './ordini-ia-ignorate.js';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
@@ -90,15 +91,9 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     FROM ferrari_ia_job j JOIN ferrari_ia_risultato r ON r.job_id = j.id
     WHERE j.file_id = ANY(${schede.map(s => Number(s.id))})
     ORDER BY j.file_id, r.creato_at DESC`;
+  const ignorate = new Set(await sigleIgnorate());
   const iaPerFile = new Map<number, Map<string, string[]>>();
-  for (const d of discr) {
-    const m = new Map<string, string[]>();
-    for (const x of d.discrepanze ?? []) {
-      const k = collapse(x.codice);
-      (m.get(k) ?? m.set(k, []).get(k)!).push(String(x.dettaglio ?? x.tipo).slice(0, 200));
-    }
-    iaPerFile.set(Number(d.file_id), m);
-  }
+  for (const d of discr) iaPerFile.set(Number(d.file_id), iaPerSigla(d.discrepanze, ignorate));
   const fileDi = new Map(schede.map(s => [s.chiave, Number(s.id)]));
   const perChiave = new Map<string, ArticoloOrdine[]>();
   for (const r of righe) (perChiave.get(r.chiave) ?? perChiave.set(r.chiave, []).get(r.chiave)!).push({ codice: r.codice, testo: r.testo });
