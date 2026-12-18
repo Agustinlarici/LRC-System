@@ -18,3 +18,10 @@ export const commesseApi = {
   /** Elimina la scheda per sempre (anche in «Programma produzione (schede)»). */
   elimina: (id: number) => api.delete<{ ok: true }>(`/api/ferrari/ordini-schede/${id}`),
 };
+
+/** Siglas per cui «IA ≠ lettura» non si segnala. */
+export const iaSigleApi = {
+  elenco: async () => (await api.get<{ sigle: string[] }>('/api/ferrari/ordini-ia-sigle')).sigle,
+  ignora: (sigla: string) => api.post<{ sigla: string }>('/api/ferrari/ordini-ia-sigle', { sigla }),
+  segui: (sigla: string) => api.delete<{ ok: true }>(`/api/ferrari/ordini-ia-sigle/${encodeURIComponent(sigla)}`),
+};

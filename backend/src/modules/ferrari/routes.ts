@@ -12,6 +12,7 @@ import {
 } from './service.js';
 
 import { applicaComponente, configurazioneSigle, decidiTutteDaDecidere, ereditaPerModello, importaElenco, impostaSigla, STATI_IMPOSTABILI } from './impostazioni.js';
+import { ignoraSigla, seguiSigla, sigleIgnorate } from './ordini-ia-ignorate.js';
 import { eliminaScheda } from './ordini-elimina.js';
 import { aggiungiDaSchede, rifiutaDescrizioni, salvaDescrizioni } from './descrizioni.js';
 import { creaModello, modelloErroreDi, togliModello } from './modelli.js';
@@ -183,6 +184,15 @@ ferrariRoutes.delete('/ordini-schede/:id', requireManage(VISTA), async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Scheda non valida' }, 400);
   await eliminaScheda(utente(c), id);
+  return c.json({ ok: true });
+});
+ferrariRoutes.get('/ordini-ia-sigle', requireModule(VISTA), async (c) => c.json({ sigle: await sigleIgnorate() }));
+ferrariRoutes.post('/ordini-ia-sigle', requireManage(VISTA), async (c) => {
+  const b = z.object({ sigla: z.string().max(200) }).parse(await c.req.json());
+  return c.json({ sigla: await ignoraSigla(utente(c), b.sigla) });
+});
+ferrariRoutes.delete('/ordini-ia-sigle/:sigla', requireManage(VISTA), async (c) => {
+  await seguiSigla(utente(c), decodeURIComponent(c.req.param('sigla') ?? ''));
   return c.json({ ok: true });
 });
 ferrariRoutes.get('/ordini-tabella', requireModule(VISTA), async (c) =>

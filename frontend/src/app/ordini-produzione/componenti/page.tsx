@@ -2,9 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useAuth } from '@/lib/auth';
 import { commesseApi, type TabellaCommesse } from '@/lib/ordini-produzione';
 import { ETICHETTA_ORIGINE, regoleApi, type ComponentiCommessa, type Origine } from '@/lib/ordini-regole';
 import { Errore } from '@/components/ferrari/Comuni';
+import { SigleIaIgnorate } from '@/components/ordini-produzione/SigleIaIgnorate';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -27,6 +29,7 @@ const FILTRI: { v: string; l: string; ok: (o: Origine) => boolean }[] = [
   { v: 'default', l: ETICHETTA_ORIGINE.default, ok: o => o === 'default' },
 ];
 function Contenuto() {
+  const puoGestire = useAuth().canManage('ferrari_schede');
   const cerca = useSearchParams();
   const [q, setQ] = useState(cerca.get('commessa') ?? '');
   const [filtro, setFiltro] = useState('tutti');
@@ -69,6 +72,7 @@ function Contenuto() {
         </select>
         <span className="text-sm text-muted">{righe.length} componenti</span>
       </div>
+      <SigleIaIgnorate puoGestire={puoGestire} onCambia={() => void carica(modello, q.trim())} />
       {!dati || righe.length === 0 ? (
         <div className="card"><EmptyState title={dati ? 'Nessun componente' : 'Carico…'} hint={dati ? 'Servono schede caricate, componenti approvati nel Catalogo e regole assegnate ai componenti (pagina Regole).' : undefined} /></div>
       ) : (
