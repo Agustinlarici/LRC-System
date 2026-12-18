@@ -16,3 +16,12 @@ export const commesseApi = {
     commesse.length === 0 ? {} as Record<string, number>
       : (await api.get<{ ordini: Record<string, number> }>(`/api/ferrari/ordini-stato?commesse=${encodeURIComponent(commesse.join(','))}`)).ordini,
 };
+
+export interface SchedaEsclusa { id: number; commessa: string | null; modello: string | null; filename: string; escluso_at: string; escluso_da: string | null; motivo: string | null }
+
+/** Schede escluse solo da «Ordini produzione» (lo stato della scheda non cambia). */
+export const escluseApi = {
+  elenco: async () => (await api.get<{ escluse: SchedaEsclusa[] }>('/api/ferrari/ordini-schede/escluse')).escluse,
+  escludi: (id: number, motivo: string) => api.post<{ ok: true }>(`/api/ferrari/ordini-schede/${id}/escludi`, { motivo }),
+  ripristina: (id: number) => api.post<{ ok: true }>(`/api/ferrari/ordini-schede/${id}/ripristina`),
+};

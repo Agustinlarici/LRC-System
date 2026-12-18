@@ -75,7 +75,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     db<{ id: number; chiave: string; canonico: Canonico }[]>`
       SELECT DISTINCT ON (ltrim(commessa, '0')) id, ltrim(commessa, '0') AS chiave, canonico - 'celle' AS canonico   -- senza le celle grezze: non servono e pesano
       FROM ferrari_file
-      WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO')
+      WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO') AND escluso_ordini_at IS NULL
       ORDER BY ltrim(commessa, '0'), caricato_at DESC`,
     righeOrdini(chiavi),
     db<ComponenteCatalogo[]>`
@@ -134,14 +134,14 @@ export function sigleDelleRegole(regole: readonly Regola[], modello: string): st
 export async function tabellaOrdini(modello?: string, q?: string): Promise<TabellaOrdini> {
   const modelli = await db<{ modello: string; schede: number }[]>`
     SELECT modello, count(*)::int AS schede FROM ferrari_file
-    WHERE stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND modello IS NOT NULL
+    WHERE stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND modello IS NOT NULL AND escluso_ordini_at IS NULL
     GROUP BY modello ORDER BY max(caricato_at) DESC`;
   const scelto = (modello?.trim().toUpperCase() || modelli[0]?.modello) ?? '';
   if (!scelto) return { modelli, modello: '', termini: [], righe: [] };
   const termini = sigleDelleRegole(await elencoRegole(), scelto);
   const schede = await db<{ id: number; canonico: Canonico }[]>`
     SELECT id, canonico - 'celle' AS canonico FROM ferrari_file
-    WHERE modello = ${scelto} AND stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND canonico IS NOT NULL
+    WHERE modello = ${scelto} AND stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND canonico IS NOT NULL AND escluso_ordini_at IS NULL
     ORDER BY caricato_at DESC, id DESC LIMIT 1000`;
   const cerca = q?.trim();
   const righe = (cerca ? schede.filter(s => (s.canonico.header.commessa ?? '').includes(cerca)) : schede).slice(0, 500).map(s => {

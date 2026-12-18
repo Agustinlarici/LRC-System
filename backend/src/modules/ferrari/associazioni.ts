@@ -50,7 +50,7 @@ export async function calcolaProposte(user: Utente): Promise<{ nuove: number; ag
   const sigleRighe = await db<{ modello: string; sigla: string }[]>`
     SELECT DISTINCT f.modello, upper(o->>'codice') AS sigla
     FROM ferrari_file f, jsonb_array_elements(f.canonico->'opzioni') o
-    WHERE f.canonico IS NOT NULL AND f.modello IS NOT NULL AND f.stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO') AND coalesce(o->>'codice', '') <> ''`;
+    WHERE f.canonico IS NOT NULL AND f.modello IS NOT NULL AND f.stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO') AND f.escluso_ordini_at IS NULL AND coalesce(o->>'codice', '') <> ''`;
   const sigle = new Map<string, Set<string>>();
   for (const s of sigleRighe) sigle.set(s.modello, (sigle.get(s.modello) ?? new Set<string>()).add(s.sigla));
   // Le note possono nominare sigle che la scheda caricata di questo modello non ha: si cercano anche tutte le sigle viste in qualsiasi scheda

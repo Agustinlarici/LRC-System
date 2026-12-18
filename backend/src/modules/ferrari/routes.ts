@@ -29,6 +29,7 @@ import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
 import { AssociazioneInputSchema, calcolaProposte, decidiAssociazione, eliminaAssociazione, elencoAssociazioni, salvaAssociazione } from './associazioni.js';
 import { esportaRegoleOrdini, importaRegoleOrdini } from './ordini-regole-excel.js';
 import * as ordiniSop from './ordini-sop.js';
+import { elencoEscluse, escludiScheda, MAX_MOTIVO, ripristinaScheda } from './ordini-escluse.js';
 import { esportaCatalogoExcel, importaCatalogoExcel } from './catalogo-excel.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
@@ -180,6 +181,15 @@ ferrariRoutes.post('/regole-ordini/prova', requireModule(VISTA), async (c) => {
 // Tabella commesse × siglas: le colonne sono quelle delle regole attive (non dipendono dalla configurazione del programma «schede»).
 ferrariRoutes.get('/ordini-tabella', requireModule(VISTA), async (c) =>
   c.json(await tabellaOrdini(c.req.query('modello')?.slice(0, 30), c.req.query('q')?.slice(0, 100))));
+
+// Schede escluse da «Ordini produzione» (solo dalla sezione nuova: lo stato della scheda non cambia). Si ripristinano.
+ferrariRoutes.get('/ordini-schede/escluse', requireModule(VISTA), async (c) => c.json({ escluse: await elencoEscluse() }));
+ferrariRoutes.post('/ordini-schede/:id/escludi', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ motivo: z.string().max(MAX_MOTIVO) }));
+  await escludiScheda(utente(c), parseId(c.req.param('id')), b.motivo);
+  return c.json({ ok: true });
+});
+ferrariRoutes.post('/ordini-schede/:id/ripristina', requireManage(VISTA), async (c) => { await ripristinaScheda(utente(c), parseId(c.req.param('id'))); return c.json({ ok: true }); });
 
 // Ordini produzione: controllo con il SOP (stesso funzionamento di /sop, con tabelle proprie e i componenti delle regole nuove).
 ferrariRoutes.get('/ordini-sop/importazioni', requireModule(VISTA), async (c) => c.json({ importazioni: await ordiniSop.elencoImport() }));

@@ -205,7 +205,7 @@ export async function confrontoSop(importId?: number) {
       const trovate = await db<{ id: number; chiave: string; opzioni: SchedaCommessa['opzioni'] | null }[]>`
         SELECT DISTINCT ON (ltrim(commessa, '0')) id, ltrim(commessa, '0') AS chiave, ${serveOpzioni ? db`canonico->'opzioni'` : db`NULL::jsonb`} AS opzioni
         FROM ferrari_file
-        WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO')
+        WHERE ltrim(commessa, '0') = ANY(${chiavi}) AND canonico IS NOT NULL AND stato NOT IN ('QUARANTENA', 'RIFIUTATO', 'SOSTITUITO') AND escluso_ordini_at IS NULL
         ORDER BY ltrim(commessa, '0'), caricato_at DESC`;
       for (const t of trovate) schede.set(t.chiave, { file_id: Number(t.id), opzioni: t.opzioni ?? [] });
     }

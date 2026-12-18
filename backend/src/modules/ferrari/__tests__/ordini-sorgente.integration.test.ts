@@ -7,7 +7,7 @@ describe.skipIf(!URL)('Ordini produzione — righe d\'ordine senza la vista', ()
   let db: typeof import('../../../db/client.js').db;
   let righeOrdini: typeof import('../ordini-sorgente.js').righeOrdini;
   const pulisci = async () => {
-    await db`DELETE FROM prod_order WHERE commessa LIKE '0993%'`;
+    await db`DELETE FROM prod_order WHERE commessa LIKE '0993%' OR commessa LIKE '993%'`;   // anche quella scritta senza zero iniziale
     await db`DELETE FROM edi_ferrari_delins WHERE commessa LIKE '0993%'`;
     await db`DELETE FROM prod_forecast_chiuso WHERE commessa LIKE '0993%'`;
   };
