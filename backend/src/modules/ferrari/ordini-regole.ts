@@ -63,10 +63,12 @@ export async function eliminaRegola(user: Utente, id: number): Promise<void> {
 export interface ComponentiCommessa {
   commessa: string; modello: string | null; ha_scheda: boolean; n_ordini: number;
   stato: StatoCommessa; problemi: number; componenti: RisultatoComponente[];
+  /** Righe d'ordine (codice + testo della nota): solo se richieste (`conArticoli`), per la pagina «Analisi in diretta». */
+  articoli?: ArticoloOrdine[];
 }
 
 /** Componenti letti dalla scheda e dalla nota ordine, per commessa. `regole` si puo' passare (la «prova» usa una regola non ancora salvata). */
-export async function componentiCommesse(commesse: readonly string[], regole?: readonly Regola[], max = MAX_COMMESSE_STATO): Promise<ComponentiCommessa[]> {
+export async function componentiCommesse(commesse: readonly string[], regole?: readonly Regola[], max = MAX_COMMESSE_STATO, conArticoli = false): Promise<ComponentiCommessa[]> {
   const lista = [...new Set(commesse.map(x => x.trim()).filter(Boolean))].slice(0, max);
   if (lista.length === 0) return [];
   const chiavi = [...new Set(lista.map(chiaveCommessa).filter(Boolean))];
@@ -108,7 +110,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     const articoli = perChiave.get(k) ?? [];
     const comp = applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1), associazioni);
     const n = new Set(articoli.map(a => a.codice)).size;
-    return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp };
+    return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp, ...(conArticoli ? { articoli } : {}) };
   });
 }
 

@@ -16,6 +16,8 @@ export interface RisultatoComponente { componente: string; codici: string[]; voc
 export interface ComponentiCommessa {
   commessa: string; modello: string | null; ha_scheda: boolean; n_ordini: number;
   stato: 'solo_scheda' | 'ordini_arrivati' | 'ok' | 'attenzione'; problemi: number; componenti: RisultatoComponente[];
+  /** Righe d'ordine (solo con `conTesti`). */
+  articoli?: { codice: string; testo: string }[];
 }
 export interface Valore { gruppo: string; alias: string; valore: string }
 
@@ -28,9 +30,10 @@ export const regoleApi = {
   prova: (regola: RegolaInput, commessa: string) => api.post<ComponentiCommessa>(`${B}/regole-ordini/prova`, { regola, commessa }),
   valori: async () => (await api.get<{ valori: Valore[] }>(`${B}/valori`)).valori,
   salvaValori: async (valori: Valore[]) => (await api.put<{ valori: Valore[] }>(`${B}/valori`, { valori })).valori,
-  componenti: async (commesse: string[]) =>
+  /** `conTesti`: aggiunge le righe d'ordine di ogni commessa (max 5 commesse). */
+  componenti: async (commesse: string[], conTesti = false) =>
     commesse.length === 0 ? [] as ComponentiCommessa[]
-      : (await api.get<{ commesse: ComponentiCommessa[] }>(`${B}/ordini-componenti?commesse=${encodeURIComponent(commesse.join(','))}`)).commesse,
+      : (await api.get<{ commesse: ComponentiCommessa[] }>(`${B}/ordini-componenti?commesse=${encodeURIComponent(commesse.join(','))}${conTesti ? '&testi=1' : ''}`)).commesse,
 };
 
 export const ETICHETTA_ORIGINE: Record<Origine, string> = {
