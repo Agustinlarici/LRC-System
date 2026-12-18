@@ -63,11 +63,11 @@ export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione
       const testo = r.scheda.finestra ? riga.slice(0, r.scheda.finestra) : riga;
       const trovati = testo ? trovaTutte(testo, { cerca: [`@${r.scheda.gruppo ?? 'COLORI'}`], finestra: null }, gruppi) : [];
       // i colori trovati; se nessuno, quello che c'e' (valore e testo): una scheda con la sigla ma senza colore riconosciuto non resta vuota
-      out.push(...(trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : cl === 'SI' ? ['SI'] : []));
+      out.push(...(trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : cl === 'SI' || cl === 'EXTRA' ? ['SI'] : []));
       continue;
     }
-    // una sigla con valore «SI» e nient'altro (es. HBSA ... SI) c'e': non resta vuota, vale «SI»
-    out.push(...(pezzi.length === 0 && cl === 'SI' ? ['SI'] : pezzi));
+    // una sigla con valore «SI» o «EXTRACAMPIONARIO - NOT STANDARD» e nient'altro (es. HBSA ... SI) c'e': non resta vuota, vale «SI»
+    out.push(...(pezzi.length === 0 && (cl === 'SI' || cl === 'EXTRA') ? ['SI'] : pezzi));
   }
   return unici(out);
 }
