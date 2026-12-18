@@ -10,14 +10,26 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 
-const TONO: Record<Origine, Tone> = { 'scheda+nota': 'success', 'solo scheda': 'neutral', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
+const TONO: Record<Origine, Tone> = { 'scheda+nota': 'success', 'piu info scheda': 'brand', 'solo scheda': 'neutral', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
 
 // «Ordini produzione» → Componenti: per commessa, i pezzi (Spoiler, Paraurti…) con cio' che hanno. Ogni voce dice da dove viene:
-// scheda + nota (coincidono), solo scheda, solo nota (la scheda non lo dice), non coincide (da controllare).
+// scheda + nota (coincidono), più info in scheda (stessa sigla, la scheda dice di più, es. il colore), solo scheda, solo nota (la scheda non lo dice), non coincide (da controllare).
+
+/** Filtro per stato: «controllare» = non coincide + solo nota (il vecchio «Solo con attenzione»). */
+const FILTRI: { v: string; l: string; ok: (o: Origine) => boolean }[] = [
+  { v: 'tutti', l: 'Tutti gli stati', ok: () => true },
+  { v: 'controllare', l: 'Da controllare (non coincide + solo nota)', ok: o => o === 'non coincide' || o === 'solo nota' },
+  { v: 'non coincide', l: ETICHETTA_ORIGINE['non coincide'], ok: o => o === 'non coincide' },
+  { v: 'solo nota', l: ETICHETTA_ORIGINE['solo nota'], ok: o => o === 'solo nota' },
+  { v: 'piu info scheda', l: ETICHETTA_ORIGINE['piu info scheda'], ok: o => o === 'piu info scheda' },
+  { v: 'solo scheda', l: ETICHETTA_ORIGINE['solo scheda'], ok: o => o === 'solo scheda' },
+  { v: 'scheda+nota', l: ETICHETTA_ORIGINE['scheda+nota'], ok: o => o === 'scheda+nota' },
+  { v: 'default', l: ETICHETTA_ORIGINE.default, ok: o => o === 'default' },
+];
 function Contenuto() {
   const cerca = useSearchParams();
   const [q, setQ] = useState(cerca.get('commessa') ?? '');
-  const [solo, setSolo] = useState(false);
+  const [filtro, setFiltro] = useState('tutti');
   const [modello, setModello] = useState('');
   const [modelli, setModelli] = useState<TabellaCommesse['modelli']>([]);
   const [dati, setDati] = useState<ComponentiCommessa[] | null>(null);
@@ -37,7 +49,7 @@ function Contenuto() {
   }, [modello, q, carica]);
 
   const righe = (dati ?? []).flatMap(c => c.componenti.map(k => ({ c, k })))
-    .filter(({ k }) => !solo || k.voci.some(v => v.origine === 'non coincide' || v.origine === 'solo nota'));
+    .filter(({ k }) => k.voci.some(v => (FILTRI.find(f => f.v === filtro) ?? FILTRI[0]!).ok(v.origine)));
   const th = 'bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
 
   return (
@@ -52,7 +64,9 @@ function Contenuto() {
           </select>
         )}
         <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={solo} onChange={e => setSolo(e.target.checked)} /> Solo con attenzione</label>
+        <select className="input !w-auto" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtra per stato">
+          {FILTRI.map(f => <option key={f.v} value={f.v}>{f.l}</option>)}
+        </select>
         <span className="text-sm text-muted">{righe.length} componenti</span>
       </div>
       {!dati || righe.length === 0 ? (
@@ -73,7 +87,7 @@ function Contenuto() {
                         <li key={i} className="flex flex-wrap items-center gap-2">
                           <span className="text-muted">{v.etichetta}:</span>
                           <span className="font-medium">{(v.origine === 'solo nota' || v.origine === 'default' ? v.nota : v.scheda).join(' + ')}</span>
-                          {v.origine === 'non coincide' && <span className="text-xs text-muted">(nota: {v.nota.join(' + ') || '—'})</span>}
+                          {(v.origine === 'non coincide' || v.origine === 'piu info scheda') && <span className="text-xs text-muted">(nota: {v.nota.join(' + ') || '—'})</span>}
                           <StatusBadge tone={TONO[v.origine]}>{ETICHETTA_ORIGINE[v.origine]}</StatusBadge>
                           {v.ia && v.ia.length > 0 && <span title={v.ia.join(' · ')}><StatusBadge tone="warning">IA ≠ lettura</StatusBadge></span>}
                         </li>

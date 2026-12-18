@@ -32,11 +32,11 @@ describe('motore ordini produzione', () => {
     expect(applicaRegole([regola({ id: 1 })], [opz('AAA1', 'NERO')], [], cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo scheda');
     expect(applicaRegole([regola({ id: 1 })], [], art('X100-SPOILER ROSSO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo nota');
   });
-  it('«Solo se c\'è»: sigla nella scheda e parola nella nota = scheda+nota; gli altri modi con testi diversi restano non coincide', () => {
+  it('«Solo se c\'è»: sigla nella scheda e parola nella nota = scheda+nota; «Valore» con la nota che dice solo la sigla = piu\' info in scheda', () => {
     const solo = (leggi: 'presenza' | 'valore') => regola({ id: 1, scheda: { sigle: ['PNTI'], leggi }, nota: { passi: [{ cerca: ['PNTI'], finestra: null }], tutti: false } });
     const scheda = [opz('PNTI', 'ALFA')];
     expect(applicaRegole([solo('presenza')], scheda, art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('scheda+nota');
-    expect(applicaRegole([solo('valore')], scheda, art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('non coincide');
+    expect(applicaRegole([solo('valore')], scheda, art('X100-SPOILER PNTI'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('piu info scheda');
     // la nota la nomina tre volte (stesso valore): un solo valore, nessun problema
     expect(applicaRegole([solo('presenza')], scheda, [...art('PNTI uno'), ...art('PNTI due'), ...art('PNTI tre')], cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('scheda+nota');
     // solo la nota nomina la sigla: resta un problema (cosa detta solo dalla nota)
@@ -146,5 +146,19 @@ describe('colonne della tabella commesse', () => {
       regola({ id: 3, attiva: false, scheda: { sigle: ['SPENTA'], leggi: 'valore' } }), regola({ id: 4, modello: 'Y200', scheda: { sigle: ['ALTRO'], leggi: 'valore' } }),
       regola({ id: 5, scheda: null })];
     expect(sigleDelleRegole(r, 'X100')).toEqual(['AAA1', 'BBB2', 'CCC3']);
+  });
+
+  describe('«piu info scheda»: stessa sigla, la scheda dice di piu\'', () => {
+    const solo = regola({ id: 1, scheda: { sigle: ['PNTI'], leggi: 'valore' }, nota: { passi: [{ cerca: ['PNTI'], finestra: null }], tutti: false } });
+    it('la nota nomina solo la sigla e la scheda ha il colore: piu info, non e\' un problema e conta come confermato', () => {
+      const r = applicaRegole([solo], [opz('PNTI', 'NERO')], art('X100 PNTI'), cat, 'X100', gruppi);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'piu info scheda', scheda: ['NERO'], nota: ['PNTI'] });
+      expect(statoCommessa(1, r)).toEqual({ stato: 'ok', problemi: 0 });
+    });
+    it('la nota dice un altro colore: resta non coincide', () => {
+      const colore = regola({ id: 2, scheda: { sigle: ['PNTI'], leggi: 'valore' } });   // nota: @COLORI
+      const r = applicaRegole([colore], [opz('PNTI', 'NERO')], art('X100 ROSSO'), cat, 'X100', gruppi);
+      expect(r[0]!.voci[0]!.origine).toBe('non coincide');
+    });
   });
 });
