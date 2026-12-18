@@ -63,10 +63,11 @@ export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione
       const testo = r.scheda.finestra ? riga.slice(0, r.scheda.finestra) : riga;
       const trovati = testo ? trovaTutte(testo, { cerca: [`@${r.scheda.gruppo ?? 'COLORI'}`], finestra: null }, gruppi) : [];
       // i colori trovati; se nessuno, quello che c'e' (valore e testo): una scheda con la sigla ma senza colore riconosciuto non resta vuota
-      out.push(...(trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : []));
+      out.push(...(trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : cl === 'SI' || cl === 'EXTRA' ? ['SI'] : []));
       continue;
     }
-    out.push(...pezzi);
+    // una sigla con valore «SI» o «EXTRACAMPIONARIO - NOT STANDARD» e nient'altro (es. HBSA ... SI) c'e': non resta vuota, vale «SI»
+    out.push(...(pezzi.length === 0 && (cl === 'SI' || cl === 'EXTRA') ? ['SI'] : pezzi));
   }
   return unici(out);
 }
@@ -98,8 +99,10 @@ function confronta(scheda: string[], nota: string[], soloPresenza = false, sigle
     if (soloPresenza) return 'scheda+nota';   // «Solo se c'è»: la sigla e' nella scheda e la nota la nomina: basta, non si confrontano i testi
     const a = [...scheda].sort().join('|'), b = [...nota].sort().join('|');
     if (a === b) return 'scheda+nota';
-    // La sigla e' la stessa ma la scheda dice di piu' (es. il colore): la nota nomina solo la sigla, o parole che la scheda ha gia'. Non e' una differenza.
     const dellaSigla = new Set(sigle.map(collapse));
+    // la scheda dice solo «SI» (la sigla c'e') e la nota nomina la sigla: coincidono
+    if (scheda.length === 1 && scheda[0] === 'SI' && nota.every(n => dellaSigla.has(n))) return 'scheda+nota';
+    // La sigla e' la stessa ma la scheda dice di piu' (es. il colore): la nota nomina solo la sigla, o parole che la scheda ha gia'. Non e' una differenza.
     const paroleScheda = new Set(scheda.flatMap(x => x.split(' ')));
     if (nota.every(n => dellaSigla.has(n) || n.split(' ').every(w => paroleScheda.has(w)))) return 'piu info scheda';
     return 'non coincide';

@@ -161,4 +161,35 @@ describe('colonne della tabella commesse', () => {
       expect(r[0]!.voci[0]!.origine).toBe('non coincide');
     });
   });
+
+  describe('sigla con valore «SI» (es. HBSA ... SI) con la lettura predefinita', () => {
+    const hbsa = (leggi: 'colori' | 'valore') => regola({ id: 1, etichetta: 'HBSA', scheda: { sigle: ['HBSA'], leggi }, nota: { passi: [{ cerca: ['HBSA'], finestra: null }], tutti: false } });
+    const scheda = [opz('HBSA', 'SI', 'CAVALLINO+BADGE FERRARI SATIN')];
+    it('la scheda ha la sigla e la nota la nomina: scheda+nota (prima: solo nota perche\' la scheda risultava vuota)', () => {
+      for (const leggi of ['colori', 'valore'] as const) {
+        const r = applicaRegole([hbsa(leggi)], scheda, art('X100 HBSA'), cat, 'X100', gruppi);
+        expect(r[0]!.voci[0]!.origine).toBe('scheda+nota');
+        expect(statoCommessa(1, r)).toEqual({ stato: 'ok', problemi: 0 });
+      }
+    });
+    it('la scheda ha la sigla e la nota non la nomina: solo scheda (non e\' un errore)', () => {
+      const r = applicaRegole([hbsa('colori')], scheda, art('X100 ALTRO'), cat, 'X100', gruppi);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'solo scheda', scheda: ['SI'] });
+    });
+    it('valore «EXTRACAMPIONARIO-NOT STANDARD» (es. LI5X = PNT5 WITHOUT NUMBER): la sigla c\'e\', come SI', () => {
+      const pnt5 = regola({ id: 1, etichetta: 'PNT5', scheda: { sigle: ['PNT5', 'LI5X'], leggi: 'colori' }, nota: { passi: [{ cerca: ['PNT5'], finestra: null }], tutti: false } });
+      const extra = [opz('LI5X', 'EXTRACAMPIONARIO-NOT STANDARD', 'PNT5 WITHOUT NUMBER')];
+      expect(applicaRegole([pnt5], extra, art('X100 PNT5'), cat, 'X100', gruppi)[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['SI'] });
+      expect(applicaRegole([pnt5], extra, art('X100 ALTRO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo scheda');
+    });
+    it('la sigla non c\'e\' nella scheda ma la nota la nomina: solo nota (resta un problema)', () => {
+      const r = applicaRegole([hbsa('colori')], [opz('ALTRA', 'SI')], art('X100 HBSA'), cat, 'X100', gruppi);
+      expect(r[0]!.voci[0]!.origine).toBe('solo nota');
+    });
+    it('la scheda dice SI e la nota un colore: non coincide (non si nasconde)', () => {
+      const colore = regola({ id: 2, scheda: { sigle: ['HBSA'], leggi: 'colori' } });   // nota: @COLORI
+      const r = applicaRegole([colore], scheda, art('X100 ROSSO'), cat, 'X100', gruppi);
+      expect(r[0]!.voci[0]!.origine).toBe('non coincide');
+    });
+  });
 });
