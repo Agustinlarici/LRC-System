@@ -77,6 +77,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   // Ordinamento e filtri dalle intestazioni della tabella (chiavi: nome, funzione, resp, gilet, capo:<id>, escluso, consegna, giorni)
   const [colSort, setColSort] = useState<{ key: string; dir: SortDir } | null>(null);
   const [colFiltri, setColFiltri] = useState<Record<string, string[]>>({});
+  const [piuFiltri, setPiuFiltri] = useState(false);
   const [soloSenzaTaglie, setSoloSenzaTaglie] = useState(false);
   const [ordine, setOrdine] = useState<OrdinePersone>('nome');
   const [cerca, setCerca] = useState('');
@@ -378,8 +379,33 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     );
   }
 
-  // Contatori cliccabili sotto i filtri: quello attivo è in grassetto
-  const contatore = (attivo: boolean) => `underline-offset-2 hover:underline ${attivo ? 'font-semibold text-ink-900 underline' : ''}`;
+  // Filtri attivi come «chip» che si tolgono con la X
+  const etichette = (opts: { value: string; label: string }[], sel: string[]) =>
+    sel.length <= 2 ? sel.map(v => opts.find(o => o.value === v)?.label ?? v).join(', ') : `${sel.length} selezionati`;
+  const chips: { key: string; label: string; clear: () => void }[] = [];
+  if (funzioneSel.length) chips.push({ key: 'funzione', label: `Funzione: ${etichette(funzioneOptions, funzioneSel)}`, clear: () => setFunzioneSel([]) });
+  if (respSel.length) chips.push({ key: 'resp', label: `Responsabile: ${etichette(respOptions, respSel)}`, clear: () => setRespSel([]) });
+  if (managerSel.length) chips.push({ key: 'manager', label: `Manager: ${etichette(managerOptions, managerSel)}`, clear: () => setManagerSel([]) });
+  if (plantSel.length) chips.push({ key: 'plant', label: `Plant: ${etichette(plantOptions, plantSel)}`, clear: () => setPlantSel([]) });
+  if (societaSel.length) chips.push({ key: 'societa', label: `Società: ${etichette(societaOptions, societaSel)}`, clear: () => setSocietaSel([]) });
+  if (contrattoSel.length) chips.push({ key: 'contratto', label: `Contratto: ${etichette(contrattoOptions, contrattoSel)}`, clear: () => setContrattoSel([]) });
+  if (sessoSel.length) chips.push({ key: 'sesso', label: `Sesso: ${sessoSel.join(', ')}`, clear: () => setSessoSel([]) });
+  if (minG != null) chips.push({ key: 'giorni', label: `Consegnato da più di ${minG} giorni`, clear: () => setMinGiorni('') });
+  if (cerca.trim()) chips.push({ key: 'cerca', label: `Cerca: ${cerca.trim()}`, clear: () => setCerca('') });
+  // Quanti filtri stanno dentro «Più filtri» (quelli non sempre visibili)
+  const nNascosti = [respSel, managerSel, plantSel, societaSel, contrattoSel, sessoSel].filter(v => v.length).length + (minG != null ? 1 : 0);
+  function azzeraTutto() {
+    setFunzioneSel([]); setRespSel([]); setManagerSel([]); setPlantSel([]); setSocietaSel([]); setContrattoSel([]);
+    setSessoSel([]); setMinGiorni(''); setCerca(''); setStatoSel(''); setSoloSenzaTaglie(false);
+  }
+  // Tessere con i totali: cliccabili, quella attiva ha il bordo celeste
+  const tessere: { key: string; label: string; n: number; attiva: boolean; onClick: () => void; warn?: boolean }[] = [
+    { key: 'tutti', label: base.length === 1 ? 'Persona' : 'Persone', n: base.length, attiva: !statoSel && !soloSenzaTaglie, onClick: () => { setStatoSel(''); setSoloSenzaTaglie(false); } },
+    { key: 'consegnato', label: 'Consegnato', n: nConsegnati, attiva: statoSel === 'consegnato', onClick: () => scegliStato(statoSel === 'consegnato' ? '' : 'consegnato') },
+    { key: 'da', label: 'Da consegnare', n: nDaConsegnare, attiva: statoSel === 'da_consegnare', onClick: () => scegliStato(statoSel === 'da_consegnare' ? '' : 'da_consegnare') },
+    { key: 'non', label: 'Non consegnare', n: nEsclusi, attiva: statoSel === 'non_consegnare', onClick: () => scegliStato(statoSel === 'non_consegnare' ? '' : 'non_consegnare') },
+    ...(capi.length > 0 ? [{ key: 'senza', label: 'Senza nessuna taglia', n: nSenzaTaglie, attiva: soloSenzaTaglie, warn: nSenzaTaglie > 0, onClick: () => { setStatoSel(''); setSoloSenzaTaglie(v => !v); } }] : []),
+  ];
   // Proprietà comuni delle intestazioni: ordinamento (↑ → ↓ → nessuno) e, se richiesto, filtro per valori
   const hd = (key: string, filtro = false) => ({
     sortDir: colSort?.key === key ? colSort.dir : null,
@@ -408,7 +434,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
 
       <div className="card space-y-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-56">
+          <div className="w-64">
             <label className="label">Nome o cognome</label>
             <input type="search" className="input" value={cerca} onChange={e => setCerca(e.target.value)} placeholder="es. rossi mario" />
           </div>
@@ -416,41 +442,11 @@ export function VestiarioView({ tab }: { tab: Tab }) {
             <label className="label">Funzione</label>
             <MultiSelectDropdown options={funzioneOptions} selected={funzioneSel} onChange={setFunzioneSel} allLabel="Tutte le funzioni" />
           </div>
-          <div className="w-56">
-            <label className="label">Responsabile</label>
-            <MultiSelectDropdown options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
-          </div>
-          <div className="w-56">
-            <label className="label">Società contratto</label>
-            <MultiSelectDropdown options={societaOptions} selected={societaSel} onChange={setSocietaSel} allLabel="Tutte le società" />
-          </div>
-          <div className="w-56">
-            <label className="label">Manager</label>
-            <MultiSelectDropdown options={managerOptions} selected={managerSel} onChange={setManagerSel} allLabel="Tutti i manager" />
-          </div>
-          <div className="w-56">
-            <label className="label">Plant</label>
-            <MultiSelectDropdown options={plantOptions} selected={plantSel} onChange={setPlantSel} allLabel="Tutti i plant" />
-          </div>
-          <div className="w-56">
-            <label className="label">Tipo contratto</label>
-            <MultiSelectDropdown options={contrattoOptions} selected={contrattoSel} onChange={setContrattoSel} allLabel="Tutti i tipi" />
-          </div>
-          <div className="w-44">
-            <label className="label">Sesso</label>
-            <MultiSelectDropdown options={[{ value: 'M', label: 'M' }, { value: 'F', label: 'F' }]} selected={sessoSel} onChange={setSessoSel} allLabel="Tutti" />
-          </div>
-          <div className="w-44">
-            <label className="label">Stato consegna</label>
-            <select className="input" value={statoSel} onChange={e => scegliStato(e.target.value as StatoConsegna)}>
-              <option value="">Tutti</option>
-              <option value="consegnato">Consegnato</option>
-              <option value="da_consegnare">Da consegnare</option>
-              <option value="non_consegnare">Non consegnare</option>
-            </select>
-          </div>
+          <button type="button" onClick={() => setPiuFiltri(v => !v)} aria-expanded={piuFiltri} className="btn-secondary text-sm">
+            Più filtri{nNascosti > 0 && <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent-ink">{nNascosti}</span>}
+          </button>
           {tab === 'persone' && (
-            <div className="w-52">
+            <div className="w-52 sm:ml-auto">
               <label className="label">Ordina per</label>
               <select className="input" value={ordine} onChange={e => { setOrdine(e.target.value as OrdinePersone); setColSort(null); }}>
                 <option value="nome">Cognome</option>
@@ -461,7 +457,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
             </div>
           )}
           {tab === 'riepilogo' && (
-            <div className="w-48">
+            <div className="w-48 sm:ml-auto">
               <label className="label">Dividi per</label>
               <select className="input" value={dividi} onChange={e => setDividi(e.target.value as Dividi)}>
                 <option value="">Nessuno (solo totali)</option>
@@ -470,22 +466,64 @@ export function VestiarioView({ tab }: { tab: Tab }) {
               </select>
             </div>
           )}
-          <div className="w-60">
-            <label className="label">Consegnato da più di (giorni)</label>
-            <input type="number" min={0} className="input" value={minGiorni} onChange={e => setMinGiorni(e.target.value)} placeholder="es. 365 = oltre un anno fa" />
-          </div>
         </div>
-        <p className="text-sm text-muted">
-          <button type="button" className={contatore(!statoSel && !soloSenzaTaglie)} onClick={() => { setStatoSel(''); setSoloSenzaTaglie(false); }}>
-            {base.length} {base.length === 1 ? 'persona' : 'persone'}
+        {piuFiltri && (
+          <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
+            <div className="w-56">
+              <label className="label">Responsabile</label>
+              <MultiSelectDropdown options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
+            </div>
+            <div className="w-56">
+              <label className="label">Manager</label>
+              <MultiSelectDropdown options={managerOptions} selected={managerSel} onChange={setManagerSel} allLabel="Tutti i manager" />
+            </div>
+            <div className="w-56">
+              <label className="label">Plant</label>
+              <MultiSelectDropdown options={plantOptions} selected={plantSel} onChange={setPlantSel} allLabel="Tutti i plant" />
+            </div>
+            <div className="w-56">
+              <label className="label">Società contratto</label>
+              <MultiSelectDropdown options={societaOptions} selected={societaSel} onChange={setSocietaSel} allLabel="Tutte le società" />
+            </div>
+            <div className="w-56">
+              <label className="label">Tipo contratto</label>
+              <MultiSelectDropdown options={contrattoOptions} selected={contrattoSel} onChange={setContrattoSel} allLabel="Tutti i tipi" />
+            </div>
+            <div className="w-40">
+              <label className="label">Sesso</label>
+              <MultiSelectDropdown options={[{ value: 'M', label: 'M' }, { value: 'F', label: 'F' }]} selected={sessoSel} onChange={setSessoSel} allLabel="Tutti" />
+            </div>
+            <div className="w-60">
+              <label className="label">Consegnato da più di (giorni)</label>
+              <input type="number" min={0} className="input" value={minGiorni} onChange={e => setMinGiorni(e.target.value)} placeholder="es. 365 = oltre un anno fa" />
+            </div>
+          </div>
+        )}
+        {(chips.length > 0 || statoSel || soloSenzaTaglie) && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            {chips.map(c => (
+              <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-stone-100 py-0.5 pl-2.5 pr-1 text-xs text-stone-700">
+                {c.label}
+                <button type="button" onClick={c.clear} aria-label={`Togli filtro: ${c.label}`} className="rounded-full p-0.5 text-muted hover:bg-stone-200 hover:text-ink-900">
+                  <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                </button>
+              </span>
+            ))}
+            <button type="button" onClick={azzeraTutto} className="text-xs text-accent-ink hover:underline">Azzera tutto</button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {tessere.map(t => (
+          <button
+            key={t.key} type="button" onClick={t.onClick} aria-pressed={t.attiva}
+            className={`card !p-3 text-left transition-colors hover:border-stone-400 ${t.attiva ? '!border-accent ring-2 ring-accent/40' : ''}`}
+          >
+            <div className={`text-2xl font-semibold tabular-nums ${t.warn ? 'text-warning' : 'text-ink-900'}`}>{t.n}</div>
+            <div className="text-xs text-muted">{t.label}</div>
           </button>
-          {tab === 'persone' && <>
-            {' · '}<button type="button" className={contatore(statoSel === 'consegnato')} onClick={() => scegliStato(statoSel === 'consegnato' ? '' : 'consegnato')}>{nConsegnati} con vestiario consegnato</button>
-            {' · '}<button type="button" className={contatore(statoSel === 'da_consegnare')} onClick={() => scegliStato(statoSel === 'da_consegnare' ? '' : 'da_consegnare')}>{nDaConsegnare} da consegnare</button>
-            {nEsclusi > 0 && <>{' · '}<button type="button" className={contatore(statoSel === 'non_consegnare')} onClick={() => scegliStato(statoSel === 'non_consegnare' ? '' : 'non_consegnare')}>{nEsclusi} non consegnare</button></>}
-          </>}
-          {capi.length > 0 && nSenzaTaglie > 0 && <>{' · '}<button type="button" className={`${contatore(soloSenzaTaglie)} !text-warning`} onClick={() => { setStatoSel(''); setSoloSenzaTaglie(v => !v); }}>{nSenzaTaglie} senza nessuna taglia</button></>}
-        </p>
+        ))}
       </div>
 
       <Tabs tabs={TABS} value={tab} onChange={t => router.push(TAB_HREF[t])} labels={{ riepilogo: 'Riepilogo', persone: 'Persone e consegne' }} />
