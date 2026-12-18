@@ -15,4 +15,6 @@ export const commesseApi = {
   ordini: async (commesse: string[]) =>
     commesse.length === 0 ? {} as Record<string, number>
       : (await api.get<{ ordini: Record<string, number> }>(`/api/ferrari/ordini-stato?commesse=${encodeURIComponent(commesse.join(','))}`)).ordini,
+  /** Elimina la scheda per sempre (anche in «Programma produzione (schede)»). */
+  elimina: (id: number) => api.delete<{ ok: true }>(`/api/ferrari/ordini-schede/${id}`),
 };
