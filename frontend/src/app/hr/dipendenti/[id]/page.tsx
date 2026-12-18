@@ -254,7 +254,7 @@ export default function EmployeeDetailPage() {
             <Field label="Società" value={employee.contract_company_name} />
             <Field label="Categoria" value={employee.categoria} />
             <Field label="Tipologia" value={employee.tipo_contratto} />
-            <Field label="Data assunzione" value={fmtDate(employee.data_assunzione)} />
+            <Field label="Data inizio contratto" value={fmtDate(employee.data_inizio_contratto)} />
             {manage && <Field label="Account di sistema" value={employee.account_username} />}
             <Field label="Anzianità" value={`${employee.anzianita_anni} ${employee.anzianita_anni === 1 ? 'anno' : 'anni'}`} />
             {employee.data_cessazione && <Field label="Fine contratto / cessazione" value={fmtDate(employee.data_cessazione)} />}
