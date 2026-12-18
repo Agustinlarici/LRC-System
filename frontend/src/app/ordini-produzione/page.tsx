@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { commesseApi, type TabellaCommesse } from '@/lib/ordini-produzione';
 import { regoleApi, type ComponentiCommessa } from '@/lib/ordini-regole';
 import { Cella, Errore } from '@/components/ferrari/Comuni';
+import { usePromptDialog } from '@/components/ui/PromptDialog';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -25,6 +26,7 @@ export default function CommessePage() {
   const [q, setQ] = useState('');
   const [t, setT] = useState<TabellaCommesse | null>(null);
   const [stati, setStati] = useState<Record<string, ComponentiCommessa>>({});
+  const { ask, dialog } = usePromptDialog();
   const [errore, setErrore] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [occupato, setOccupato] = useState(false);
@@ -43,6 +45,13 @@ export default function CommessePage() {
       setStati(Object.fromEntries(c.map(x => [x.commessa, x])));
     } catch (e) { setErrore((e as Error).message); }
   }, []);
+
+  async function elimina(id: number, commessa: string) {
+    const conferma = await ask({ title: 'Elimina la scheda', message: `Elimini per sempre la scheda della commessa ${commessa}? Sparisce anche da «Programma produzione (schede)» e non si può annullare. Per confermare scrivi il numero della commessa.`, label: 'Numero commessa', confirmLabel: 'Elimina' });
+    if (typeof conferma !== 'string') return;
+    if (conferma.trim() !== commessa) { setErrore('Il numero scritto non coincide con la commessa: scheda non eliminata'); return; }
+    try { await commesseApi.elimina(id); setErrore(null); await carica(modello, q.trim()); } catch (e) { setErrore((e as Error).message); }
+  }
 
   useEffect(() => {
     const id = setTimeout(() => { void carica(modello, q.trim()); }, 200);
@@ -190,6 +199,7 @@ export default function CommessePage() {
                 <th className={`${th} sticky left-0 z-10`}>Commessa</th>
                 <th className={th}>Stato</th>
                 {termini.map(c => <th key={c} className={th}>{c}</th>)}
+                {puoCaricare && <th className={th} />}
               </tr>
             </thead>
             <tbody>
@@ -209,6 +219,7 @@ export default function CommessePage() {
                           )}
                     </td>
                     {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
+                    {puoCaricare && <td className={`${td} text-right`}><button className="text-xs text-muted hover:text-danger" title="Elimina questa scheda per sempre" onClick={() => void elimina(r.id, r.commessa)}>Elimina</button></td>}
                   </tr>
                 );
               })}
@@ -216,6 +227,7 @@ export default function CommessePage() {
           </table>
         </div>
       )}
+      {dialog}
       {righe.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}
       <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini non sono ancora arrivati. «Ordini arrivati»: nessuna regola ha ancora confrontato niente. «Attenzione»: la scheda e la nota ordine non coincidono, o la nota dice qualcosa che la scheda non dice. Clic sullo stato per vedere dove.</p>
     </div>

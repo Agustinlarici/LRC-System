@@ -12,6 +12,7 @@ import {
 } from './service.js';
 
 import { applicaComponente, configurazioneSigle, decidiTutteDaDecidere, ereditaPerModello, importaElenco, impostaSigla, STATI_IMPOSTABILI } from './impostazioni.js';
+import { eliminaScheda } from './ordini-elimina.js';
 import { aggiungiDaSchede, rifiutaDescrizioni, salvaDescrizioni } from './descrizioni.js';
 import { creaModello, modelloErroreDi, togliModello } from './modelli.js';
 import { iaRoutes } from './ia/routes.js';
@@ -178,6 +179,12 @@ ferrariRoutes.post('/regole-ordini/prova', requireModule(VISTA), async (c) => {
 });
 
 // Tabella commesse × siglas: le colonne sono quelle delle regole attive (non dipendono dalla configurazione del programma «schede»).
+ferrariRoutes.delete('/ordini-schede/:id', requireManage(VISTA), async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Scheda non valida' }, 400);
+  await eliminaScheda(utente(c), id);
+  return c.json({ ok: true });
+});
 ferrariRoutes.get('/ordini-tabella', requireModule(VISTA), async (c) =>
   c.json(await tabellaOrdini(c.req.query('modello')?.slice(0, 30), c.req.query('q')?.slice(0, 100))));
 
