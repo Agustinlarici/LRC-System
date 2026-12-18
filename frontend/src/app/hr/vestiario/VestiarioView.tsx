@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import { useAuth } from '@/lib/auth';
-import type { HrEmployee } from '@/types';
+import type { HrEmployee, HrPlant } from '@/types';
 import { MultiSelectDropdown } from '@/components/ui/MultiSelectDropdown';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
@@ -61,6 +61,11 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const [funzioneSel, setFunzioneSel] = useState<string[]>([]);
   const [respSel, setRespSel] = useState<string[]>([]);
   const [societaSel, setSocietaSel] = useState<string[]>([]);
+  const [sessoSel, setSessoSel] = useState<string[]>([]);
+  const [plantSel, setPlantSel] = useState<string[]>([]);
+  const [managerSel, setManagerSel] = useState<string[]>([]);
+  const [contrattoSel, setContrattoSel] = useState<string[]>([]);
+  const [plants, setPlants] = useState<HrPlant[]>([]);
   const [dividi, setDividi] = useState<Dividi>('');
   const [capi, setCapi] = useState<Capo[]>([]);
   const [taglie, setTaglie] = useState<{ employee_id: number; capo_id: number; taglia: string }[]>([]);
@@ -100,6 +105,10 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       if (cancelled) return;
       if (res.ok) setEmployees(await res.json());
       setLoading(false);
+      try {
+        const pr = await fetch(`${BACKEND}/api/hr/plants`, { credentials: 'include' });
+        if (!cancelled && pr.ok) setPlants(await pr.json());
+      } catch { /* senza elenco plant il filtro resta vuoto */ }
     })();
     return () => { cancelled = true; };
   }, [allowed]);
@@ -131,6 +140,17 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     return Array.from(m, ([id, name]) => ({ value: String(id), label: name })).sort((a, b) => a.label.localeCompare(b.label));
   }, [attivi]);
 
+  // Manager e tipo contratto presenti tra i dipendenti attivi
+  const distinct = (pick: (e: HrEmployee) => string | null | undefined) =>
+    Array.from(new Set(attivi.map(pick).map(v => v?.trim()).filter((v): v is string => !!v)))
+      .sort((a, b) => a.localeCompare(b)).map(v => ({ value: v, label: v }));
+  const managerOptions = useMemo(() => distinct(e => e.manager_nome), [attivi]);
+  const contrattoOptions = useMemo(() => distinct(e => e.tipo_contratto), [attivi]);
+  const plantOptions = useMemo(() => {
+    const usati = new Set(attivi.flatMap(e => e.plant_ids ?? []));
+    return plants.filter(p => usati.has(p.id)).map(p => ({ value: String(p.id), label: p.name }));
+  }, [attivi, plants]);
+
   // Consegna del vestiario: una data per dipendente
   const consegnaOf = useMemo(() => new Map(consegne.map(c => [c.employee_id, c])), [consegne]);
   const minG = minGiorni.trim() === '' ? null : Math.max(0, parseInt(minGiorni, 10) || 0);
@@ -147,13 +167,17 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       if (funzioneSel.length && !funzioneSel.includes(funzioneOf(e))) return false;
       if (respSel.length && !(e.capo_id != null && respSel.includes(String(e.capo_id)))) return false;
       if (societaSel.length && !(e.contract_company_id != null && societaSel.includes(String(e.contract_company_id)))) return false;
+      if (sessoSel.length && !sessoSel.includes((e.sesso ?? '').trim().toUpperCase())) return false;
+      if (plantSel.length && !(e.plant_ids ?? []).some(id => plantSel.includes(String(id)))) return false;
+      if (managerSel.length && !managerSel.includes(e.manager_nome?.trim() ?? '')) return false;
+      if (contrattoSel.length && !contrattoSel.includes(e.tipo_contratto?.trim() ?? '')) return false;
       if (statoSel === 'consegnato' && !c) return false;
       if (statoSel === 'da_consegnare' && (c || esclusi.has(e.id))) return false;
       if (statoSel === 'non_consegnare' && !esclusi.has(e.id)) return false;
       if (minG != null && (!c || c.giorni <= minG)) return false;   // «più di N giorni»
       return true;
     });
-  }, [attivi, cerca, funzioneSel, respSel, societaSel, statoSel, minG, consegnaOf, esclusi]);
+  }, [attivi, cerca, funzioneSel, respSel, societaSel, sessoSel, plantSel, managerSel, contrattoSel, statoSel, minG, consegnaOf, esclusi]);
 
   const groupOf = (e: HrEmployee) => (dividi === 'responsabile' ? respOf(e) : funzioneOf(e));
 
@@ -333,6 +357,22 @@ export function VestiarioView({ tab }: { tab: Tab }) {
           <div className="w-56">
             <label className="label">Società contratto</label>
             <MultiSelectDropdown options={societaOptions} selected={societaSel} onChange={setSocietaSel} allLabel="Tutte le società" />
+          </div>
+          <div className="w-56">
+            <label className="label">Manager</label>
+            <MultiSelectDropdown options={managerOptions} selected={managerSel} onChange={setManagerSel} allLabel="Tutti i manager" />
+          </div>
+          <div className="w-56">
+            <label className="label">Plant</label>
+            <MultiSelectDropdown options={plantOptions} selected={plantSel} onChange={setPlantSel} allLabel="Tutti i plant" />
+          </div>
+          <div className="w-56">
+            <label className="label">Tipo contratto</label>
+            <MultiSelectDropdown options={contrattoOptions} selected={contrattoSel} onChange={setContrattoSel} allLabel="Tutti i tipi" />
+          </div>
+          <div className="w-44">
+            <label className="label">Sesso</label>
+            <MultiSelectDropdown options={[{ value: 'M', label: 'M' }, { value: 'F', label: 'F' }]} selected={sessoSel} onChange={setSessoSel} allLabel="Tutti" />
           </div>
           <div className="w-44">
             <label className="label">Stato consegna</label>
