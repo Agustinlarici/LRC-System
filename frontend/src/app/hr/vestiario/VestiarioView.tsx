@@ -390,6 +390,8 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       onChange: (v: string[]) => setColFiltri(f => ({ ...f, [key]: v })),
     } : {}),
   });
+  // Stato consegna e «senza taglie» si escludono a vicenda: scegliendo uno si toglie l'altro
+  const scegliStato = (v: StatoConsegna) => { setStatoSel(v); setSoloSenzaTaglie(false); };
   const cell = (n: number) => (n > 0 ? n : <span className="text-stone-300">·</span>);
 
   return (
@@ -440,7 +442,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
           </div>
           <div className="w-44">
             <label className="label">Stato consegna</label>
-            <select className="input" value={statoSel} onChange={e => setStatoSel(e.target.value as StatoConsegna)}>
+            <select className="input" value={statoSel} onChange={e => scegliStato(e.target.value as StatoConsegna)}>
               <option value="">Tutti</option>
               <option value="consegnato">Consegnato</option>
               <option value="da_consegnare">Da consegnare</option>
@@ -475,14 +477,14 @@ export function VestiarioView({ tab }: { tab: Tab }) {
         </div>
         <p className="text-sm text-muted">
           <button type="button" className={contatore(!statoSel && !soloSenzaTaglie)} onClick={() => { setStatoSel(''); setSoloSenzaTaglie(false); }}>
-            {tab === 'persone' ? righePersone.length : rows.length} {(tab === 'persone' ? righePersone.length : rows.length) === 1 ? 'persona' : 'persone'}
+            {base.length} {base.length === 1 ? 'persona' : 'persone'}
           </button>
           {tab === 'persone' && <>
-            {' · '}<button type="button" className={contatore(statoSel === 'consegnato')} onClick={() => setStatoSel(statoSel === 'consegnato' ? '' : 'consegnato')}>{nConsegnati} con vestiario consegnato</button>
-            {' · '}<button type="button" className={contatore(statoSel === 'da_consegnare')} onClick={() => setStatoSel(statoSel === 'da_consegnare' ? '' : 'da_consegnare')}>{nDaConsegnare} da consegnare</button>
-            {nEsclusi > 0 && <>{' · '}<button type="button" className={contatore(statoSel === 'non_consegnare')} onClick={() => setStatoSel(statoSel === 'non_consegnare' ? '' : 'non_consegnare')}>{nEsclusi} non consegnare</button></>}
+            {' · '}<button type="button" className={contatore(statoSel === 'consegnato')} onClick={() => scegliStato(statoSel === 'consegnato' ? '' : 'consegnato')}>{nConsegnati} con vestiario consegnato</button>
+            {' · '}<button type="button" className={contatore(statoSel === 'da_consegnare')} onClick={() => scegliStato(statoSel === 'da_consegnare' ? '' : 'da_consegnare')}>{nDaConsegnare} da consegnare</button>
+            {nEsclusi > 0 && <>{' · '}<button type="button" className={contatore(statoSel === 'non_consegnare')} onClick={() => scegliStato(statoSel === 'non_consegnare' ? '' : 'non_consegnare')}>{nEsclusi} non consegnare</button></>}
           </>}
-          {capi.length > 0 && nSenzaTaglie > 0 && <>{' · '}<button type="button" className={`${contatore(soloSenzaTaglie)} !text-warning`} onClick={() => setSoloSenzaTaglie(v => !v)}>{nSenzaTaglie} senza nessuna taglia</button></>}
+          {capi.length > 0 && nSenzaTaglie > 0 && <>{' · '}<button type="button" className={`${contatore(soloSenzaTaglie)} !text-warning`} onClick={() => { setStatoSel(''); setSoloSenzaTaglie(v => !v); }}>{nSenzaTaglie} senza nessuna taglia</button></>}
         </p>
       </div>
 
