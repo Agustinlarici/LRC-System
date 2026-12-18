@@ -186,4 +186,33 @@ describe('colonne della tabella commesse', () => {
       expect(r[0]!.voci[0]!.origine).toBe('non coincide');
     });
   });
+
+  describe('«colore_da»: la sigla vale SI e il colore sta in un\'altra sigla (es. CECM per i carboni speciali)', () => {
+    const g = new Map([['COLORI', new Map([['BLU LUCIDO', 'BLU'], ['BLU', 'BLU'], ['ROSSO', 'ROSSO']])]]);
+    const fcwx = (colore_da?: string[]) => regola({ id: 1, etichetta: 'FCWX', scheda: { sigle: ['FCWX'], leggi: 'colori', ...(colore_da ? { colore_da } : {}) },
+      nota: { passi: [{ cerca: ['@COLORI'], finestra: null }], tutti: false } });
+    const scheda = [opz('FCWX', 'SI', 'FCWS IN CARBONIO SPECIALE'), opz('CECM', 'CARBONIO BLU LUCIDO', 'CARBONIO ESTERNO SPECIALE')];
+    it('FCWX = SI prende il colore da CECM e coincide con la nota', () => {
+      const r = applicaRegole([fcwx(['CECM'])], scheda, art('X100 FCWS BLU'), cat, 'X100', g);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['BLU'], nota: ['BLU'] });
+    });
+    it('senza colore_da resta SI (come prima)', () => {
+      const r = applicaRegole([fcwx()], scheda, art('X100 FCWS BLU'), cat, 'X100', g);
+      expect(r[0]!.voci[0]!.scheda).toEqual(['SI']);
+    });
+    it('la nota dice un altro colore: non coincide', () => {
+      const r = applicaRegole([fcwx(['CECM'])], scheda, art('X100 FCWS ROSSO'), cat, 'X100', g);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'non coincide', scheda: ['BLU'] });
+    });
+    it('se la sigla ha un colore suo, vale quello e non si guarda CECM', () => {
+      const r = applicaRegole([fcwx(['CECM'])], [opz('FCWX', 'ROSSO'), opz('CECM', 'CARBONIO BLU LUCIDO')], art('X100 FCWS ROSSO'), cat, 'X100', g);
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['ROSSO'] });
+    });
+    it('piu sigle in colore_da: vale la prima che c\'e\' e ha un colore; se non c\'e\' nessuna resta SI', () => {
+      const r = applicaRegole([fcwx(['CECE', 'CECM'])], scheda, art('X100 FCWS BLU'), cat, 'X100', g);
+      expect(r[0]!.voci[0]!.scheda).toEqual(['BLU']);
+      const senza = applicaRegole([fcwx(['CECE', 'CECM'])], [opz('FCWX', 'SI')], art('X100 FCWS BLU'), cat, 'X100', g);
+      expect(senza[0]!.voci[0]!.scheda).toEqual(['SI']);
+    });
+  });
 });

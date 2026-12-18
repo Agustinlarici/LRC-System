@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 export interface PassoNota { cerca: string[]; finestra: number | null }
 export interface Regola {
   id: number; nome: string; attiva: boolean; modello: string; etichetta: string; componenti: string[];
-  scheda: { sigle: string[]; leggi: 'valore' | 'descrizione' | 'presenza' | 'colori'; gruppo?: string; finestra?: number | null } | null;
+  scheda: { sigle: string[]; leggi: 'valore' | 'descrizione' | 'presenza' | 'colori'; gruppo?: string; finestra?: number | null; colore_da?: string[] } | null;
   nota: { passi: PassoNota[]; tutti: boolean } | null;
   se_no: string | null;
 }

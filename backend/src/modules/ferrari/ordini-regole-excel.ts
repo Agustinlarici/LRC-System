@@ -46,7 +46,7 @@ export function leggiRegoleOrdiniExcel(buffer: Buffer): { regole: RegolaInput[];
   const col = {
     attiva: pickCol(h, 'Attiva', 'Attivo'), modello: pickCol(h, 'Modello'), componenti: pickCol(h, 'Componenti', 'Componente'),
     etichetta: pickCol(h, 'Etichetta'), sigle: pickCol(h, 'Sigle scheda', 'Sigle', 'Sigla'), leggi: pickCol(h, 'Cosa leggo', 'Leggi'),
-    gruppo: pickCol(h, 'Gruppo colori', 'Gruppo'), finestra: pickCol(h, 'Distanza scheda', 'Distanza colore'), tutti: pickCol(h, 'Tutti i valori', 'Tutti'), seNo: pickCol(h, 'Se non lo trova', 'Se non trova'),
+    gruppo: pickCol(h, 'Gruppo colori', 'Gruppo'), finestra: pickCol(h, 'Distanza scheda', 'Distanza colore'), coloreDa: pickCol(h, 'Colore da', 'Colore dalla sigla'), tutti: pickCol(h, 'Tutti i valori', 'Tutti'), seNo: pickCol(h, 'Se non lo trova', 'Se non trova'),
     nome: pickCol(h, 'Nome', 'Nome regola'),
     cerca: [pickCol(h, 'Cerca 1'), pickCol(h, 'Cerca 2'), pickCol(h, 'Cerca 3')],
     dist: [pickCol(h, 'Distanza 1'), pickCol(h, 'Distanza 2'), pickCol(h, 'Distanza 3')],
@@ -68,13 +68,14 @@ export function leggiRegoleOrdiniExcel(buffer: Buffer): { regole: RegolaInput[];
     }).filter(p => p.cerca.length > 0);
     const gruppo = str(get(col.gruppo));
     const ds = parseInt(str(get(col.finestra)), 10);
+    const coloreDa = lista(str(get(col.coloreDa))).map(x => x.toUpperCase());
     const candidata = {
       nome: str(get(col.nome)) || etichetta,
       attiva: leggiSiNo(get(col.attiva), true),
       modello: str(get(col.modello)) || '*',
       etichetta,
       componenti: lista(str(get(col.componenti))),
-      scheda: sigle.length > 0 ? { sigle, leggi: leggiDa(get(col.leggi)), ...(gruppo ? { gruppo: gruppo.toUpperCase() } : {}), ...(Number.isInteger(ds) && ds > 0 ? { finestra: ds } : {}) } : null,
+      scheda: sigle.length > 0 ? { sigle, leggi: leggiDa(get(col.leggi)), ...(gruppo ? { gruppo: gruppo.toUpperCase() } : {}), ...(Number.isInteger(ds) && ds > 0 ? { finestra: ds } : {}), ...(coloreDa.length > 0 ? { colore_da: coloreDa } : {}) } : null,
       nota: passi.length > 0 ? { passi, tutti: leggiSiNo(get(col.tutti), false) } : null,
       se_no: str(get(col.seNo)) || null,
     };
@@ -121,17 +122,17 @@ export async function importaRegoleOrdini(buffer: Buffer, user: Utente): Promise
 }
 
 export function esportaRegoleOrdini(regole: readonly Regola[]): Buffer {
-  const intestazione = ['Attiva', 'Modello', 'Componenti', 'Etichetta', 'Sigle scheda', 'Cosa leggo', 'Gruppo colori', 'Distanza scheda',
+  const intestazione = ['Attiva', 'Modello', 'Componenti', 'Etichetta', 'Sigle scheda', 'Cosa leggo', 'Gruppo colori', 'Distanza scheda', 'Colore da',
     'Cerca 1', 'Distanza 1', 'Cerca 2', 'Distanza 2', 'Cerca 3', 'Distanza 3', 'Tutti i valori', 'Se non lo trova', 'Nome'];
   const righe = regole.map(r => {
     const p = (i: number) => r.nota?.passi[i];
-    return [r.attiva ? 'Sì' : 'No', r.modello, r.componenti.join(', '), r.etichetta, r.scheda?.sigle.join(', ') ?? '', r.scheda ? testoLeggi[r.scheda.leggi] : '', r.scheda?.gruppo ?? '', r.scheda?.finestra ?? '',
+    return [r.attiva ? 'Sì' : 'No', r.modello, r.componenti.join(', '), r.etichetta, r.scheda?.sigle.join(', ') ?? '', r.scheda ? testoLeggi[r.scheda.leggi] : '', r.scheda?.gruppo ?? '', r.scheda?.finestra ?? '', r.scheda?.colore_da?.join(', ') ?? '',
       p(0)?.cerca.join(', ') ?? '', p(0)?.finestra ?? '', p(1)?.cerca.join(', ') ?? '', p(1)?.finestra ?? '', p(2)?.cerca.join(', ') ?? '', p(2)?.finestra ?? '',
       r.nota?.tutti ? 'Sì' : '', r.se_no ?? '', r.nome];
   });
   const wb = XLSX.utils.book_new();
   const foglio = XLSX.utils.aoa_to_sheet([intestazione, ...righe]);
-  foglio['!cols'] = [8, 10, 28, 16, 18, 26, 12, 12, 18, 10, 18, 10, 18, 10, 12, 16, 24].map(wch => ({ wch }));
+  foglio['!cols'] = [8, 10, 28, 16, 18, 26, 12, 12, 16, 18, 10, 18, 10, 18, 10, 12, 16, 24].map(wch => ({ wch }));
   XLSX.utils.book_append_sheet(wb, foglio, 'Regole');
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }

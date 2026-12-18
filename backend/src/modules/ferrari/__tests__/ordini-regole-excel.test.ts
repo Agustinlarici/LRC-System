@@ -41,4 +41,13 @@ describe('regole ordini in Excel', () => {
   it('senza la colonna Etichetta non carica nulla', () => {
     expect(leggiRegoleOrdiniExcel(xlsx([['Modello'], ['X']])).warnings[0]).toMatch(/Etichetta/);
   });
+
+  it('«Colore da» (sigle da cui prendere il colore quando la sigla vale SI) fa il giro esporta → importa e si legge dal file', () => {
+    const reg = { ...RegolaSchema.parse({ nome: 'FCWX', etichetta: 'FCWX', componenti: ['Spoiler'],
+      scheda: { sigle: ['FCWX'], leggi: 'colori', colore_da: ['CECM', 'CECE'] }, nota: { passi: [{ cerca: ['@COLORI'], finestra: null }], tutti: false } }), id: 1 } as Regola;
+    expect(leggiRegoleOrdiniExcel(esportaRegoleOrdini([reg])).regole[0]!.scheda?.colore_da).toEqual(['CECM', 'CECE']);
+    const a = leggiRegoleOrdiniExcel(xlsx([[...testa, 'Colore da'], ['Sì', '*', 'Spoiler', 'FCWX', 'FCWX', '', '@COLORI', '', '', '', '', 'cecm, cece']])).regole[0]!;
+    expect(a.scheda?.colore_da).toEqual(['CECM', 'CECE']);
+    expect(leggiRegoleOrdiniExcel(xlsx([testa, ['Sì', '*', 'Spoiler', 'FCWX', 'FCWX', '', '@COLORI', '', '', '', '']])).regole[0]!.scheda?.colore_da).toBeUndefined();
+  });
 });
