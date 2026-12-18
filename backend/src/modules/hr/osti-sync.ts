@@ -130,6 +130,18 @@ export function pickBest(rows: Row[], today: string): Row {
     Number(vigente(b)) - Number(vigente(a)) || Number(inCorso(b)) - Number(inCorso(a)) || (ostiDate(b.dip_assunto) ?? '').localeCompare(ostiDate(a.dip_assunto) ?? ''))[0];
 }
 
+// Contratto già registrato nella scheda (tabella contratti) e vigente oggi: può venire dall'import interinali, non da Osti
+export interface ContrattoVigente { matricola: string | null; tipo: string | null; inizio: string; fine: string | null }
+const isoToOsti = (d: string) => d.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+// Se la riga Osti scelta è di un contratto non ancora iniziato (es. STR dal mese prossimo) ma la persona ha già un
+// contratto vigente registrato (es. interinale in corso), la scheda segue quest'ultimo: matricola, assunzione, fine e tipo.
+export function conContrattoVigente(r: Row, v: ContrattoVigente | undefined, today: string): { row: Row; tipo: string | null } {
+  const inizio = ostiDate(r.dip_assunto);
+  if (!v || !inizio || inizio <= today) return { row: r, tipo: null };
+  const row = { ...r, dip_matricola: v.matricola ?? '', dip_assunto: isoToOsti(v.inizio), dip_licenziato: v.fine ? isoToOsti(v.fine) : '' };
+  return { row, tipo: v.tipo ?? 'INTERINALE' };   // senza tipo = interinale, come nella scheda
+}
+
 interface ContrattoOsti { matricola: string | null; qualifica: string | null; tipo: 'STR' | 'INTERINALE' | 'ESTERNO' | null; inizio: string; fine: string | null }
 export function contrattiOf(list: Row[]): ContrattoOsti[] {
   const seen = new Set<string>();
@@ -198,9 +210,10 @@ function wantOf(r: Row, ctx: Ctx): Record<string, string | number | boolean | nu
 }
 
 // Confronta la scheda con quanto propone Osti e dice cosa scrivere
-export function buildPlan(emp: Emp, r: Row, ctx: Ctx): { plan: Plan | null; conflict: boolean } {
+export function buildPlan(emp: Emp, r: Row, ctx: Ctx, tipoVigente: string | null = null): { plan: Plan | null; conflict: boolean } {
   const want = wantOf(r, ctx);
   want.nome_osti = mergeOstiName(emp.nome_osti, r.dip_nome ?? '');
+  if (tipoVigente && tipoVigente !== 'STR') want.tipo_contratto = tipoVigente;   // contratto vigente diverso dalla riga Osti (futura)
   const licenziato = ostiDate(r.dip_licenziato);
   // Data di cessazione bloccata da HR: Osti non la tocca (né cessa/riattiva la persona)
   const bloccata = emp.data_cessazione_bloccata === true;
@@ -351,6 +364,11 @@ export async function applyRows(rows: Row[]): Promise<OstiSyncResult> {
            data_assunzione::text AS data_assunzione, data_cessazione::text AS data_cessazione,
            data_nascita::text AS data_nascita, indeterminato_data::text AS indeterminato_data
     FROM hr_employee`;
+  const vigenti = new Map((await db<{ employee_id: number; matricola: string | null; tipo: string | null; inizio: string; fine: string | null }[]>`
+    SELECT DISTINCT ON (employee_id) employee_id, matricola, tipo, data_inizio::text AS inizio, data_fine::text AS fine
+    FROM hr_employee_contract
+    WHERE data_inizio <= ${today}::date AND (data_fine IS NULL OR data_fine >= ${today}::date)
+    ORDER BY employee_id, data_inizio DESC, id DESC`).map(v => [v.employee_id, v as ContrattoVigente]));
   const [departments, plants, companies] = await Promise.all([
     db<{ id: number; name: string }[]>`SELECT id, name FROM hr_department`,
     db<{ id: number; name: string }[]>`SELECT id, name FROM hr_plant`,
@@ -418,13 +436,13 @@ export async function applyRows(rows: Row[]): Promise<OstiSyncResult> {
   const missingCat = new Set<string>();   // reparto/plant/società di Osti che da noi non esiste (non si crea in automatico)
   for (const [id, list] of matched) {
     const emp = employeeById.get(id)!;
-    const r = pickBest(list, today);
+    const { row: r, tipo: tipoVigente } = conContrattoVigente(pickBest(list, today), vigenti.get(id), today);
     const rep = repartoOf(r);
     if (rep && !ctx.deptByName.has(norm(rep))) missingCat.add('rep:' + norm(rep));
     const plant = plantOf(r), ditta = clean(r.ditta);
     if (plant && !ctx.plantByName.has(norm(plant))) missingCat.add('plant:' + norm(plant));
     if (ditta && !ctx.companyByName.has(norm(ditta))) missingCat.add('ditta:' + norm(ditta));
-    const { plan } = buildPlan(emp, r, ctx);
+    const { plan } = buildPlan(emp, r, ctx, tipoVigente);
     if (plan) plans.push(plan);
     const contratti = contrattiOf(list);
     if (contratti.length) contractJobs.push({ emp, contratti });

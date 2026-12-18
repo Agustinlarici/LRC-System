@@ -20,7 +20,7 @@ vi.mock('../../../db/client.js', () => {
 vi.mock('../../../lib/logger.js', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 import { applyEmployeeUpdate, cessaScaduti } from '../employee-update.js';
-import { buildPlan, contrattiOf, ostiDate, applyPlan, pickBest, type Ctx, type Plan } from '../osti-sync.js';
+import { buildPlan, contrattiOf, ostiDate, applyPlan, pickBest, conContrattoVigente, type Ctx, type Plan } from '../osti-sync.js';
 import { todayRome } from '../../../lib/date.js';
 import { registraContratto } from '../contracts.js';
 
@@ -360,6 +360,23 @@ describe('pickBest: quale riga Osti vale per la scheda', () => {
   });
   it('nessun vigente: resta il criterio di prima (senza cessazione passata, poi il più recente)', () => {
     expect(pickBest([inter, str] as never, '2026-12-25').dip_matricola).toBe('3556');
+  });
+});
+
+describe('riga Osti futura + contratto vigente registrato (es. interinale da CSV)', () => {
+  const oggi = '2026-12-18';
+  const ctx3 = { today: oggi, deptByName: new Map(), deptName: new Map(), plantByName: new Map(), plantName: new Map(), companyByName: new Map(), companyName: new Map(), matricolaOwner: new Map(), matricolaOf: new Map(), claimed: new Set<string>() } as unknown as Ctx;
+  const strFuturo = { dip_nome: 'Rossi Mario', dip_matricola: '0003556', ditta: 'STR', dip_assunto: '07/01/2027', dip_licenziato: '', dip_indeterminato: '1' };
+  const vigente = { matricola: '5302', tipo: 'INTERINALE', inizio: '2025-12-15', fine: '2026-12-18' };
+  const scheda = { id: 1, stato: 'attivo', matricola: '3556', tipo_contratto: 'INDETERMINATO', data_assunzione: '2027-01-07', data_cessazione: null, nome_osti: 'Rossi Mario' };
+  it('la scheda segue il contratto vigente: matricola, assunzione, fine e tipo', () => {
+    const { row, tipo } = conContrattoVigente(strFuturo as never, vigente, oggi);
+    const { plan } = buildPlan(scheda as never, row, ctx3, tipo);
+    expect(plan?.change).toMatchObject({ matricola: '5302', data_assunzione: '2025-12-15', tipo_contratto: 'INTERINALE' });
+  });
+  it('riga già iniziata o nessun vigente: nessun cambio', () => {
+    expect(conContrattoVigente(strFuturo as never, undefined, oggi).row).toBe(strFuturo);
+    expect(conContrattoVigente(strFuturo as never, vigente, '2027-01-07').row).toBe(strFuturo);
   });
 });
 
