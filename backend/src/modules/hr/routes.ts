@@ -634,6 +634,8 @@ const employeeSelect = db`
     e.contract_company_id, cc.name AS contract_company_name,
     e.capo_id, (capo.nome || ' ' || capo.cognome) AS capo_nome, (mg.nome || ' ' || mg.cognome) AS manager_nome,
     e.user_id, u.username AS account_username, e.data_assunzione, e.data_cessazione, e.data_cessazione_bloccata, e.stato, e.note,
+    -- Inizio del contratto attuale (l'ultimo per data di inizio, come negli allineamenti); senza contratti = data assunzione
+    COALESCE((SELECT k.data_inizio FROM hr_employee_contract k WHERE k.employee_id = e.id ORDER BY k.data_inizio DESC, k.id DESC LIMIT 1), e.data_assunzione) AS data_inizio_contratto,
     e.tag_id, tg.name AS tag_name, tg.color AS tag_color,
     e.in_prova, e.import_warning,
     (SELECT EXTRACT(EPOCH FROM ph.updated_at)::bigint FROM hr_employee_photo ph WHERE ph.employee_id = e.id) AS photo_version,

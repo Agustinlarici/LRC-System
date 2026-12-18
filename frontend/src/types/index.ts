@@ -776,6 +776,7 @@ export interface HrEmployee {
   user_id:                  number | null;
   account_username:         string | null;
   data_assunzione:          string;
+  data_inizio_contratto:    string;
   data_cessazione:          string | null;
   data_cessazione_bloccata: boolean;
   stato:                    HrEmployeeStatus;
