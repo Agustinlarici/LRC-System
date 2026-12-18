@@ -23,11 +23,11 @@ import { ExcelImportButton } from '@/app/produzione/_components/ExcelImportButto
 type Leggi = NonNullable<Regola['scheda']>['leggi'];
 const LEGGI: Record<Leggi, string> = { valore: 'Valore', descrizione: 'Descrizione', presenza: 'Solo se c’è', colori: 'Colori, altrimenti il testo' };
 interface Bozza {
-  modello: string; componenti: string; etichetta: string; sigle: string; leggi: Leggi; dsc: string; cda: string;
+  modello: string; componenti: string; etichetta: string; sigle: string; leggi: Leggi; dsc: string; cda: string; gru: string;
   c1: string; d1: string; c2: string; d2: string; c3: string; d3: string; tutti: boolean; seNo: string; nome: string; attiva: boolean;
 }
 const RIGHE_MAX = 500;
-const VUOTA: Bozza = { modello: '*', componenti: '', etichetta: '', sigle: '', leggi: 'colori', dsc: '', cda: '', c1: '', d1: '', c2: '', d2: '', c3: '', d3: '', tutti: false, seNo: '', nome: '', attiva: true };
+const VUOTA: Bozza = { modello: '*', componenti: '', etichetta: '', sigle: '', leggi: 'colori', dsc: '', cda: '', gru: '', c1: '', d1: '', c2: '', d2: '', c3: '', d3: '', tutti: false, seNo: '', nome: '', attiva: true };
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const lista = (t: string): string[] => t.split(/\s*(?:,|;|\|)\s*/).map(x => x.trim()).filter(Boolean);
 const num = (t: string): number | null => { const n = parseInt(t, 10); return Number.isInteger(n) && n > 0 ? n : null; };
@@ -36,7 +36,7 @@ function bozzaDa(r: Regola): Bozza {
   const c = (i: number) => r.nota?.passi[i]?.cerca.join(', ') ?? '';
   const d = (i: number) => { const f = r.nota?.passi[i]?.finestra; return f != null ? String(f) : ''; };
   return { modello: r.modello, componenti: r.componenti.join(', '), etichetta: r.etichetta, sigle: r.scheda?.sigle.join(', ') ?? '', leggi: r.scheda?.leggi ?? 'colori',
-    dsc: r.scheda?.finestra != null ? String(r.scheda.finestra) : '', cda: r.scheda?.colore_da?.join(', ') ?? '', c1: c(0), d1: d(0), c2: c(1), d2: d(1), c3: c(2), d3: d(2),
+    dsc: r.scheda?.finestra != null ? String(r.scheda.finestra) : '', cda: r.scheda?.colore_da?.join(', ') ?? '', gru: r.scheda?.gruppo ?? '', c1: c(0), d1: d(0), c2: c(1), d2: d(1), c3: c(2), d3: d(2),
     tutti: r.nota?.tutti ?? false, seNo: r.se_no ?? '', nome: r.nome === r.etichetta ? '' : r.nome, attiva: r.attiva };
 }
 
@@ -50,9 +50,10 @@ function corpoDa(b: Bozza): { body: RegolaInput } | { errore: string } {
   if (b.tutti && passi.length !== 1) return { errore: '«Tutti i valori» funziona solo con una parola da cercare' };
   const ds = num(b.dsc);
   const coloreDa = lista(b.cda).map(x => x.toUpperCase());
+  const gruppo = b.gru.trim().toUpperCase();
   return { body: {
     nome: b.nome.trim() || etichetta, attiva: b.attiva, modello: b.modello.trim() || '*', etichetta, componenti: lista(b.componenti),
-    scheda: sigle.length > 0 ? { sigle, leggi: b.leggi, ...(b.leggi === 'colori' && ds ? { finestra: ds } : {}), ...(b.leggi === 'colori' && coloreDa.length > 0 ? { colore_da: coloreDa } : {}) } : null,
+    scheda: sigle.length > 0 ? { sigle, leggi: b.leggi, ...(b.leggi === 'colori' && ds ? { finestra: ds } : {}), ...(b.leggi === 'colori' && gruppo ? { gruppo } : {}), ...(b.leggi === 'colori' && coloreDa.length > 0 ? { colore_da: coloreDa } : {}) } : null,
     nota: passi.length > 0 ? { passi, tutti: b.tutti } : null, se_no: b.seNo.trim() || null,
   } };
 }
@@ -178,6 +179,7 @@ export default function RegolePage() {
                   {(Object.keys(LEGGI) as Leggi[]).map(k => <option key={k} value={k}>{LEGGI[k]}</option>)}
                 </select>
                 <input className="input" type="number" min={1} value={nuova.dsc} onChange={e => set({ dsc: e.target.value })} placeholder="Dist. scheda" title="Solo con «Colori»: entro quanti caratteri dopo la sigla (vuoto = tutta la riga)" />
+                <input className="input" value={nuova.gru} onChange={e => set({ gru: e.target.value })} placeholder="Gruppo colori (vuoto = COLORI)" title="Solo con «Colori»: il gruppo di «Colori e varianti» in cui cercare il colore nella scheda (es. CECM)" />
                 <input className="input" value={nuova.cda} onChange={e => set({ cda: e.target.value })} placeholder="Colore da (es. CECM)" title="Solo con «Colori»: se la sigla vale solo «SI», il colore si prende da queste sigle (es. CECM vale per tutti i carboni speciali). Se la sigla ha un colore suo, vale quello." />
               </div>
               <div className="grid gap-2 md:grid-cols-3">
@@ -250,6 +252,13 @@ export default function RegolePage() {
                         <td className="px-2 py-2"><input className={cell} value={edit.b.sigle} onChange={e => setE({ sigle: e.target.value })} /></td>
                         <td className="px-2 py-2">
                           <select className={cell} value={edit.b.leggi} onChange={e => setE({ leggi: e.target.value as Leggi })}>{(Object.keys(LEGGI) as Leggi[]).map(k => <option key={k} value={k}>{LEGGI[k]}</option>)}</select>
+                          {edit.b.leggi === 'colori' && (
+                            <div className="mt-1 space-y-1">
+                              <input className={cell} type="number" min={1} value={edit.b.dsc} onChange={e => setE({ dsc: e.target.value })} placeholder="Dist. scheda" title="Entro quanti caratteri dopo la sigla (vuoto = tutta la riga)" />
+                              <input className={cell} value={edit.b.gru} onChange={e => setE({ gru: e.target.value })} placeholder="Gruppo colori" title="Gruppo di «Colori e varianti» in cui cercare il colore (vuoto = COLORI)" />
+                              <input className={cell} value={edit.b.cda} onChange={e => setE({ cda: e.target.value })} placeholder="Colore da (es. CECM)" title="Se la sigla vale solo «SI», il colore si prende da queste sigle (es. CECM vale per tutti i carboni speciali)" />
+                            </div>
+                          )}
                         </td>
                         {campiPassi(edit.b, setE, cell)}
                         <td className="px-2 py-2"><input className={cell} value={edit.b.seNo} onChange={e => setE({ seNo: e.target.value })} /></td>
