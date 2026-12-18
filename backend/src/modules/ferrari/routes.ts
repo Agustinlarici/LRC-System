@@ -218,7 +218,10 @@ ferrariRoutes.post('/ordini-sop/regole/suggerite', requireManage(VISTA), async (
 ferrariRoutes.get('/ordini-componenti', requireModule(VISTA), async (c) => {
   const lista = (c.req.query('commesse') ?? '').split(',').map(x => x.trim().slice(0, 30)).filter(Boolean);
   if (lista.length > MAX_COMMESSE_STATO) throw new HTTPException(400, { message: `Al massimo ${MAX_COMMESSE_STATO} commesse` });
-  return c.json({ commesse: await componentiCommesse(lista) });
+  // `testi=1`: aggiunge le righe d'ordine (testo della nota); solo per poche commesse, per non appesantire la risposta
+  const conTesti = c.req.query('testi') === '1';
+  if (conTesti && lista.length > 5) throw new HTTPException(400, { message: 'Con i testi al massimo 5 commesse' });
+  return c.json({ commesse: await componentiCommesse(lista, undefined, undefined, conTesti) });
 });
 
 // Prezzi (prova): regole di prezzo e confronto con la fatturazione attuale. Non modifica la fatturazione. Permesso 'fatturazione' (i prezzi non
