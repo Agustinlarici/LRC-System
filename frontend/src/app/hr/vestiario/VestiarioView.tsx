@@ -73,6 +73,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [dataSel, setDataSel] = useState(oggi);
   const [statoSel, setStatoSel] = useState<StatoConsegna>('');
+  const [soloSenzaTaglie, setSoloSenzaTaglie] = useState(false);
   const [ordine, setOrdine] = useState<OrdinePersone>('nome');
   const [cerca, setCerca] = useState('');
   const [minGiorni, setMinGiorni] = useState('');
@@ -155,8 +156,14 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const consegnaOf = useMemo(() => new Map(consegne.map(c => [c.employee_id, c])), [consegne]);
   const minG = minGiorni.trim() === '' ? null : Math.max(0, parseInt(minGiorni, 10) || 0);
 
-  // Le stesse persone filtrate valgono per le due pagine: l'elenco e il riepilogo da ordinare
-  const rows = useMemo(() => {
+  // taglia di ogni dipendente per capo: "employee_id:capo_id" → taglia
+  const tagliaOf = useMemo(() => new Map(taglie.map(t => [`${t.employee_id}:${t.capo_id}`, t.taglia])), [taglie]);
+  // «Non consegnare» e «gilet» = niente altri capi da ordinare: non è un'anagrafica incompleta
+  const senzaTaglie = (e: HrEmployee) => !esclusi.has(e.id) && !gilet.has(e.id) && !capi.some(k => tagliaOf.has(`${e.id}:${k.id}`));
+
+  // Persone dopo tutti i filtri tranne stato consegna e «senza taglie»: i contatori in alto partono da qui,
+  // così restano gli stessi quando si clicca su uno di loro
+  const base = useMemo(() => {
     const parole = norm(cerca).split(/\s+/).filter(Boolean);
     return attivi.filter(e => {
       const c = consegnaOf.get(e.id);
@@ -171,13 +178,20 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       if (plantSel.length && !(e.plant_ids ?? []).some(id => plantSel.includes(String(id)))) return false;
       if (managerSel.length && !managerSel.includes(e.manager_nome?.trim() ?? '')) return false;
       if (contrattoSel.length && !contrattoSel.includes(e.tipo_contratto?.trim() ?? '')) return false;
-      if (statoSel === 'consegnato' && !c) return false;
-      if (statoSel === 'da_consegnare' && (c || esclusi.has(e.id))) return false;
-      if (statoSel === 'non_consegnare' && !esclusi.has(e.id)) return false;
       if (minG != null && (!c || c.giorni <= minG)) return false;   // «più di N giorni»
       return true;
     });
-  }, [attivi, cerca, funzioneSel, respSel, societaSel, sessoSel, plantSel, managerSel, contrattoSel, statoSel, minG, consegnaOf, esclusi]);
+  }, [attivi, cerca, funzioneSel, respSel, societaSel, sessoSel, plantSel, managerSel, contrattoSel, minG, consegnaOf]);
+
+  // Le stesse persone filtrate valgono per le due pagine: l'elenco e il riepilogo da ordinare
+  const rows = useMemo(() => base.filter(e => {
+    const c = consegnaOf.get(e.id);
+    if (statoSel === 'consegnato' && !c) return false;
+    if (statoSel === 'da_consegnare' && (c || esclusi.has(e.id))) return false;
+    if (statoSel === 'non_consegnare' && !esclusi.has(e.id)) return false;
+    if (soloSenzaTaglie && !senzaTaglie(e)) return false;
+    return true;
+  }), [base, statoSel, soloSenzaTaglie, consegnaOf, esclusi, capi, tagliaOf, gilet]);
 
   const groupOf = (e: HrEmployee) => (dividi === 'responsabile' ? respOf(e) : funzioneOf(e));
 
@@ -208,10 +222,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
 
   const nGilet = useMemo(() => rows.filter(e => gilet.has(e.id) && !esclusi.has(e.id)).length, [rows, gilet, esclusi]);
 
-  // taglia di ogni dipendente per capo: "employee_id:capo_id" → taglia
-  const tagliaOf = useMemo(() => new Map(taglie.map(t => [`${t.employee_id}:${t.capo_id}`, t.taglia])), [taglie]);
-  // «Non consegnare» e «gilet» = niente altri capi da ordinare: non è un'anagrafica incompleta
-  const nSenzaTaglie = useMemo(() => rows.filter(e => !esclusi.has(e.id) && !gilet.has(e.id) && !capi.some(k => tagliaOf.has(`${e.id}:${k.id}`))).length, [rows, capi, tagliaOf, esclusi, gilet]);
+  const nSenzaTaglie = useMemo(() => base.filter(senzaTaglie).length, [base, senzaTaglie]);
 
   const perNome = (a: HrEmployee, b: HrEmployee) => a.cognome.localeCompare(b.cognome) || a.nome.localeCompare(b.nome);
   const elenco = useMemo(
@@ -232,8 +243,9 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     });
   }, [rows, consegnaOf, ordine]);
 
-  const nConsegnati = useMemo(() => righePersone.filter(e => consegnaOf.has(e.id)).length, [righePersone, consegnaOf]);
-  const nEsclusi = useMemo(() => righePersone.filter(e => esclusi.has(e.id) && !consegnaOf.has(e.id)).length, [righePersone, esclusi, consegnaOf]);
+  const nConsegnati = useMemo(() => base.filter(e => consegnaOf.has(e.id)).length, [base, consegnaOf]);
+  const nEsclusi = useMemo(() => base.filter(e => esclusi.has(e.id) && !consegnaOf.has(e.id)).length, [base, esclusi, consegnaOf]);
+  const nDaConsegnare = base.length - nConsegnati - nEsclusi;
   const selVisibili = righePersone.filter(e => sel.has(e.id));
   const tuttiSel = righePersone.length > 0 && selVisibili.length === righePersone.length;
 
@@ -326,6 +338,8 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     );
   }
 
+  // Contatori cliccabili sotto i filtri: quello attivo è in grassetto
+  const contatore = (attivo: boolean) => `underline-offset-2 hover:underline ${attivo ? 'font-semibold text-ink-900 underline' : ''}`;
   const cell = (n: number) => (n > 0 ? n : <span className="text-stone-300">·</span>);
 
   return (
@@ -410,9 +424,15 @@ export function VestiarioView({ tab }: { tab: Tab }) {
           </div>
         </div>
         <p className="text-sm text-muted">
-          {tab === 'persone' ? righePersone.length : rows.length} {(tab === 'persone' ? righePersone.length : rows.length) === 1 ? 'persona' : 'persone'}
-          {tab === 'persone' && <> · {nConsegnati} con vestiario consegnato · {righePersone.length - nConsegnati - nEsclusi} da consegnare{nEsclusi > 0 && <> · {nEsclusi} non consegnare</>}</>}
-          {capi.length > 0 && nSenzaTaglie > 0 && <> · <span className="text-warning">{nSenzaTaglie} senza nessuna taglia</span></>}
+          <button type="button" className={contatore(!statoSel && !soloSenzaTaglie)} onClick={() => { setStatoSel(''); setSoloSenzaTaglie(false); }}>
+            {tab === 'persone' ? righePersone.length : rows.length} {(tab === 'persone' ? righePersone.length : rows.length) === 1 ? 'persona' : 'persone'}
+          </button>
+          {tab === 'persone' && <>
+            {' · '}<button type="button" className={contatore(statoSel === 'consegnato')} onClick={() => setStatoSel(statoSel === 'consegnato' ? '' : 'consegnato')}>{nConsegnati} con vestiario consegnato</button>
+            {' · '}<button type="button" className={contatore(statoSel === 'da_consegnare')} onClick={() => setStatoSel(statoSel === 'da_consegnare' ? '' : 'da_consegnare')}>{nDaConsegnare} da consegnare</button>
+            {nEsclusi > 0 && <>{' · '}<button type="button" className={contatore(statoSel === 'non_consegnare')} onClick={() => setStatoSel(statoSel === 'non_consegnare' ? '' : 'non_consegnare')}>{nEsclusi} non consegnare</button></>}
+          </>}
+          {capi.length > 0 && nSenzaTaglie > 0 && <>{' · '}<button type="button" className={`${contatore(soloSenzaTaglie)} !text-warning`} onClick={() => setSoloSenzaTaglie(v => !v)}>{nSenzaTaglie} senza nessuna taglia</button></>}
         </p>
       </div>
 
