@@ -118,17 +118,20 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
         </thead>
         <tbody>
           {items.map(c => {
-            const ongoing = !c.data_fine || c.data_fine > today;
+            const upcoming = c.data_inizio > today;                                     // non ancora iniziato
+            const ongoing = !upcoming && (!c.data_fine || c.data_fine >= today);       // l'ultimo giorno è ancora in corso
+            const open = !upcoming && (!c.data_fine || c.data_fine > today);           // giorni ancora in crescita
             return (
               <tr key={c.id} className="border-t border-stone-100">
                 <td className="py-1.5 pr-6">{TIPO_LABEL[c.tipo ?? 'INTERINALE']}</td>
                 <td className="py-1.5">{fmtDate(c.data_inizio)}</td>
                 <td className="py-1.5">{c.data_fine ? fmtDate(c.data_fine) : 'Indeterminato'}</td>
-                <td className="py-1.5 pr-6 text-right tabular-nums">{ongoing ? `${contractDays(c)}+` : contractDays(c)}</td>
+                <td className="py-1.5 pr-6 text-right tabular-nums">{upcoming ? '—' : open ? `${contractDays(c)}+` : contractDays(c)}</td>
                 <td className="py-1.5 px-6 border-l border-stone-100">{fmtMatricola(c.matricola)}</td>
                 <td className="py-1.5 text-right"><span className="inline-flex items-center gap-2 justify-end">
                     {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-[11px] text-muted">Modificato</span>}
                     {ongoing && <StatusBadge tone="success">In corso</StatusBadge>}
+                    {upcoming && <StatusBadge tone="info">Prossimo</StatusBadge>}
                     {manage && (
                       <button type="button" onClick={() => openEdit(c)} title="Modifica" aria-label="Modifica contratto" className="p-1 rounded text-muted hover:text-accent-ink hover:bg-stone-100">
                         <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" /></svg>
