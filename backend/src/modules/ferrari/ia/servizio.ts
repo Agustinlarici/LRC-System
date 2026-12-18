@@ -453,7 +453,8 @@ export class ServizioIa {
     const [j] = await db<Job[]>`SELECT ${COLONNE_JOB} FROM ferrari_ia_job WHERE id = ${jobId}`;
     if (!j) throw new HTTPException(404, { message: 'Lavoro non trovato' });
     const passi = await db`SELECT passo, stato, dettaglio, at FROM ferrari_ia_passo WHERE job_id = ${jobId} ORDER BY id`;
-    const [r] = await db<{ esito: string; discrepanze: Discrepanza[]; avvisi: unknown; metriche: unknown }[]>`SELECT esito, discrepanze, avvisi, metriche FROM ferrari_ia_risultato WHERE job_id = ${jobId}`;
+    // `lettura`: quello che la IA ha letto riga per riga (serve a «Analisi in diretta», che lo mostra accanto alla lettura della VM)
+    const [r] = await db<{ esito: string; discrepanze: Discrepanza[]; avvisi: unknown; metriche: unknown; lettura: unknown }[]>`SELECT esito, discrepanze, avvisi, metriche, lettura FROM ferrari_ia_risultato WHERE job_id = ${jobId}`;
     return { job: j, passi, risultato: r ?? null };
   }
 }
