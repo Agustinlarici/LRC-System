@@ -94,6 +94,7 @@ export async function applyEmployeeUpdate(
     silent: boolean; actor: UpdateActor;
     tx?: typeof db;              // dentro una transazione (approvazione richieste di modifica)
     soloEventiBase?: boolean;    // sync Osti: ha già il suo evento riassuntivo, niente evento per campo
+    riattivazioneComeModifica?: boolean;   // cessato → attivo perché la scadenza era stata dimenticata (non è un rientro): evento «Modifica: Stato»
   },
 ): Promise<void> {
   // Senza transazione del chiamante: UPDATE ed eventi vanno insieme (o niente), altrimenti una scheda
@@ -157,7 +158,7 @@ export async function applyEmployeeUpdate(
     const riattivato = updates.stato !== undefined && updates.stato !== 'cessato' && existing.stato === 'cessato';
     const haCessazione = events.some(e => e.event_type === 'cessazione');
     if (updates.stato !== undefined && updates.stato !== existing.stato && updates.stato !== 'cessato') {
-      events.push(riattivato
+      events.push(riattivato && !opts.riattivazioneComeModifica
         ? { event_type: 'rientro', from_value: existing.stato, to_value: updates.stato }
         : { event_type: 'altro', from_value: existing.stato ?? null, to_value: updates.stato, note: 'Modifica: Stato' });
     }
@@ -196,6 +197,13 @@ export async function applyEmployeeUpdate(
       })}
     `;
   }
+}
+
+// Modifica a mano della scheda: un «cessato» a cui si dà una data di cessazione futura (stato non toccato) è di nuovo
+// in servizio fino a quella data. Senza questo resterebbe «cessato» con una cessazione futura.
+export function schedaRiattivaCessato(statoAttuale: string | null, updates: Record<string, any>, oggi: string): boolean {
+  if (statoAttuale !== 'cessato' || updates.stato !== undefined || !updates.data_cessazione) return false;
+  return String(updates.data_cessazione).slice(0, 10) > oggi;
 }
 
 const ACTOR_SISTEMA: UpdateActor = { id: null, display_name: 'Cessazione automatica' };

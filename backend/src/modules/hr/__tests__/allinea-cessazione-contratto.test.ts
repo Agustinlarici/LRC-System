@@ -40,3 +40,43 @@ describe('contratto già finito (la sync Osti non lo riapre)', () => {
     expect(contrattoGiaFinito(null, '2026-12-11')).toBe(false);
   });
 });
+
+import { contrattoRiattivaCessato } from '../contracts.js';
+import { schedaRiattivaCessato } from '../employee-update.js';
+
+describe('riattivazione di un cessato con contratto allungato (contratto)', () => {
+  const oggi = '2026-12-18';
+  it('contratto già iniziato e con fine futura o aperto: torna attivo', () => {
+    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2027-02-05' }, oggi)).toBe(true);
+    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: null }, oggi)).toBe(true);
+  });
+  it('fine già trascorsa (o di oggi): resta cessato', () => {
+    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2026-12-18' }, oggi)).toBe(false);
+    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2026-11-30' }, oggi)).toBe(false);
+  });
+  it('contratto che inizia in futuro: resta cessato fino all\'inizio', () => {
+    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2027-01-10', data_fine: '2027-06-30' }, oggi)).toBe(false);
+  });
+  it('chi non è cessato non è toccato', () => {
+    expect(contrattoRiattivaCessato('attivo', { data_inizio: '2026-08-24', data_fine: '2027-02-05' }, oggi)).toBe(false);
+  });
+});
+
+describe('riattivazione di un cessato con cessazione futura (scheda)', () => {
+  const oggi = '2026-12-18';
+  it('cessato + data di cessazione futura, stato non toccato: torna attivo', () => {
+    expect(schedaRiattivaCessato('cessato', { data_cessazione: '2027-02-05' }, oggi)).toBe(true);
+  });
+  it('data passata, di oggi o assente: resta cessato', () => {
+    expect(schedaRiattivaCessato('cessato', { data_cessazione: '2026-12-18' }, oggi)).toBe(false);
+    expect(schedaRiattivaCessato('cessato', { data_cessazione: '2026-05-31' }, oggi)).toBe(false);
+    expect(schedaRiattivaCessato('cessato', { data_cessazione: null }, oggi)).toBe(false);
+    expect(schedaRiattivaCessato('cessato', { nome: 'x' }, oggi)).toBe(false);
+  });
+  it('stato esplicito nella richiesta: decide chi chiama', () => {
+    expect(schedaRiattivaCessato('cessato', { stato: 'cessato', data_cessazione: '2027-02-05' }, oggi)).toBe(false);
+  });
+  it('chi non è cessato non cambia', () => {
+    expect(schedaRiattivaCessato('attivo', { data_cessazione: '2027-02-05' }, oggi)).toBe(false);
+  });
+});

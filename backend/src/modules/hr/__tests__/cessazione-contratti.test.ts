@@ -132,6 +132,12 @@ describe('storico: ogni modifica della scheda lascia un evento', () => {
     expect(eventi()).toEqual([expect.objectContaining({ event_type: 'rientro', from_value: 'cessato', to_value: 'attivo' })]);
   });
 
+  it('riattivazione per scadenza dimenticata: evento «Modifica: Stato», non «rientro»', async () => {
+    await edit({ stato: 'cessato', data_cessazione: FUTURA }, { stato: 'attivo', data_cessazione: FUTURA }, { riattivazioneComeModifica: true });
+    expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: 'cessato', to_value: 'attivo', note: 'Modifica: Stato' })]);
+    expect(updateSet()).toMatchObject({ stato: 'attivo', data_cessazione: FUTURA });
+  });
+
   it('altro cambio di stato (attivo → aspettativa)', async () => {
     await edit({}, { stato: 'aspettativa' });
     expect(eventi()).toEqual([expect.objectContaining({ event_type: 'altro', from_value: 'attivo', to_value: 'aspettativa', note: 'Modifica: Stato' })]);

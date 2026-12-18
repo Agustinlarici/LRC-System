@@ -11,7 +11,7 @@ import { hrDocumentRoutes } from './documents.js';
 import { hrOstiRoutes } from './osti.js';
 import { hrContractRoutes, allineaUltimoContratto, creaContrattoDaScheda, decidiRiallineo } from './contracts.js';
 import { hrVestiarioRoutes } from './vestiario-routes.js';
-import { applyEmployeeUpdate, cessaScaduti } from './employee-update.js';
+import { applyEmployeeUpdate, cessaScaduti, schedaRiattivaCessato } from './employee-update.js';
 import { ricostruisciEventi } from './ricostruzione-eventi.js';
 import { runOstiSync, isOstiSyncRunning } from './osti-sync.js';
 import { logger } from '../../lib/logger.js';
@@ -997,7 +997,9 @@ hrRoutes.patch('/employees/:id', requireModule('hr'), async (c) => {
     const [attuale] = await tx`SELECT * FROM hr_employee WHERE id = ${id} FOR UPDATE`;
     if (!attuale) throw new HTTPException(404, { message: 'Dipendente non trovato' });
     const prima = await dataCessazioneOf(tx, id);
-    await applyEmployeeUpdate(id, attuale, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db });
+    const riattiva = schedaRiattivaCessato(attuale.stato, updates, todayRome());
+    if (riattiva) updates.stato = 'attivo';   // cessato con nuova cessazione futura = torna in servizio
+    await applyEmployeeUpdate(id, attuale, updates, { silent: senzaStorico, actor: user, tx: tx as unknown as typeof db, riattivazioneComeModifica: riattiva });
     const dopo = await dataCessazioneOf(tx, id);
     return allinea && dopo !== prima ? allineaUltimoContratto(tx, id, dopo, user, senzaStorico) : null;
   });

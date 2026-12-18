@@ -433,9 +433,15 @@ export async function allineaUltimoContratto(tx: any, employeeId: number, fine: 
   return { esito, id: ultimo.id, prima: ultimo.data_fine, dopo: fine };
 }
 
+// Un «cessato» il cui ultimo contratto è già iniziato e resta aperto o finisce in futuro (es. interinale scaduto,
+// poi il contratto è stato allungato a mano) torna «attivo». Un contratto che inizia in futuro non lo riattiva ancora.
+export function contrattoRiattivaCessato(stato: string | null, ultimo: { data_inizio: string; data_fine: string | null }, today: string): boolean {
+  return stato === 'cessato' && ultimo.data_inizio <= today && (!ultimo.data_fine || ultimo.data_fine > today);
+}
+
 // Contratto → scheda (solo dopo la modifica dell'ultimo contratto): la scheda prende la sua fine.
-// Non si tocca: data bloccata da HR, persona senza contratti, persona già cessata se l'ultimo contratto
-// è aperto o finisce in futuro (non si riattiva né si lascia «cessato» con data futura). Elimina un contratto
+// Non si tocca: data bloccata da HR, persona senza contratti. Una persona «cessato» il cui ultimo contratto è
+// aperto o finisce in futuro torna attiva (evento «Modifica: Stato», non «rientro»; vedi contrattoRiattivaCessato). Elimina un contratto
 // NON allinea la scheda: cancellare l'ultimo contratto non deve poter mettere a «cessato» chi è in servizio.
 // Silenzioso: l'evento di fine contratto lo ha già scritto la modifica del contratto (niente doppioni).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -446,8 +452,12 @@ async function allineaSchedaAlContratto(tx: any, employeeId: number, user: Attor
   if (!ultimo) return;
   const [emp] = await tx`SELECT *, data_cessazione::text AS cessazione_txt FROM hr_employee WHERE id = ${employeeId} FOR UPDATE`;
   if (!emp || emp.data_cessazione_bloccata) return;
+  if (contrattoRiattivaCessato(emp.stato, ultimo, today)) {
+    await applyEmployeeUpdate(employeeId, emp, { stato: 'attivo', data_cessazione: ultimo.data_fine }, { silent: false, actor: user, tx, riattivazioneComeModifica: true });
+    return;
+  }
   if ((emp.cessazione_txt ?? null) === ultimo.data_fine) return;
-  if (emp.stato === 'cessato' && (!ultimo.data_fine || ultimo.data_fine > today)) return;
+  if (emp.stato === 'cessato' && (!ultimo.data_fine || ultimo.data_fine > today)) return;   // contratto futuro: resta cessato fino all'inizio
   await applyEmployeeUpdate(employeeId, emp, { data_cessazione: ultimo.data_fine }, { silent: true, actor: user, tx });
 }
 
