@@ -16,6 +16,9 @@ export const SchedaRegolaSchema = z.object({
   leggi: z.enum(['valore', 'descrizione', 'presenza', 'colori']),
   gruppo: z.string().trim().min(1).max(40).optional(),    // gruppo di «Colori e varianti» per leggi = colori (default COLORI)
   finestra: z.number().int().min(1).max(2000).nullable().optional(),   // leggi = colori: cerca il colore solo nei primi N caratteri dopo la sigla (vuoto = tutta la riga)
+  // leggi = colori: se la sigla vale solo «SI» (es. FCWX ... SI) il colore sta in un'altra sigla che vale per tutte (es. CECM: carbonio speciale);
+  // si prende dalla prima di queste che c'e' nella scheda e ha un colore. Se la sigla ha un colore suo, vale quello.
+  colore_da: z.array(z.string().trim().min(1).max(30)).max(10).optional(),
 });
 export const NotaRegolaSchema = z.object({
   passi: z.array(PassoSequenzaSchema).min(1).max(3),
@@ -42,6 +45,20 @@ export interface RisultatoComponente { componente: string; codici: string[]; voc
 
 const unici = (v: string[]): string[] => [...new Set(v.map(collapse).filter(Boolean))];
 
+/** I colori che dice una riga della scheda (cercati in tutta la riga: descrizione, valore, nota e testo libero; con «finestra» solo nei primi N caratteri);
+ *  se nessuno e' riconosciuto, quello che c'e' (valore e testo): una sigla con un testo ma senza colore riconosciuto non resta vuota. */
+function coloriDi(o: Opzione, scheda: NonNullable<Regola['scheda']>, gruppi: Gruppi): string[] {
+  const cl = classeValore(o.valore);
+  const pezzi: string[] = [];
+  if (cl === 'TESTO' || cl === 'NUMERO') pezzi.push(o.valore);
+  const libero = testoLibero(o).trim();
+  if (libero) pezzi.push(libero);
+  const riga = [o.descrizione, o.valore, o.nota, libero].map(x => x.trim()).filter(Boolean).join(' ');
+  const testo = scheda.finestra ? riga.slice(0, scheda.finestra) : riga;
+  const trovati = testo ? trovaTutte(testo, { cerca: [`@${scheda.gruppo ?? 'COLORI'}`], finestra: null }, gruppi) : [];
+  return trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : [];
+}
+
 /** Cosa dice la scheda per una regola: i valori sotto le sigle (la parte libera vale come testo del valore). */
 export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione[], gruppi: Gruppi = new Map()): string[] {
   if (!r.scheda) return [];
@@ -57,13 +74,14 @@ export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione
     const libero = testoLibero(o).trim();
     if (libero) pezzi.push(libero);
     if (r.scheda.leggi === 'colori') {
-      // il colore si cerca in tutta la riga della sigla (descrizione, valore, nota e testo libero), non solo dove la cella lo mostra;
-      // con «finestra» solo nei primi N caratteri dopo la sigla
-      const riga = [o.descrizione, o.valore, o.nota, libero].map(x => x.trim()).filter(Boolean).join(' ');
-      const testo = r.scheda.finestra ? riga.slice(0, r.scheda.finestra) : riga;
-      const trovati = testo ? trovaTutte(testo, { cerca: [`@${r.scheda.gruppo ?? 'COLORI'}`], finestra: null }, gruppi) : [];
-      // i colori trovati; se nessuno, quello che c'e' (valore e testo): una scheda con la sigla ma senza colore riconosciuto non resta vuota
-      out.push(...(trovati.length > 0 ? trovati.map(c => c.valore ?? c.testo) : pezzi.length > 0 ? pezzi : o.nota.trim() ? [o.nota.trim()] : cl === 'SI' || cl === 'EXTRA' ? ['SI'] : []));
+      const propri = coloriDi(o, r.scheda, gruppi);
+      if (propri.length > 0) { out.push(...propri); continue; }
+      // la sigla vale solo «SI» (o «EXTRACAMPIONARIO - NOT STANDARD»): il colore puo' stare nella sigla che vale per tutte (es. CECM per i carboni speciali)
+      if (cl === 'SI' || cl === 'EXTRA') {
+        const da = (r.scheda.colore_da ?? []).map(collapse);
+        const altro = da.map(cod => opzioni.filter(x => collapse(x.codice) === cod).flatMap(x => coloriDi(x, r.scheda!, gruppi))).find(v => v.length > 0);
+        out.push(...(altro ?? ['SI']));
+      }
       continue;
     }
     // una sigla con valore «SI» o «EXTRACAMPIONARIO - NOT STANDARD» e nient'altro (es. HBSA ... SI) c'e': non resta vuota, vale «SI»

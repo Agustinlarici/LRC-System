@@ -23,11 +23,11 @@ import { ExcelImportButton } from '@/app/produzione/_components/ExcelImportButto
 type Leggi = NonNullable<Regola['scheda']>['leggi'];
 const LEGGI: Record<Leggi, string> = { valore: 'Valore', descrizione: 'Descrizione', presenza: 'Solo se c’è', colori: 'Colori, altrimenti il testo' };
 interface Bozza {
-  modello: string; componenti: string; etichetta: string; sigle: string; leggi: Leggi; dsc: string;
+  modello: string; componenti: string; etichetta: string; sigle: string; leggi: Leggi; dsc: string; cda: string;
   c1: string; d1: string; c2: string; d2: string; c3: string; d3: string; tutti: boolean; seNo: string; nome: string; attiva: boolean;
 }
 const RIGHE_MAX = 500;
-const VUOTA: Bozza = { modello: '*', componenti: '', etichetta: '', sigle: '', leggi: 'colori', dsc: '', c1: '', d1: '', c2: '', d2: '', c3: '', d3: '', tutti: false, seNo: '', nome: '', attiva: true };
+const VUOTA: Bozza = { modello: '*', componenti: '', etichetta: '', sigle: '', leggi: 'colori', dsc: '', cda: '', c1: '', d1: '', c2: '', d2: '', c3: '', d3: '', tutti: false, seNo: '', nome: '', attiva: true };
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const lista = (t: string): string[] => t.split(/\s*(?:,|;|\|)\s*/).map(x => x.trim()).filter(Boolean);
 const num = (t: string): number | null => { const n = parseInt(t, 10); return Number.isInteger(n) && n > 0 ? n : null; };
@@ -36,7 +36,7 @@ function bozzaDa(r: Regola): Bozza {
   const c = (i: number) => r.nota?.passi[i]?.cerca.join(', ') ?? '';
   const d = (i: number) => { const f = r.nota?.passi[i]?.finestra; return f != null ? String(f) : ''; };
   return { modello: r.modello, componenti: r.componenti.join(', '), etichetta: r.etichetta, sigle: r.scheda?.sigle.join(', ') ?? '', leggi: r.scheda?.leggi ?? 'colori',
-    dsc: r.scheda?.finestra != null ? String(r.scheda.finestra) : '', c1: c(0), d1: d(0), c2: c(1), d2: d(1), c3: c(2), d3: d(2),
+    dsc: r.scheda?.finestra != null ? String(r.scheda.finestra) : '', cda: r.scheda?.colore_da?.join(', ') ?? '', c1: c(0), d1: d(0), c2: c(1), d2: d(1), c3: c(2), d3: d(2),
     tutti: r.nota?.tutti ?? false, seNo: r.se_no ?? '', nome: r.nome === r.etichetta ? '' : r.nome, attiva: r.attiva };
 }
 
@@ -49,9 +49,10 @@ function corpoDa(b: Bozza): { body: RegolaInput } | { errore: string } {
   if (sigle.length === 0 && passi.length === 0) return { errore: 'Serve almeno una sigla (scheda) o una parola da cercare (nota)' };
   if (b.tutti && passi.length !== 1) return { errore: '«Tutti i valori» funziona solo con una parola da cercare' };
   const ds = num(b.dsc);
+  const coloreDa = lista(b.cda).map(x => x.toUpperCase());
   return { body: {
     nome: b.nome.trim() || etichetta, attiva: b.attiva, modello: b.modello.trim() || '*', etichetta, componenti: lista(b.componenti),
-    scheda: sigle.length > 0 ? { sigle, leggi: b.leggi, ...(b.leggi === 'colori' && ds ? { finestra: ds } : {}) } : null,
+    scheda: sigle.length > 0 ? { sigle, leggi: b.leggi, ...(b.leggi === 'colori' && ds ? { finestra: ds } : {}), ...(b.leggi === 'colori' && coloreDa.length > 0 ? { colore_da: coloreDa } : {}) } : null,
     nota: passi.length > 0 ? { passi, tutti: b.tutti } : null, se_no: b.seNo.trim() || null,
   } };
 }
@@ -177,6 +178,7 @@ export default function RegolePage() {
                   {(Object.keys(LEGGI) as Leggi[]).map(k => <option key={k} value={k}>{LEGGI[k]}</option>)}
                 </select>
                 <input className="input" type="number" min={1} value={nuova.dsc} onChange={e => set({ dsc: e.target.value })} placeholder="Dist. scheda" title="Solo con «Colori»: entro quanti caratteri dopo la sigla (vuoto = tutta la riga)" />
+                <input className="input" value={nuova.cda} onChange={e => set({ cda: e.target.value })} placeholder="Colore da (es. CECM)" title="Solo con «Colori»: se la sigla vale solo «SI», il colore si prende da queste sigle (es. CECM vale per tutti i carboni speciali). Se la sigla ha un colore suo, vale quello." />
               </div>
               <div className="grid gap-2 md:grid-cols-3">
                 {([['c1', 'd1', 'Nota: cerca (es. GPE1)'], ['c2', 'd2', 'Poi cerca (es. @COLORI)'], ['c3', 'd3', 'Poi cerca']] as const).map(([c, d, ph]) => (
@@ -270,7 +272,7 @@ export default function RegolePage() {
                         })()}</td>
                       <td className="px-3 py-2 font-medium">{r.etichetta}{unLato(r) && <span className="ml-2" title={r.scheda ? 'Legge solo la scheda: non c’è un confronto con la nota ordine' : 'Legge solo la nota: non c’è un confronto con la scheda'}><StatusBadge tone="neutral">{r.scheda ? 'solo scheda' : 'solo nota'}</StatusBadge></span>}</td>
                       <td className="px-3 py-2 font-mono">{r.scheda ? r.scheda.sigle.join(', ') : nd}</td>
-                      <td className="px-3 py-2 text-muted">{r.scheda ? `${LEGGI[r.scheda.leggi]}${r.scheda.finestra ? ` (${r.scheda.finestra} car.)` : ''}` : nd}</td>
+                      <td className="px-3 py-2 text-muted">{r.scheda ? `${LEGGI[r.scheda.leggi]}${r.scheda.finestra ? ` (${r.scheda.finestra} car.)` : ''}${r.scheda.colore_da?.length ? ` · se SI, colore da ${r.scheda.colore_da.join(', ')}` : ''}` : nd}</td>
                       {[0, 1, 2].map(i => {
                         const p = r.nota?.passi[i];
                         return (
