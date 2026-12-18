@@ -88,7 +88,7 @@ const MODULE_KEY_MAP: Record<string, ModuleKey | ModuleKey[]> = {
   '/hr/richieste':            ['hr', 'hr_team'],
   '/hr/scadenze':             ['hr', 'hr_team'],
   '/hr/documenti':            'hr',
-  '/hr/vestiario':            'hr',
+  '/hr/vestiario/persone':    'hr',
   '/hr/organigramma':         ['hr', 'hr_team'],
   '/hr/analisi':              'hr',
   '/hr/evoluzione':           'hr',
@@ -194,12 +194,14 @@ export function Sidebar() {
   }
 
   function isActive(href: string): boolean {
-    if (href === '/') return pathname === '/';
-    if (pathname === href) return true;
-    if (pathname.startsWith(href + '/')) {
+    // Vestiario si apre su «Persone e consegne»; il Riepilogo (/hr/vestiario) è lo stesso modulo
+    const path = pathname === '/hr/vestiario' ? '/hr/vestiario/persone' : pathname;
+    if (href === '/') return path === '/';
+    if (path === href) return true;
+    if (path.startsWith(href + '/')) {
       // Don't mark parent active if a sibling module more specifically matches
       const allHrefs = Object.keys(MODULE_KEY_MAP);
-      const hasSibling = allHrefs.some(h => h !== href && h.startsWith(href + '/') && pathname.startsWith(h));
+      const hasSibling = allHrefs.some(h => h !== href && h.startsWith(href + '/') && path.startsWith(h));
       return !hasSibling;
     }
     return false;
