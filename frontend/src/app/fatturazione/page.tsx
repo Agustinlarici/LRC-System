@@ -12,18 +12,23 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { IconSettings } from '@/components/icons/ModuleIcons';
+import { Tabs } from '@/components/ui/Tabs';
 import { eur } from './_components/TabellaDespacho';
+import { TabellaRighe } from './_components/TabellaRighe';
 
 interface Stato { ultima_sync: string | null; in_corso: boolean; errore: string | null }
 interface Despacho { shipment_id: string; shipment_date: string; customer_account: string; line_count: number; totale_str: number; senza_regola: number }
 const dataOra = (iso: string) => new Date(iso).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const SCHEDE = ['spedizioni', 'righe'] as const;
+const ETICHETTE = { spedizioni: 'Spedizioni', righe: 'Tutte le righe' };
 
 export default function FatturazionePage() {
   const { canManage } = useAuth();
   const toast = useToast();
   const router = useRouter();
   const manage = canManage('fatturazione');
+  const [tab, setTab] = useState<(typeof SCHEDE)[number]>('spedizioni');
   const [stato, setStato] = useState<Stato | null>(null);
   const [rows, setRows] = useState<Despacho[]>([]);
   const [from, setFrom] = useState('');
@@ -110,6 +115,9 @@ export default function FatturazionePage() {
         )}
       />
 
+      <Tabs tabs={SCHEDE} value={tab} onChange={setTab} labels={ETICHETTE} />
+
+      {tab === 'righe' ? <TabellaRighe /> : (<>
       {error && <div className="mb-4 rounded-ctl bg-danger-soft p-3 text-sm text-danger">{error}</div>}
 
       <div className="card !p-0 overflow-hidden">
@@ -175,6 +183,7 @@ export default function FatturazionePage() {
           </div>
         )}
       </div>
+      </>)}
     </div>
   );
 }

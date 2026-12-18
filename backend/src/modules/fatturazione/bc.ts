@@ -27,6 +27,7 @@ export interface RigaDespacho {
   article_code: string;
   quantity:     number;
   order_no:     string;
+  order_line_no: number;
   descrizione:  string;
   descrizione_articolo: string;
   lsa_model:    string;
@@ -41,7 +42,7 @@ export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespa
     const ph = shipmentIds.map((id, i) => { req.input(`s${i}`, sql.VarChar(50), id); return `@s${i}`; });
     const res = await req.query(`
       SELECT l.[Document No_] AS shipment_id, l.[Line No_] AS line_no, l.[No_] AS article_code,
-             l.[Quantity (Base)] AS quantity, l.[Order No_] AS order_no,
+             l.[Quantity (Base)] AS quantity, l.[Order No_] AS order_no, l.[Order Line No_] AS order_line_no,
              LTRIM(RTRIM(ISNULL(lsa.[${LSA_DESC_EXT}], ''))) AS descrizione,
              LTRIM(RTRIM(ISNULL(sl.[Description], ''))) AS descrizione_articolo,
              LTRIM(RTRIM(ISNULL(lsa.[${LSA_MODEL_EXT}], ''))) AS lsa_model,
@@ -63,6 +64,7 @@ export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespa
       article_code: String(r.article_code ?? '').trim(),
       quantity:     Number(r.quantity ?? 0),
       order_no:     String(r.order_no ?? '').trim(),
+      order_line_no: Number(r.order_line_no ?? 0),
       descrizione:  String(r.descrizione ?? '').trim(),
       descrizione_articolo: String(r.descrizione_articolo ?? '').trim(),
       lsa_model:    String(r.lsa_model ?? '').trim(),
@@ -142,6 +144,51 @@ export async function getFornitoriRiceventi(richieste: RichiestaFornitori[], for
       const perComp = ricevuti.get(r.commessa);
       if (perComp) for (const c of comp.get(r.article_code) ?? []) for (const f of perComp.get(c) ?? []) trovati.add(f);
       out.set(`${r.commessa}|${r.article_code}`, [...trovati].sort());
+    }
+    return out;
+  } finally {
+    await pool.close();
+  }
+}
+
+// Fatturato: righe fattura di vendita (Sales Invoice Line) collegate alla riga d'ordine della spedizione. Sola lettura.
+const INVOICE_LINE_TABLE = 'STR$Sales Invoice Line$437dbf0e-84ff-417a-965d-ed2bb9650972';
+
+export interface ChiaveOrdine { order_no: string; order_line_no: number }
+export interface Fatturato { qta: number; importo: number; nSped: number }
+
+/**
+ * Per ogni (ordine, riga d'ordine): somma di Quantity e Amount delle righe fattura e numero di righe di spedizione (con quantita' > 0)
+ * di quella riga d'ordine in tutto BC. Chiave = «ordine|riga». Senza fattura: qta 0 e importo 0. Le chiavi con ordine vuoto non si cercano
+ * (una riga di testo coinciderebbe con centinaia di migliaia di righe). Le note di credito non si considerano.
+ */
+export async function getFatturato(chiavi: ChiaveOrdine[]): Promise<Map<string, Fatturato>> {
+  const out = new Map<string, Fatturato>();
+  const valide = chiavi.filter(c => c.order_no !== '' && c.order_line_no > 0);
+  if (valide.length === 0) return out;
+  const pool = await sql.connect(getDynamicsConfig());
+  try {
+    const fatt = new Map<string, { qta: number; importo: number }>();
+    const sped = new Map<string, number>();
+    for (const parte of blocchi([...new Set(valide.map(c => c.order_no))], BLOCCO_PARAM)) {
+      const run = async (tabella: string, campi: string, extra: string) => {
+        const req = pool.request();
+        const ph = parte.map((o, i) => { req.input(`o${i}`, sql.NVarChar(50), o); return `@o${i}`; });
+        return (await req.query(`
+          SELECT LTRIM(RTRIM([Order No_])) AS o, [Order Line No_] AS ol, ${campi}
+          FROM [${tabella}] WITH (NOLOCK)
+          WHERE [Order No_] IN (${ph.join(', ')})${extra}
+          GROUP BY LTRIM(RTRIM([Order No_])), [Order Line No_]`)).recordset as Array<Record<string, unknown>>;
+      };
+      for (const r of await run(INVOICE_LINE_TABLE, 'SUM([Quantity]) AS qta, SUM([Amount]) AS importo', ''))
+        fatt.set(`${r.o}|${r.ol}`, { qta: Number(r.qta ?? 0), importo: Number(r.importo ?? 0) });
+      for (const r of await run(LINE_TABLE, 'COUNT(*) AS n', ' AND [Quantity (Base)] > 0'))
+        sped.set(`${r.o}|${r.ol}`, Number(r.n ?? 0));
+    }
+    for (const c of valide) {
+      const k = `${c.order_no}|${c.order_line_no}`;
+      const f = fatt.get(k);
+      out.set(k, { qta: f?.qta ?? 0, importo: Math.round((f?.importo ?? 0) * 100) / 100, nSped: sped.get(k) ?? 0 });
     }
     return out;
   } finally {

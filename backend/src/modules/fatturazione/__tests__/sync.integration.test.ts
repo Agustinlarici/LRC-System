@@ -11,6 +11,7 @@ vi.mock('../../edi/dynamics-client.js', () => ({
 }));
 vi.mock('../bc.js', () => ({
   getFornitoriRiceventi: vi.fn(async () => new Map<string, string[]>()),
+  getFatturato: vi.fn(async () => new Map()),
   getRigheDespachi: vi.fn(async (ids: string[]) => ids.flatMap(id => [
     { shipment_id: id, line_no: 1, article_code: 'ART1', quantity: 2, order_no: 'O1', descrizione: 'PPE1 ROSSO' },
     ...(id === 'D1' ? [{ shipment_id: id, line_no: 2, article_code: 'ART2', quantity: 1, order_no: 'O1', descrizione: '' }] : []),
@@ -91,5 +92,34 @@ describe.skipIf(!URL)('Fatturazione — sincronizzazione', () => {
     } finally {
       await db`DELETE FROM fatt_regola`; await db`DELETE FROM fatt_regola_forn`;
     }
+  });
+
+  describe('fatturato', () => {
+    const riga = (line_no: number, order_no: string, order_line_no: number) =>
+      ({ shipment_id: 'D1', line_no, article_code: 'ART1', quantity: 2, order_no, order_line_no, descrizione: 'X', descrizione_articolo: '', lsa_model: '', commessa: '' });
+
+    it('salva importo, quantita e numero di spedizioni letti da BC; senza fattura 0; riga senza ordine NULL', async () => {
+      const { getRigheDespachi, getFatturato } = await import('../bc.js');
+      vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'O1', 10000), riga(2, 'O2', 20000), riga(3, '', 0)] as never);
+      vi.mocked(getFatturato).mockClear();
+      vi.mocked(getFatturato).mockResolvedValueOnce(new Map([['O1|10000', { qta: 2, importo: 100, nSped: 1 }], ['O2|20000', { qta: 0, importo: 0, nSped: 1 }]]));
+      expect(await sync.sincronizza()).toBe(3);
+      expect(vi.mocked(getFatturato).mock.calls[0]![0]).toEqual([
+        { order_no: 'O1', order_line_no: 10000 }, { order_no: 'O2', order_line_no: 20000 }, { order_no: '', order_line_no: 0 }]);
+      const r = await db<{ line_no: number; fatt_importo: string | null; fatt_qta: string | null; fatt_n_sped: number | null }[]>`
+        SELECT line_no, fatt_importo::text, fatt_qta::text, fatt_n_sped FROM fatt_riga WHERE shipment_id = 'D1' ORDER BY line_no`;
+      expect(r.map(x => [x.fatt_importo, x.fatt_qta, x.fatt_n_sped])).toEqual([['100.00', '2.0000', 1], ['0.00', '0.0000', 1], [null, null, null]]);
+    });
+
+    it('se BC non risponde sul fatturato la sincronizzazione continua e le righe restano NULL (non lette)', async () => {
+      const { getRigheDespachi, getFatturato } = await import('../bc.js');
+      vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'O1', 10000)] as never);
+      vi.mocked(getFatturato).mockRejectedValueOnce(new Error('timeout'));
+      expect(await sync.sincronizza()).toBe(1);
+      const [r] = await db<{ fatt_qta: string | null }[]>`SELECT fatt_qta::text FROM fatt_riga WHERE shipment_id = 'D1'`;
+      expect(r!.fatt_qta).toBeNull();
+      const [st] = await db<{ errore: string | null; ultima_sync: Date | null }[]>`SELECT errore, ultima_sync FROM fatt_sync_stato`;
+      expect(st!.errore).toBeNull(); expect(st!.ultima_sync).not.toBeNull();
+    });
   });
 });
