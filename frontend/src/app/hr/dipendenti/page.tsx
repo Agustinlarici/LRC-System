@@ -317,10 +317,12 @@ export default function DipendentiPage() {
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
   const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv, fGruppo, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
-  const hasFilters = !!(fNominativo || fMatricola || fMansione.length || fResp.length || fManager.length || fSesso.length || fCategoria.length
-    || fNazionalita.length || fTipoNaz.length || fLivello.length || fTipoContratto.length || funzioneFilter.length || repartoFilter.length || plantFilter.length
-    || societaFilter.length || tagFilter.length || inProvaFilter || avvisoFilter || !(statoFilter.length === 1 && statoFilter[0] === 'attivo')
-    || extraCount > 0);
+  // Quanti filtri sono attivi (ogni campo/menu conta uno). Il «normale» è solo Stato = attivo: non conta.
+  const nFiltri = [fNominativo, fMatricola, fMansione.length, fResp.length, fManager.length, fSesso.length, fCategoria.length,
+    fNazionalita.length, fTipoNaz.length, fLivello.length, fTipoContratto.length, funzioneFilter.length, repartoFilter.length, plantFilter.length,
+    societaFilter.length, tagFilter.length, inProvaFilter, avvisoFilter, !(statoFilter.length === 1 && statoFilter[0] === 'attivo')]
+    .filter(Boolean).length + extraCount;
+  const hasFilters = nFiltri > 0;
   function resetFilters() {
     setFNominativo(''); setFMatricola(''); setFMansione([]); setFResp([]); setFManager([]);
     setFSesso([]); setFCategoria([]); setFNazionalita([]); setFTipoNaz([]); setFLivello([]); setFTipoContratto([]);
@@ -1056,9 +1058,13 @@ export default function DipendentiPage() {
             {hasFilters && <span className="w-1.5 h-1.5 rounded-full bg-accent" title="Filtri attivi" />}
             <svg className={`w-3 h-3 transition-transform ${showFilters ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor"><path d="M5.3 7.3a1 1 0 011.4 0L10 10.6l3.3-3.3a1 1 0 111.4 1.4l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4z" /></svg>
           </button>
-          {hasFilters && (
-            <button onClick={resetFilters} className="text-xs text-muted hover:text-muted">Pulisci filtri</button>
-          )}
+          <button type="button" onClick={resetFilters} disabled={!hasFilters}
+            title={hasFilters ? 'Torna alla vista normale (solo dipendenti attivi)' : 'Nessun filtro applicato: vista normale (solo attivi)'}
+            className={`rounded-ctl px-3 py-1.5 text-sm font-medium border transition-colors ${hasFilters
+              ? 'border-accent bg-accent/10 text-accent-ink hover:bg-accent/20'
+              : 'border-transparent text-muted/60 cursor-default'}`}>
+            {hasFilters ? `Pulisci filtri · ${nFiltri}` : 'Nessun filtro'}
+          </button>
         </div>
         {showFilters && (
         <>
