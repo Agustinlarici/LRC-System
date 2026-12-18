@@ -139,14 +139,14 @@ export async function applyEmployeeUpdate(
   // Riattivazione: un dipendente che torna da 'cessato' non può restare con una
   // data di cessazione appesa, altrimenti resterebbe uno stato inconsistente.
   if (updates.stato !== undefined && updates.stato !== 'cessato' && existing.stato === 'cessato'
-      && !(updates.data_cessazione && updates.data_cessazione > todayRome())) {
+      && !(updates.data_cessazione && updates.data_cessazione >= todayRome())) {
     updates.data_cessazione = null;
   }
   // Data di cessazione già trascorsa: la persona è cessata (una data futura è solo la scadenza del contratto).
   // Vale per ogni modifica della data (scheda, sync Osti); chi ha già la data passata e non viene toccato
   // lo chiude `cessaScaduti` (job orario).
   const oggi = todayRome();
-  if (updates.data_cessazione && String(updates.data_cessazione).slice(0, 10) <= oggi
+  if (updates.data_cessazione && String(updates.data_cessazione).slice(0, 10) < oggi
       && (updates.stato ?? existing.stato) !== 'cessato') {
     updates.stato = 'cessato';
     events.push({ event_type: 'cessazione', from_value: existing.stato, to_value: 'cessato' });
@@ -203,7 +203,7 @@ export async function applyEmployeeUpdate(
 // in servizio fino a quella data. Senza questo resterebbe «cessato» con una cessazione futura.
 export function schedaRiattivaCessato(statoAttuale: string | null, updates: Record<string, any>, oggi: string): boolean {
   if (statoAttuale !== 'cessato' || updates.stato !== undefined || !updates.data_cessazione) return false;
-  return String(updates.data_cessazione).slice(0, 10) > oggi;
+  return String(updates.data_cessazione).slice(0, 10) >= oggi;
 }
 
 const ACTOR_SISTEMA: UpdateActor = { id: null, display_name: 'Cessazione automatica' };
@@ -216,7 +216,7 @@ export async function cessaScaduti(): Promise<number> {
   const oggi = todayRome();
   const rows = await db<{ id: number; stato: string; data_cessazione: string }[]>`
     SELECT id, stato, data_cessazione::text AS data_cessazione FROM hr_employee
-    WHERE stato <> 'cessato' AND data_cessazione IS NOT NULL AND data_cessazione <= ${oggi}`;
+    WHERE stato <> 'cessato' AND data_cessazione IS NOT NULL AND data_cessazione < ${oggi}`;
   let chiusi = 0;
   for (const r of rows) {
     try {

@@ -33,9 +33,9 @@ describe('allineamento fine contratto / cessazione', () => {
 import { contrattoGiaFinito } from '../contracts.js';
 
 describe('contratto già finito (la sync Osti non lo riapre)', () => {
-  it('fine trascorsa o di oggi: già finito; futura o assente: no', () => {
+  it('fine trascorsa: già finito; di oggi (ultimo giorno), futura o assente: no', () => {
     expect(contrattoGiaFinito('2026-11-30', '2026-12-11')).toBe(true);
-    expect(contrattoGiaFinito('2026-12-11', '2026-12-11')).toBe(true);
+    expect(contrattoGiaFinito('2026-12-11', '2026-12-11')).toBe(false);
     expect(contrattoGiaFinito('2026-12-31', '2026-12-11')).toBe(false);
     expect(contrattoGiaFinito(null, '2026-12-11')).toBe(false);
   });
@@ -50,8 +50,8 @@ describe('riattivazione di un cessato con contratto allungato (contratto)', () =
     expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2027-02-05' }, oggi)).toBe(true);
     expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: null }, oggi)).toBe(true);
   });
-  it('fine già trascorsa (o di oggi): resta cessato', () => {
-    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2026-12-18' }, oggi)).toBe(false);
+  it('fine già trascorsa: resta cessato; fine oggi (ultimo giorno): torna attivo', () => {
+    expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2026-12-18' }, oggi)).toBe(true);
     expect(contrattoRiattivaCessato('cessato', { data_inizio: '2026-08-24', data_fine: '2026-11-30' }, oggi)).toBe(false);
   });
   it('contratto che inizia in futuro: resta cessato fino all\'inizio', () => {
@@ -67,8 +67,8 @@ describe('riattivazione di un cessato con cessazione futura (scheda)', () => {
   it('cessato + data di cessazione futura, stato non toccato: torna attivo', () => {
     expect(schedaRiattivaCessato('cessato', { data_cessazione: '2027-02-05' }, oggi)).toBe(true);
   });
-  it('data passata, di oggi o assente: resta cessato', () => {
-    expect(schedaRiattivaCessato('cessato', { data_cessazione: '2026-12-18' }, oggi)).toBe(false);
+  it('data passata o assente: resta cessato; di oggi (ultimo giorno): torna attivo', () => {
+    expect(schedaRiattivaCessato('cessato', { data_cessazione: '2026-12-18' }, oggi)).toBe(true);
     expect(schedaRiattivaCessato('cessato', { data_cessazione: '2026-05-31' }, oggi)).toBe(false);
     expect(schedaRiattivaCessato('cessato', { data_cessazione: null }, oggi)).toBe(false);
     expect(schedaRiattivaCessato('cessato', { nome: 'x' }, oggi)).toBe(false);

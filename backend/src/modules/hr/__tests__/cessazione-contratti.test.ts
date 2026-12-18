@@ -379,3 +379,18 @@ describe('riga Osti futura + contratto vigente registrato (es. interinale da CSV
     expect(conContrattoVigente(strFuturo as never, vigente, '2027-01-07').row).toBe(strFuturo);
   });
 });
+
+describe('ultimo giorno di contratto: cessato dal giorno dopo', () => {
+  const oggi = '2026-12-18';
+  const ctx2 = { today: oggi, deptByName: new Map(), deptName: new Map(), plantByName: new Map(), plantName: new Map(), companyByName: new Map(), companyName: new Map(), matricolaOwner: new Map(), matricolaOf: new Map(), claimed: new Set<string>() } as unknown as Ctx;
+  const scheda = { id: 1, stato: 'attivo', data_cessazione: null, matricola: '5302' };
+  it('il giorno della fine la persona resta attiva', () => {
+    const p = buildPlan(scheda as never, { dip_nome: 'Rossi Mario', dip_matricola: '5302', dip_assunto: '15/12/2025', dip_licenziato: '18/12/2026' } as never, ctx2).plan;
+    expect(p?.cessa).toBeFalsy();
+    expect(p?.change.stato).toBeUndefined();
+  });
+  it('il giorno dopo risulta cessato', () => {
+    const p = buildPlan(scheda as never, { dip_nome: 'Rossi Mario', dip_matricola: '5302', dip_assunto: '15/12/2025', dip_licenziato: '18/12/2026' } as never, { ...ctx2, today: '2026-12-19' } as Ctx).plan;
+    expect(p?.cessa).toBe(true);
+  });
+});

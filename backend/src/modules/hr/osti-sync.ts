@@ -121,7 +121,7 @@ export interface Plan {
 // giorno conta ancora); un contratto futuro non scavalca quello in corso. Se nessuno è vigente: quello senza
 // cessazione passata, poi l'assunzione più recente.
 export function pickBest(rows: Row[], today: string): Row {
-  const inCorso = (r: Row) => { const d = ostiDate(r.dip_licenziato); return !d || d > today; };
+  const inCorso = (r: Row) => { const d = ostiDate(r.dip_licenziato); return !d || d >= today; };
   const vigente = (r: Row) => {
     const i = ostiDate(r.dip_assunto), f = ostiDate(r.dip_licenziato);
     return !!i && i <= today && (!f || f >= today);
@@ -254,15 +254,15 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx, tipoVigente: string | null
     if (cur === '') plan.fill[f] = v;
     else { plan.change[f] = v; plan.changes.push({ field: f, from: cur, to: show(f, v) }); }
   }
-  // Cessazione già trascorsa: la persona risulta cessata. Una data futura è solo la fine del contratto.
-  if (!bloccata && licenziato && licenziato <= ctx.today && emp.stato !== 'cessato') {
+  // Cessazione già trascorsa (da ieri in poi): la persona risulta cessata. La data di oggi o futura è solo l'ultimo giorno del contratto.
+  if (!bloccata && licenziato && licenziato < ctx.today && emp.stato !== 'cessato') {
     plan.cessa = true;
     plan.change.stato = 'cessato';
     plan.change.data_cessazione = licenziato;
     delete plan.fill.data_cessazione;
   }
   // Riga in corso in Osti: chi da noi risultava cessato è stato riassunto, torna attivo (evento «assunzione»)
-  if (!bloccata && (!licenziato || licenziato > ctx.today) && emp.stato === 'cessato') {
+  if (!bloccata && (!licenziato || licenziato >= ctx.today) && emp.stato === 'cessato') {
     plan.change.stato = 'attivo';
     if (licenziato) plan.change.data_cessazione = licenziato;
     plan.changes.push({ field: 'stato', from: 'cessato', to: 'attivo' });
@@ -274,7 +274,7 @@ export function buildPlan(emp: Emp, r: Row, ctx: Ctx, tipoVigente: string | null
   // Esterni (ditta GMG o tipo contratto ESTERNO): la regola non vale, si toglie solo una data già trascorsa.
   const vecchia = have('data_cessazione');
   const esterno = norm(clean(r.ditta)).startsWith('gmg') || String(emp.tipo_contratto ?? '').toUpperCase() === 'ESTERNO';
-  if (!bloccata && !licenziato && vecchia && emp.stato !== 'cessato' && (!esterno || vecchia <= ctx.today)) {
+  if (!bloccata && !licenziato && vecchia && emp.stato !== 'cessato' && (!esterno || vecchia < ctx.today)) {
     plan.change.data_cessazione = null;
     plan.changes.push({ field: 'data_cessazione', from: vecchia, to: '—' });
   }
