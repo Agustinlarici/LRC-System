@@ -51,7 +51,7 @@ export function ColumnHeader({ label, sub, align = 'left', className = '', sortD
 
   return (
     <th
-      className={`px-3 py-2 font-medium ${align === 'right' ? 'text-right' : ''} ${className}`}
+      className={`group px-3 py-2 font-medium ${align === 'right' ? 'text-right' : ''} ${className}`}
       aria-sort={sortDir === 'asc' ? 'ascending' : sortDir === 'desc' ? 'descending' : 'none'}
     >
       <div className={`flex items-center gap-1 ${align === 'right' ? 'justify-end' : ''}`}>
@@ -60,7 +60,7 @@ export function ColumnHeader({ label, sub, align = 'left', className = '', sortD
           className={`flex items-center gap-1 uppercase tracking-wide hover:text-ink-900 ${sortDir ? 'text-ink-900' : ''}`}
         >
           <span className="text-left">{label}{sub}</span>
-          <svg viewBox="0 0 16 16" className="h-3 w-3 shrink-0" fill="currentColor" aria-hidden>
+          <svg viewBox="0 0 16 16" className={`h-3 w-3 shrink-0 transition-opacity ${sortDir ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`} fill="currentColor" aria-hidden>
             {arrow ? <path d={arrow} /> : <path d="M8 2l3.5 4.5h-7zM8 14l-3.5-4.5h7z" opacity=".3" />}
           </svg>
         </button>
@@ -68,7 +68,7 @@ export function ColumnHeader({ label, sub, align = 'left', className = '', sortD
           <button
             ref={setBtn} type="button" title="Filtra" aria-label={`Filtra ${label}`}
             onClick={() => { place(); setOpen(o => !o); }}
-            className={`relative rounded-ctl p-1 hover:bg-stone-100 ${active ? 'text-accent-ink' : 'text-muted'}`}
+            className={`relative rounded-ctl p-1 transition-opacity hover:bg-stone-100 focus-visible:opacity-100 ${active || open ? 'text-accent-ink' : 'text-muted opacity-0 group-hover:opacity-100'}`}
           >
             <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden><path d="M1.5 2.5h13L9.5 8.5V14l-3-1.5V8.5z" /></svg>
             {active && <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-accent" />}

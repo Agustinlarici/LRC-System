@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { api } from '@/lib/api';
 import { ColumnHeader, type SortDir } from './ColumnHeader';
 import { ImportCapiModal, GestisciCapiModal, type Capo } from './CapiModals';
@@ -582,16 +583,24 @@ export function VestiarioView({ tab }: { tab: Tab }) {
         <div className="card overflow-x-auto !p-0">
           {manage && (
             <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
-              <div className="w-44">
-                <label className="label">Data di consegna</label>
-                <input type="date" className="input" value={dataSel} max={oggi()} onChange={e => setDataSel(e.target.value)} />
-              </div>
-              <button onClick={() => void azioneConsegna(false)} disabled={saving || !selVisibili.length || !dataSel} className="btn-primary text-sm">
-                Segna come consegnato{selVisibili.length > 0 && ` (${selVisibili.length})`}
-              </button>
-              <button onClick={() => void azioneConsegna(true)} disabled={saving || !selVisibili.length} className="btn-secondary text-sm">
-                Annulla consegna
-              </button>
+              {selVisibili.length > 0 ? (
+                <>
+                  <span className="self-center text-sm font-medium text-ink-900">{selVisibili.length} {selVisibili.length === 1 ? 'selezionato' : 'selezionati'}</span>
+                  <div className="w-44">
+                    <label className="label">Data di consegna</label>
+                    <input type="date" className="input" value={dataSel} max={oggi()} onChange={e => setDataSel(e.target.value)} />
+                  </div>
+                  <button onClick={() => void azioneConsegna(false)} disabled={saving || !dataSel} className="btn-primary text-sm">
+                    Segna come consegnato
+                  </button>
+                  <button onClick={() => void azioneConsegna(true)} disabled={saving} className="btn-secondary text-sm">
+                    Annulla consegna
+                  </button>
+                  <button onClick={() => setSel(new Set())} className="text-sm text-accent-ink hover:underline">Deseleziona</button>
+                </>
+              ) : (
+                <span className="self-center text-sm text-muted">Seleziona le persone per segnare o annullare una consegna.</span>
+              )}
               {capi.length > 0 && (
                 <button onClick={() => setModificaTaglie(v => !v)} className={`${modificaTaglie ? 'btn-primary' : 'btn-secondary'} text-sm sm:ml-auto`}>
                   {modificaTaglie ? 'Fine modifica' : 'Modifica taglie e gilet'}
@@ -611,8 +620,9 @@ export function VestiarioView({ tab }: { tab: Tab }) {
           {righePersone.length === 0 ? (
             <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone." />
           ) : (
+            <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-sm">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-stone-50">
                 <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
                   {manage && (
                     <th className="w-14 p-0">
@@ -636,7 +646,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
                   const c = consegnaOf.get(e.id);
                   const escl = esclusi.has(e.id);
                   return (
-                    <tr key={e.id} className={`border-b border-line last:border-0 ${escl ? 'bg-stone-400/60 text-stone-800 hover:bg-stone-400/70' : 'hover:bg-stone-50'}`}>
+                    <tr key={e.id} className={`border-b border-line/60 last:border-0 ${escl ? 'bg-stone-400/60 text-stone-800 hover:bg-stone-400/70' : 'hover:bg-stone-50'}`}>
                       {manage && (
                         <td className="p-0">
                           <label className="flex cursor-pointer items-center justify-center px-4 py-3">
@@ -644,7 +654,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
                           </label>
                         </td>
                       )}
-                      <td className="px-4 py-2">
+                      <td className="px-4 py-2.5">
                         <Link href={`/hr/dipendenti/${e.id}`} className="font-medium text-ink-900 hover:text-accent-ink">{e.cognome} {e.nome}</Link>
                       </td>
                       <td className="px-3 py-2">{e.funzione_aziendale ?? '—'}</td>
@@ -674,7 +684,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
                                 <option value="">—</option>
                                 {LETTER_ORDER.map(t => <option key={t} value={t}>{t}</option>)}
                               </select>
-                            ) : (taglia || <span className="text-stone-300">·</span>)}
+                            ) : (taglia ? <span className="inline-flex min-w-8 justify-center rounded-ctl bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-ink-900">{taglia}</span> : <span className="text-stone-300">·</span>)}
                           </td>
                         );
                       })}
@@ -685,13 +695,14 @@ export function VestiarioView({ tab }: { tab: Tab }) {
                           onChange={ev => void salvaFlag('/api/hr/vestiario/esclusi', 'escluso', e.id, ev.target.checked)}
                         />
                       </td>
-                      <td className="px-3 py-2">{c ? fmtData(c.consegnato_il) : escl ? <span className="text-stone-700">Non consegnare</span> : <span className="text-warning">Da consegnare</span>}</td>
+                      <td className="px-3 py-2">{c ? <StatusBadge tone="success">{fmtData(c.consegnato_il)}</StatusBadge> : escl ? <StatusBadge tone="neutral">Non consegnare</StatusBadge> : <StatusBadge tone="warning">Da consegnare</StatusBadge>}</td>
                       <td className="px-3 py-2 text-right font-semibold tabular-nums text-ink-900">{c ? c.giorni : <span className="text-stone-300">·</span>}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
