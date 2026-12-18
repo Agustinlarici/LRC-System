@@ -10,6 +10,7 @@ Oggi sta nel menu **IT**; è pensata per passare ad **Amministrazione**.
 |---|---|---|
 | Commesse | Carica schede (stessa rotta di `/ferrari`: analisi IA, sigle ereditate), tabella commessa × sigle delle regole, Stato | `ferrari_schede` |
 | Componenti | Per commessa: pezzi (Spoiler…) con i valori e l'origine (scheda+nota / solo scheda / solo nota / non coincide) | `ferrari_schede` |
+| Analisi in diretta | Carica una scheda e mostra passo per passo: file, lettura Excel, lettura VM, lettura IA (avanzamento ogni 2 s), confronto VM ↔ IA e confronto con la nota ordine. Salva la scheda come «Commesse»; nessuna rotta nuova | `ferrari_schede` |
 | Regole | Una regola, scritta una volta, assegnata a uno o più componenti; «Colori e varianti» (`@COLORI`) | `ferrari_schede` |
 | Catalogo componenti | Componenti per modello (proposti dai pedidi, approvati da una persona) | `ferrari_schede` |
 | Prezzi (prova) | Confronto riga per riga fra fatturazione attuale e prezzo calcolato dai componenti; regole di prezzo | **`fatturazione`** |

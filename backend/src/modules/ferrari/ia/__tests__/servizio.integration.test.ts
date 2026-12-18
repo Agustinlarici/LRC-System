@@ -109,6 +109,8 @@ describe.skipIf(!URL)('Collegamento con la PC IA — servizio', () => {
     expect((await s.elenco()).find(r => r.file_id === f)!.n_avvisi).toBe(2);
     const d = await s.dettaglioJob(j);
     expect((d.risultato as unknown as { avvisi: typeof avvisi }).avvisi).toEqual(avvisi);
+    // il dettaglio include anche la lettura riga per riga della IA
+    expect((d.risultato as unknown as { lettura: { codice: string }[] }).lettura.length).toBeGreaterThan(0);
   });
 
   it('un valore diverso nella lettura della IA diventa una discrepanza (ambra); la scheda e\' comunque pronta', async () => {

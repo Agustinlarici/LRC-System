@@ -27,9 +27,13 @@ export interface Discrepanza {
 }
 export interface PassoLog { passo: string; stato: 'in_corso' | 'ok' | 'attenzione' | 'errore' | 'saltato'; dettaglio: string | null; at: string }
 export interface AvvisoIa { codice?: string; riga?: number; motivo: string }
+export interface LetturaIa { riga: number | null; codice: string; descrizione: string; valore: string; nota: string; testi: string[] }
 export interface DettaglioJob {
   job: { id: string; stato: StatoJob; tentativi: number; errore: string | null }; passi: PassoLog[];
-  risultato: { esito: 'uguale' | 'discrepanze'; discrepanze: Discrepanza[]; avvisi?: AvvisoIa[] } | null;
+  risultato: {
+    esito: 'uguale' | 'discrepanze'; discrepanze: Discrepanza[]; avvisi?: AvvisoIa[];
+    lettura?: LetturaIa[]; metriche?: { secondi: number; chiamate: number; versione_prompt: string; modello: string | null };
+  } | null;
 }
 
 export const TIPO_DISCREPANZA: Record<Discrepanza['tipo'], string> = {
