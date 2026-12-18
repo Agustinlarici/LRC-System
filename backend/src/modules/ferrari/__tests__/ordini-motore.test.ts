@@ -176,6 +176,12 @@ describe('colonne della tabella commesse', () => {
       const r = applicaRegole([hbsa('colori')], scheda, art('X100 ALTRO'), cat, 'X100', gruppi);
       expect(r[0]!.voci[0]).toMatchObject({ origine: 'solo scheda', scheda: ['SI'] });
     });
+    it('valore «EXTRACAMPIONARIO-NOT STANDARD» (es. LI5X = PNT5 WITHOUT NUMBER): la sigla c\'e\', come SI', () => {
+      const pnt5 = regola({ id: 1, etichetta: 'PNT5', scheda: { sigle: ['PNT5', 'LI5X'], leggi: 'colori' }, nota: { passi: [{ cerca: ['PNT5'], finestra: null }], tutti: false } });
+      const extra = [opz('LI5X', 'EXTRACAMPIONARIO-NOT STANDARD', 'PNT5 WITHOUT NUMBER')];
+      expect(applicaRegole([pnt5], extra, art('X100 PNT5'), cat, 'X100', gruppi)[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['SI'] });
+      expect(applicaRegole([pnt5], extra, art('X100 ALTRO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo scheda');
+    });
     it('la sigla non c\'e\' nella scheda ma la nota la nomina: solo nota (resta un problema)', () => {
       const r = applicaRegole([hbsa('colori')], [opz('ALTRA', 'SI')], art('X100 HBSA'), cat, 'X100', gruppi);
       expect(r[0]!.voci[0]!.origine).toBe('solo nota');

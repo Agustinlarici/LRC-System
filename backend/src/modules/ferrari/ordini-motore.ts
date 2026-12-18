@@ -76,16 +76,16 @@ export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione
     if (r.scheda.leggi === 'colori') {
       const propri = coloriDi(o, r.scheda, gruppi);
       if (propri.length > 0) { out.push(...propri); continue; }
-      // la sigla vale solo «SI»: il colore puo' stare nella sigla che vale per tutte (es. CECM per i carboni speciali)
-      if (cl === 'SI') {
+      // la sigla vale solo «SI» (o «EXTRACAMPIONARIO - NOT STANDARD»): il colore puo' stare nella sigla che vale per tutte (es. CECM per i carboni speciali)
+      if (cl === 'SI' || cl === 'EXTRA') {
         const da = (r.scheda.colore_da ?? []).map(collapse);
         const altro = da.map(cod => opzioni.filter(x => collapse(x.codice) === cod).flatMap(x => coloriDi(x, r.scheda!, gruppi))).find(v => v.length > 0);
         out.push(...(altro ?? ['SI']));
       }
       continue;
     }
-    // una sigla con valore «SI» e nient'altro (es. HBSA ... SI) c'e': non resta vuota, vale «SI»
-    out.push(...(pezzi.length === 0 && cl === 'SI' ? ['SI'] : pezzi));
+    // una sigla con valore «SI» o «EXTRACAMPIONARIO - NOT STANDARD» e nient'altro (es. HBSA ... SI) c'e': non resta vuota, vale «SI»
+    out.push(...(pezzi.length === 0 && (cl === 'SI' || cl === 'EXTRA') ? ['SI'] : pezzi));
   }
   return unici(out);
 }
