@@ -199,7 +199,7 @@ export const MODULES: ModuleConfig[] = [
     sidebar: 'IconClipboard', hidden: false, moduleKey: 'hr',
   },
   {
-    href: '/hr/vestiario', label: 'Vestiario', group: 'HR',
+    href: '/hr/vestiario/persone', label: 'Vestiario', group: 'HR',
     description: 'Taglie di pantaloni, maglia, scarpe e giubbotto da ordinare',
     sidebar: 'IconClipboard', hidden: false, moduleKey: 'hr',
   },
