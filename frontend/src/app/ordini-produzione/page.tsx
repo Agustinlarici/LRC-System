@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { iaApi, leggiRiprova, STATI_IN_CORSO, type StatoIa } from '@/lib/ferrari-ia';
+import { iaApi, leggiRiprova, STATI_IN_CORSO, type SchedaIa, type StatoIa } from '@/lib/ferrari-ia';
 import type { StatoCartella } from '@/components/ferrari/InfoCartella';
 import { inviaFile } from '@/lib/ferrari';
 import Link from 'next/link';
@@ -12,6 +12,7 @@ import { regoleApi, type ComponentiCommessa } from '@/lib/ordini-regole';
 import { Cella, Errore } from '@/components/ferrari/Comuni';
 import { usePromptDialog } from '@/components/ui/PromptDialog';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
+import { BadgeConfrontoIa, ConfrontoIaDialog } from '@/components/ordini-produzione/ConfrontoIa';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -32,6 +33,8 @@ export default function CommessePage() {
   const [occupato, setOccupato] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const [ia, setIa] = useState<StatoIa | null>(null);
+  const [schedeIa, setSchedeIa] = useState<Record<string, SchedaIa>>({});   // ultima lettura IA per commessa
+  const [confronto, setConfronto] = useState<{ commessa: string; jobId: string } | null>(null);
   const [cartella, setCartella] = useState<StatoCartella | null>(null);
   const [riprova, setRiprova] = useState(false);              // modalita' prova (Impostazioni, Avanzate): un file gia' caricato si rimanda alla IA
   const [trascina, setTrascina] = useState(false);
@@ -65,7 +68,15 @@ export default function CommessePage() {
   useEffect(() => { void caricaCartella(); }, [caricaCartella]);
   // stato dell'analisi IA (pallino e contatore): si aggiorna ogni 10 secondi
   useEffect(() => {
-    const leggi = () => { iaApi.stato().then(setIa).catch(() => {}); };
+    const leggi = () => {
+      iaApi.stato().then(setIa).catch(() => {});
+      // elenco ordinato dalla piu' recente: per ogni commessa vale la prima scheda. Senza permesso sul modulo schede resta vuoto (colonna con trattini).
+      iaApi.schede(200).then(l => {
+        const m: Record<string, SchedaIa> = {};
+        for (const s of l) if (s.commessa && !m[s.commessa]) m[s.commessa] = s;
+        setSchedeIa(m);
+      }).catch(() => {});
+    };
     leggi();
     const t = setInterval(leggi, 10_000);
     return () => clearInterval(t);
@@ -198,6 +209,7 @@ export default function CommessePage() {
               <tr>
                 <th className={`${th} sticky left-0 z-10`}>Commessa</th>
                 <th className={th}>Stato</th>
+                <th className={th} title="Differenze tra la lettura della VM e quella della IA">IA vs VM</th>
                 {termini.map(c => <th key={c} className={th}>{c}</th>)}
                 {puoCaricare && <th className={th} />}
               </tr>
@@ -218,6 +230,7 @@ export default function CommessePage() {
                             </Link>
                           )}
                     </td>
+                    <td className={td}><BadgeConfrontoIa s={schedeIa[r.commessa]} onApri={() => { const j = schedeIa[r.commessa]?.job_id; if (j) setConfronto({ commessa: r.commessa, jobId: j }); }} /></td>
                     {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
                     {puoCaricare && <td className={`${td} text-right`}><button className="text-xs text-muted hover:text-danger" title="Elimina questa scheda per sempre" onClick={() => void elimina(r.id, r.commessa)}>Elimina</button></td>}
                   </tr>
@@ -228,6 +241,7 @@ export default function CommessePage() {
         </div>
       )}
       {dialog}
+      {confronto && <ConfrontoIaDialog commessa={confronto.commessa} jobId={confronto.jobId} onChiudi={() => setConfronto(null)} />}
       {righe.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}
       <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini non sono ancora arrivati. «Ordini arrivati»: nessuna regola ha ancora confrontato niente. «Attenzione»: la scheda e la nota ordine non coincidono, o la nota dice qualcosa che la scheda non dice. Clic sullo stato per vedere dove.</p>
     </div>
