@@ -112,7 +112,7 @@ export async function registraContratto(
     SELECT ${employeeId}::int, 'assunzione'::hr_event_type, ${r.inizio}::date, ${r.fine}::date, ${r.qualifica}::text, ${note}::text, ${user.id}::int, ${user.display_name}::text
     WHERE NOT EXISTS (SELECT 1 FROM hr_employee_event
                       WHERE employee_id = ${employeeId} AND event_type = 'assunzione' AND event_date = ${r.inizio}::date)`;
-  if (r.fine && r.fine <= today) {
+  if (r.fine && r.fine < today) {
     await tx`
       INSERT INTO hr_employee_event (employee_id, event_type, event_date, note, created_by_user_id, created_by_name)
       SELECT ${employeeId}::int, 'cessazione'::hr_event_type, ${r.fine}::date, ${`Fine ${etichetta.toLowerCase()}`}::text, ${user.id}::int, ${user.display_name}::text
@@ -409,8 +409,8 @@ interface Attore { id: number | null; display_name: string }
 // Gira nella transazione del chiamante. senzaEventi = import «senza storico»: nessun evento in timeline.
 // nonRiaprire = non riaprire un contratto GIÀ FINITO quando la scheda non ha data di cessazione (usato dalla sync Osti);
 // un contratto con fine futura (scadenza tolta, es. riga Osti in corso senza fine) invece si riapre.
-// Fine contratto già trascorsa (oggi compreso)
-export const contrattoGiaFinito = (fine: string | null, today: string) => !!fine && fine <= today;
+// Fine contratto già trascorsa (l'ultimo giorno, oggi compreso, il contratto è ancora valido)
+export const contrattoGiaFinito = (fine: string | null, today: string) => !!fine && fine < today;
 
 export type RisultatoAllineamento = { esito: EsitoAllineamento | 'duplicato'; id?: number; prima?: string | null; dopo?: string | null };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -436,7 +436,7 @@ export async function allineaUltimoContratto(tx: any, employeeId: number, fine: 
 // Un «cessato» il cui ultimo contratto è già iniziato e resta aperto o finisce in futuro (es. interinale scaduto,
 // poi il contratto è stato allungato a mano) torna «attivo». Un contratto che inizia in futuro non lo riattiva ancora.
 export function contrattoRiattivaCessato(stato: string | null, ultimo: { data_inizio: string; data_fine: string | null }, today: string): boolean {
-  return stato === 'cessato' && ultimo.data_inizio <= today && (!ultimo.data_fine || ultimo.data_fine > today);
+  return stato === 'cessato' && ultimo.data_inizio <= today && (!ultimo.data_fine || ultimo.data_fine >= today);
 }
 
 // Contratto → scheda (solo dopo la modifica dell'ultimo contratto): la scheda prende la sua fine.
@@ -589,7 +589,7 @@ async function scriviCorrezioneContratto(tx: any, id: number, b: DatiContratto, 
         DELETE FROM hr_employee_event
         WHERE employee_id = ${old.employee_id} AND event_type = 'cessazione' AND event_date = ${old.data_fine}::date AND note LIKE 'Fine %'`;
     }
-    if (fine && fine <= today) {
+    if (fine && fine < today) {
       await tx`
         INSERT INTO hr_employee_event (employee_id, event_type, event_date, note, created_by_user_id, created_by_name)
         SELECT ${old.employee_id}::int, 'cessazione'::hr_event_type, ${fine}::date, 'Fine contratto (corretto a mano)'::text, ${user.id}::int, ${user.display_name}::text

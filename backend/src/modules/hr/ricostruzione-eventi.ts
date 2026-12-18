@@ -40,7 +40,7 @@ export async function eventiMancanti(q: typeof db = db): Promise<EventoMancante[
       SELECT k.employee_id, 'cessazione', k.data_fine, NULL, NULL, NULL,
              'Fine contratto ' || CASE k.tipo WHEN 'STR' THEN 'STR' WHEN 'ESTERNO' THEN 'esterno' ELSE 'interinale' END || ' (ricostruito)'
       FROM hr_employee_contract k
-      WHERE k.data_fine <= CURRENT_DATE
+      WHERE k.data_fine < CURRENT_DATE
       UNION ALL
       -- assunzione dalla scheda: solo per chi non ha contratti né alcun evento di assunzione
       SELECT s.id, 'assunzione', s.data_assunzione, NULL, NULL, s.mansione::text, 'Dalla scheda (ricostruito)'
@@ -51,7 +51,7 @@ export async function eventiMancanti(q: typeof db = db): Promise<EventoMancante[
       -- cessazione dalla scheda
       SELECT s.id, 'cessazione', s.data_cessazione, NULL, 'attivo', 'cessato', 'Dalla scheda (ricostruito)'
       FROM hr_employee s
-      WHERE s.stato = 'cessato' AND s.data_cessazione IS NOT NULL AND s.data_cessazione <= CURRENT_DATE
+      WHERE s.stato = 'cessato' AND s.data_cessazione IS NOT NULL AND s.data_cessazione < CURRENT_DATE
       UNION ALL
       -- malattia e infortunio approvati
       SELECT r.employee_id, r.tipo::text, r.data_inizio, r.data_fine, NULL, NULL,
