@@ -7,6 +7,28 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 // Differenze tra la lettura della VM (per codice di sigla) e quella della IA, per una commessa. Sola lettura: i dati li calcola il backend
 // (modulo ferrari/ia); qui si mostrano soltanto. Stessa informazione di «Elaborazione», ma accanto alla riga della commessa.
 
+export type FiltroIa = '' | 'non_ok' | 'differenze' | 'avvisi' | 'ok' | 'in_corso' | 'senza';
+export const FILTRI_IA: { v: FiltroIa; l: string }[] = [
+  { v: '', l: 'IA vs VM: tutte' }, { v: 'non_ok', l: 'Non ok (differenze o avvisi)' }, { v: 'differenze', l: 'Con differenze' },
+  { v: 'avvisi', l: 'Con avvisi della IA' }, { v: 'ok', l: 'VM = IA' }, { v: 'in_corso', l: 'IA in corso o in attesa' }, { v: 'senza', l: 'Senza analisi IA' },
+];
+
+/** Una scheda risponde a un filtro? «ok» = confronto finito, nessuna differenza e nessun avviso. */
+export function corrispondeFiltroIa(s: SchedaIa | undefined, f: FiltroIa): boolean {
+  if (!f) return true;
+  const finito = !!s?.job_id && s.stato === 'fatto' && !!s.esito;
+  const diff = finito && s!.esito === 'discrepanze';
+  const avvisi = finito && s!.n_avvisi > 0;
+  switch (f) {
+    case 'non_ok': return diff || avvisi;
+    case 'differenze': return diff;
+    case 'avvisi': return avvisi;
+    case 'ok': return finito && !diff && !avvisi;
+    case 'in_corso': return !!s?.job_id && !finito;
+    case 'senza': return !s?.job_id;
+  }
+}
+
 /** Badge nella colonna «IA vs VM». Senza lavoro IA (IA spenta o scheda mai inviata) non si mostra niente di inventato: trattino. */
 export function BadgeConfrontoIa({ s, onApri }: { s: SchedaIa | undefined; onApri: () => void }) {
   if (!s || !s.job_id) return <span className="text-muted">—</span>;
