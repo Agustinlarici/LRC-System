@@ -12,7 +12,7 @@ import { regoleApi, type ComponentiCommessa } from '@/lib/ordini-regole';
 import { Cella, Errore } from '@/components/ferrari/Comuni';
 import { usePromptDialog } from '@/components/ui/PromptDialog';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
-import { BadgeConfrontoIa, ConfrontoIaDialog } from '@/components/ordini-produzione/ConfrontoIa';
+import { BadgeConfrontoIa, ConfrontoIaDialog, corrispondeFiltroIa, FILTRI_IA, type FiltroIa } from '@/components/ordini-produzione/ConfrontoIa';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -25,6 +25,8 @@ export default function CommessePage() {
   const puoCaricare = canManage('ferrari_schede');
   const [modello, setModello] = useState('');
   const [q, setQ] = useState('');
+  const [filtroIa, setFiltroIa] = useState<FiltroIa>('');
+  const [filtroNota, setFiltroNota] = useState('');   // stato nota ordine: '' = tutti
   const [t, setT] = useState<TabellaCommesse | null>(null);
   const [stati, setStati] = useState<Record<string, ComponentiCommessa>>({});
   const { ask, dialog } = usePromptDialog();
@@ -138,7 +140,8 @@ export default function CommessePage() {
   }
   const inElaborazione = ia ? Object.entries(ia.contatori).filter(([k]) => STATI_IN_CORSO.includes(k)).reduce((a, [, n]) => a + n, 0) : 0;
 
-  const righe = t?.righe ?? [];
+  const tutte = t?.righe ?? [];
+  const righe = tutte.filter(r => corrispondeFiltroIa(schedeIa[r.commessa], filtroIa) && (!filtroNota || (stati[r.commessa]?.stato ?? 'solo_scheda') === filtroNota));
   const termini = t?.termini ?? [];
   const th = 'whitespace-nowrap bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
   const td = 'whitespace-nowrap px-3 py-2 align-top';
@@ -191,11 +194,18 @@ export default function CommessePage() {
             {t.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>
           <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
-          <span className="text-sm text-muted">{righe.length} commesse</span>
+          <select className="input !w-auto" value={filtroIa} onChange={e => setFiltroIa(e.target.value as FiltroIa)} aria-label="Filtro IA vs VM">
+            {FILTRI_IA.map(f => <option key={f.v} value={f.v}>{f.l}</option>)}
+          </select>
+          <select className="input !w-auto" value={filtroNota} onChange={e => setFiltroNota(e.target.value)} aria-label="Filtro nota ordine">
+            <option value="">Nota ordine: tutte</option><option value="attenzione">Attenzione</option><option value="ok">OK</option>
+            <option value="ordini_arrivati">Ordini arrivati</option><option value="solo_scheda">Solo scheda</option>
+          </select>
+          <span className="text-sm text-muted">{righe.length === tutte.length ? `${righe.length} commesse` : `${righe.length} di ${tutte.length} commesse`}</span>
         </div>
       )}
 
-      {!t || righe.length === 0 ? (
+      {!t || tutte.length === 0 ? (
         <div className="card">
           <EmptyState
             title={t ? 'Nessuna scheda' : 'Carico…'}
@@ -215,6 +225,7 @@ export default function CommessePage() {
               </tr>
             </thead>
             <tbody>
+              {righe.length === 0 && <tr><td colSpan={termini.length + (puoCaricare ? 4 : 3)} className={`${td} text-center text-muted`}>Nessuna commessa con questi filtri</td></tr>}
               {righe.map(r => {
                 const st = stati[r.commessa];
                 return (
@@ -242,7 +253,7 @@ export default function CommessePage() {
       )}
       {dialog}
       {confronto && <ConfrontoIaDialog commessa={confronto.commessa} jobId={confronto.jobId} onChiudi={() => setConfronto(null)} />}
-      {righe.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}
+      {tutte.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}
       <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini non sono ancora arrivati. «Ordini arrivati»: nessuna regola ha ancora confrontato niente. «Attenzione»: la scheda e la nota ordine non coincidono, o la nota dice qualcosa che la scheda non dice. Clic sullo stato per vedere dove.</p>
     </div>
   );
