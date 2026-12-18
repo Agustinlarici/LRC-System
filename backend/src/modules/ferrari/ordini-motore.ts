@@ -1,6 +1,6 @@
 // Ordini produzione, parte pura (nessun database): applica le regole alla scheda e alla nota ordine e le confronta.
 // Una regola ha una parte «scheda» (cosa leggere sotto le sigle) e una parte «nota» (sequenza di parole nella descrizione dell'ordine);
-// il risultato e' una lista di valori per componente, ognuno con l'origine: scheda+nota, solo scheda, solo nota, non coincide.
+// il risultato e' una lista di valori per componente, ognuno con l'origine: scheda+nota, piu' info in scheda, solo scheda, solo nota, non coincide.
 
 import { z } from 'zod';
 import { classeValore, testoLibero } from './matrice.js';
@@ -35,7 +35,7 @@ export const RegolaSchema = z.object({
 export type RegolaInput = z.infer<typeof RegolaSchema>;
 export type Regola = RegolaInput & { id: number };
 
-export type Origine = 'scheda+nota' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
+export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
 /** `ia`: dove la IA legge la scheda in modo diverso dalla VM per le sigle della regola (gia' calcolato dall'analisi, non si chiede altro alla IA). */
 export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[] }
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
@@ -93,11 +93,16 @@ function normalizzaScheda(valori: string[], r: Pick<Regola, 'nota'>, gruppi: Gru
   }));
 }
 
-function confronta(scheda: string[], nota: string[], soloPresenza = false): Origine {
+function confronta(scheda: string[], nota: string[], soloPresenza = false, sigle: readonly string[] = []): Origine {
   if (scheda.length && nota.length) {
     if (soloPresenza) return 'scheda+nota';   // «Solo se c'è»: la sigla e' nella scheda e la nota la nomina: basta, non si confrontano i testi
     const a = [...scheda].sort().join('|'), b = [...nota].sort().join('|');
-    return a === b ? 'scheda+nota' : 'non coincide';
+    if (a === b) return 'scheda+nota';
+    // La sigla e' la stessa ma la scheda dice di piu' (es. il colore): la nota nomina solo la sigla, o parole che la scheda ha gia'. Non e' una differenza.
+    const dellaSigla = new Set(sigle.map(collapse));
+    const paroleScheda = new Set(scheda.flatMap(x => x.split(' ')));
+    if (nota.every(n => dellaSigla.has(n) || n.split(' ').every(w => paroleScheda.has(w)))) return 'piu info scheda';
+    return 'non coincide';
   }
   return scheda.length ? 'solo scheda' : 'solo nota';
 }
@@ -147,7 +152,7 @@ export function applicaRegole(
       const e = perComp.get(k);
       if (!e && !scheda.length) continue;        // il componente non e' ne' negli ordini ne' nella scheda
       const nota = e ? leggiNota(r, e.testi, gruppi) : [];
-      let origine = confronta(scheda, nota, r.scheda?.leggi === 'presenza');
+      let origine = confronta(scheda, nota, r.scheda?.leggi === 'presenza', r.scheda?.sigle ?? []);
       if (!scheda.length && !nota.length) {
         if (r.se_no == null) continue;
         origine = 'default';
@@ -163,7 +168,7 @@ export function applicaRegole(
   return [...risultato.values()].sort((a, b) => a.componente.localeCompare(b.componente));
 }
 
-const PRIORITA: Record<Origine, number> = { 'non coincide': 4, 'solo nota': 3, 'solo scheda': 2, default: 1, 'scheda+nota': 0 };
+const PRIORITA: Record<Origine, number> = { 'non coincide': 5, 'solo nota': 4, 'piu info scheda': 3, 'solo scheda': 2, default: 1, 'scheda+nota': 0 };
 
 /**
  * Le regole con la stessa etichetta e la stessa lettura di scheda (es. PPE1 «solo», PPE1+CECM, PPE1+CECM+OPACO) sono varianti dello stesso valore:
@@ -200,6 +205,6 @@ export type StatoCommessa = 'solo_scheda' | 'ordini_arrivati' | 'ok' | 'attenzio
 export function statoCommessa(nOrdini: number, comp: readonly RisultatoComponente[]): { stato: StatoCommessa; problemi: number } {
   if (nOrdini === 0) return { stato: 'solo_scheda', problemi: 0 };
   const problemi = comp.reduce((n, c) => n + c.voci.filter(v => v.origine === 'non coincide' || v.origine === 'solo nota').length, 0);
-  const confermati = comp.some(c => c.voci.some(v => v.origine === 'scheda+nota'));
+  const confermati = comp.some(c => c.voci.some(v => v.origine === 'scheda+nota' || v.origine === 'piu info scheda'));   // la sigla c'e' in scheda e in nota
   return { stato: problemi ? 'attenzione' : confermati ? 'ok' : 'ordini_arrivati', problemi };
 }

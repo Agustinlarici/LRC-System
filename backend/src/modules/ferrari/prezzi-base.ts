@@ -28,7 +28,7 @@ const arrotonda = (n: number): number => Math.round(n * 100) / 100;
 
 /** I valori di una voce per il prezzo: quello che dice la nota (e' cio' che e' stato ordinato), altrimenti la scheda. `dubbio` = scheda e nota non coincidono. */
 export function valoriPerPrezzo(v: VoceComponente): { valori: string[]; dubbio: boolean } {
-  const dubbio = v.origine === 'non coincide';
+  const dubbio = v.origine === 'non coincide' || v.origine === 'piu info scheda';
   return { valori: (v.nota.length ? v.nota : v.scheda).map(collapse).filter(Boolean), dubbio };
 }
 

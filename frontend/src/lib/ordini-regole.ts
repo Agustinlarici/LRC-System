@@ -10,7 +10,7 @@ export interface Regola {
 }
 export type RegolaInput = Omit<Regola, 'id'>;
 
-export type Origine = 'scheda+nota' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
+export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
 export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[] }
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
 export interface ComponentiCommessa {
@@ -34,5 +34,5 @@ export const regoleApi = {
 };
 
 export const ETICHETTA_ORIGINE: Record<Origine, string> = {
-  'scheda+nota': 'scheda + nota', 'solo scheda': 'solo scheda', 'solo nota': 'solo nota', 'non coincide': 'non coincide', default: 'valore predefinito',
+  'scheda+nota': 'scheda + nota', 'piu info scheda': 'più info in scheda', 'solo scheda': 'solo scheda', 'solo nota': 'solo nota', 'non coincide': 'non coincide', default: 'valore predefinito',
 };
