@@ -103,6 +103,8 @@ function parseItalianDate(s: string | undefined): string | null {
 const dmy = (d: string | null | undefined) => d ? d.slice(0, 10).split('-').reverse().join('-') : '—';
 
 // Evidenzia il menu a scelta multipla quando ha un filtro attivo (come i campi singoli)
+const FILTRI_KEY = 'lrc_hr_dipendenti_filtri';
+
 const hl = (sel: string[]) => (sel.length ? '[&>button]:!border-accent [&>button]:ring-2 [&>button]:ring-accent/40' : '');
 
 export default function DipendentiPage() {
@@ -266,6 +268,51 @@ export default function DipendentiPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Filtri ricordati per scheda del browser: aprendo un dipendente e tornando indietro
+  // si ritrovano i filtri di prima. Si ripristinano al montaggio e si salvano a ogni cambio.
+  const filtriSalvati = {
+    fNominativo, fMatricola, fMansione, fResp, fManager, fSesso, fCategoria, fNazionalita, fTipoNaz, fLivello,
+    fTipoContratto, funzioneFilter, repartoFilter, plantFilter, societaFilter, tagFilter, inProvaFilter, avvisoFilter,
+    fMese, fGiorno, fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv, fGruppo,
+    fNascitaDa, fNascitaA, fAssunzioneDa, fAssunzioneA, fCessazioneDa, fCessazioneA, statoFilter, showExtraFilters,
+  };
+  const filtriPronti = useRef(false);
+  const filtriIniziali = useRef<string | null | undefined>(undefined);   // letti una volta sola (anche con il doppio effetto di React in sviluppo)
+  useEffect(() => {
+    try {
+      if (filtriIniziali.current === undefined) filtriIniziali.current = sessionStorage.getItem(FILTRI_KEY);
+      const raw = filtriIniziali.current;
+      if (raw) {
+        const s = JSON.parse(raw) as Record<string, unknown>;
+        const str = (k: string) => (typeof s[k] === 'string' ? (s[k] as string) : undefined);
+        const arr = (k: string) => (Array.isArray(s[k]) && (s[k] as unknown[]).every(x => typeof x === 'string') ? (s[k] as string[]) : undefined);
+        const sn = (k: string) => (s[k] === 'si' || s[k] === 'no' || s[k] === '' ? (s[k] as '' | 'si' | 'no') : undefined);
+        const set = <T,>(v: T | undefined, fn: (x: T) => void) => { if (v !== undefined) fn(v); };
+        set(str('fNominativo'), setFNominativo); set(str('fMatricola'), setFMatricola);
+        set(arr('fMansione'), setFMansione); set(arr('fResp'), setFResp); set(arr('fManager'), setFManager);
+        set(arr('fSesso'), setFSesso); set(arr('fCategoria'), setFCategoria); set(arr('fNazionalita'), setFNazionalita);
+        set(arr('fTipoNaz'), setFTipoNaz); set(arr('fLivello'), setFLivello); set(arr('fTipoContratto'), setFTipoContratto);
+        set(arr('funzioneFilter'), setFunzioneFilter); set(arr('repartoFilter'), setRepartoFilter);
+        set(arr('plantFilter'), setPlantFilter); set(arr('societaFilter'), setSocietaFilter); set(arr('tagFilter'), setTagFilter);
+        set(sn('inProvaFilter'), setInProvaFilter); set(sn('avvisoFilter'), setAvvisoFilter); set(sn('fOstiSync'), setFOstiSync);
+        set(str('fMese'), setFMese); set(str('fGiorno'), setFGiorno); set(str('fEmail'), setFEmail);
+        set(str('fIndirizzo'), setFIndirizzo); set(str('fCitta'), setFCitta); set(str('fCap'), setFCap);
+        set(str('fNomeOsti'), setFNomeOsti); set(arr('fProv'), setFProv); set(arr('fGruppo'), setFGruppo);
+        set(str('fNascitaDa'), setFNascitaDa); set(str('fNascitaA'), setFNascitaA);
+        set(str('fAssunzioneDa'), setFAssunzioneDa); set(str('fAssunzioneA'), setFAssunzioneA);
+        set(str('fCessazioneDa'), setFCessazioneDa); set(str('fCessazioneA'), setFCessazioneA);
+        set(arr('statoFilter'), setStatoFilter);
+        if (typeof s.showExtraFilters === 'boolean') setShowExtraFilters(s.showExtraFilters);
+      }
+    } catch { /* sessionStorage non disponibile o dato non valido: si parte dai filtri di default */ }
+    filtriPronti.current = true;
+  }, []);
+  useEffect(() => {
+    // il primo giro (valori di default) non deve cancellare quelli salvati prima del ripristino
+    if (!filtriPronti.current) return;
+    try { sessionStorage.setItem(FILTRI_KEY, JSON.stringify(filtriSalvati)); } catch { /* opzionale */ }
+  });
 
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
   const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv, fGruppo, fMese, fGiorno,
