@@ -12,6 +12,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { api } from '@/lib/api';
+import { ColumnHeader, type SortDir } from './ColumnHeader';
 import { ImportCapiModal, GestisciCapiModal, type Capo } from './CapiModals';
 
 const BACKEND = typeof window !== 'undefined'
@@ -73,6 +74,9 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [dataSel, setDataSel] = useState(oggi);
   const [statoSel, setStatoSel] = useState<StatoConsegna>('');
+  // Ordinamento e filtri dalle intestazioni della tabella (chiavi: nome, funzione, resp, gilet, capo:<id>, escluso, consegna, giorni)
+  const [colSort, setColSort] = useState<{ key: string; dir: SortDir } | null>(null);
+  const [colFiltri, setColFiltri] = useState<Record<string, string[]>>({});
   const [soloSenzaTaglie, setSoloSenzaTaglie] = useState(false);
   const [ordine, setOrdine] = useState<OrdinePersone>('nome');
   const [cerca, setCerca] = useState('');
@@ -230,9 +234,44 @@ export function VestiarioView({ tab }: { tab: Tab }) {
     [rows],
   );
 
-  // Elenco persone nell'ordine scelto (i filtri sono già applicati in `rows`)
+  // Valore di una persona in una colonna: serve sia per i filtri sia per l'ordinamento
+  const VUOTO = '—';
+  const colValue = (e: HrEmployee, key: string): string => {
+    if (key === 'funzione') return funzioneOf(e);
+    if (key === 'resp') return respOf(e) === SENZA_RESP ? VUOTO : respOf(e);
+    if (key === 'gilet') return gilet.has(e.id) ? 'SI' : 'No';
+    if (key === 'escluso') return esclusi.has(e.id) ? 'Sì' : 'No';
+    if (key === 'consegna') return consegnaOf.has(e.id) ? 'Consegnato' : esclusi.has(e.id) ? 'Non consegnare' : 'Da consegnare';
+    if (key.startsWith('capo:')) return tagliaOf.get(`${e.id}:${key.slice(5)}`) || VUOTO;
+    return '';
+  };
+  const colOptions = (key: string) => {
+    const vals = Array.from(new Set(rows.map(e => colValue(e, key))));
+    vals.sort(key.startsWith('capo:') ? (a, b) => (a === VUOTO ? 1 : b === VUOTO ? -1 : compareSize(a, b)) : (a, b) => a.localeCompare(b));
+    return vals.map(v => ({ value: v, label: v }));
+  };
+  const colFiltrati = Object.values(colFiltri).some(v => v.length > 0);
+
+  // Elenco persone nell'ordine scelto (i filtri della barra sono già applicati in `rows`)
   const righePersone = useMemo(() => {
-    const list = [...rows];
+    const list = rows.filter(e => Object.entries(colFiltri).every(([k, v]) => !v.length || v.includes(colValue(e, k))));
+    if (colSort) {
+      const m = colSort.dir === 'asc' ? 1 : -1;
+      const { key } = colSort;
+      return list.sort((a, b) => {
+        if (key === 'nome') return m * perNome(a, b);
+        if (key === 'giorni' || key === 'consegna') {
+          // senza consegna sempre in fondo; la data più vecchia = più giorni
+          const ca = consegnaOf.get(a.id), cb = consegnaOf.get(b.id);
+          if (!ca || !cb) return !ca && !cb ? perNome(a, b) : !ca ? 1 : -1;
+          return m * (key === 'giorni' ? ca.giorni - cb.giorni : ca.consegnato_il.localeCompare(cb.consegnato_il)) || perNome(a, b);
+        }
+        const va = colValue(a, key), vb = colValue(b, key);
+        if (key.startsWith('capo:') && (va === VUOTO || vb === VUOTO)) return va === vb ? perNome(a, b) : va === VUOTO ? 1 : -1;
+        const r = key.startsWith('capo:') ? compareSize(va, vb) : va.localeCompare(vb);
+        return m * r || perNome(a, b);
+      });
+    }
     return list.sort((a, b) => {
       if (ordine === 'nome') return perNome(a, b);
       if (ordine === 'funzione') return funzioneOf(a).localeCompare(funzioneOf(b)) || perNome(a, b);
@@ -241,7 +280,8 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       if (ga == null || gb == null) return ga == null && gb == null ? perNome(a, b) : ga == null ? 1 : -1;
       return (ordine === 'vecchie' ? gb - ga : ga - gb) || perNome(a, b);
     });
-  }, [rows, consegnaOf, ordine]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, consegnaOf, ordine, colSort, colFiltri, esclusi, gilet, tagliaOf, employees]);
 
   const nConsegnati = useMemo(() => base.filter(e => consegnaOf.has(e.id)).length, [base, consegnaOf]);
   const nEsclusi = useMemo(() => base.filter(e => esclusi.has(e.id) && !consegnaOf.has(e.id)).length, [base, esclusi, consegnaOf]);
@@ -340,6 +380,16 @@ export function VestiarioView({ tab }: { tab: Tab }) {
 
   // Contatori cliccabili sotto i filtri: quello attivo è in grassetto
   const contatore = (attivo: boolean) => `underline-offset-2 hover:underline ${attivo ? 'font-semibold text-ink-900 underline' : ''}`;
+  // Proprietà comuni delle intestazioni: ordinamento (↑ → ↓ → nessuno) e, se richiesto, filtro per valori
+  const hd = (key: string, filtro = false) => ({
+    sortDir: colSort?.key === key ? colSort.dir : null,
+    onSort: () => setColSort(colSort?.key !== key ? { key, dir: 'asc' } : colSort.dir === 'asc' ? { key, dir: 'desc' } : null),
+    ...(filtro ? {
+      options: colOptions(key),
+      selected: colFiltri[key] ?? [],
+      onChange: (v: string[]) => setColFiltri(f => ({ ...f, [key]: v })),
+    } : {}),
+  });
   const cell = (n: number) => (n > 0 ? n : <span className="text-stone-300">·</span>);
 
   return (
@@ -400,7 +450,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
           {tab === 'persone' && (
             <div className="w-52">
               <label className="label">Ordina per</label>
-              <select className="input" value={ordine} onChange={e => setOrdine(e.target.value as OrdinePersone)}>
+              <select className="input" value={ordine} onChange={e => { setOrdine(e.target.value as OrdinePersone); setColSort(null); }}>
                 <option value="nome">Cognome</option>
                 <option value="funzione">Funzione</option>
                 <option value="vecchie">Consegna più vecchia</option>
@@ -510,6 +560,14 @@ export function VestiarioView({ tab }: { tab: Tab }) {
               {errore && <span className="text-sm text-danger">{errore}</span>}
             </div>
           )}
+          {(colFiltrati || colSort) && (
+            <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm text-muted">
+              {colFiltrati && <span>Filtri di colonna attivi: {righePersone.length} di {rows.length} persone</span>}
+              <button type="button" className="text-accent-ink hover:underline" onClick={() => { setColFiltri({}); setColSort(null); }}>
+                Azzera filtri e ordine delle colonne
+              </button>
+            </div>
+          )}
           {righePersone.length === 0 ? (
             <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone." />
           ) : (
@@ -523,14 +581,14 @@ export function VestiarioView({ tab }: { tab: Tab }) {
                       </label>
                     </th>
                   )}
-                  <th className="px-4 py-2 font-medium">Dipendente</th>
-                  <th className="px-3 py-2 font-medium">Funzione</th>
-                  <th className="px-3 py-2 font-medium">Responsabile</th>
-                  <th className="px-3 py-2 font-medium">Gilet</th>
-                  {capi.map(k => <th key={k.id} className="px-3 py-2 font-medium">{k.nome}{k.colore && <span className="block text-[10px] normal-case tracking-normal">{k.colore}</span>}</th>)}
-                  <th className="px-3 py-2 font-medium">Non consegnare</th>
-                  <th className="px-3 py-2 font-medium">Consegnato il</th>
-                  <th className="px-3 py-2 text-right font-medium">Giorni</th>
+                  <ColumnHeader label="Dipendente" className="!px-4" {...hd('nome')} />
+                  <ColumnHeader label="Funzione" {...hd('funzione', true)} />
+                  <ColumnHeader label="Responsabile" {...hd('resp', true)} />
+                  <ColumnHeader label="Gilet" {...hd('gilet', true)} />
+                  {capi.map(k => <ColumnHeader key={k.id} label={k.nome} sub={k.colore && <span className="block text-[10px] normal-case tracking-normal">{k.colore}</span>} {...hd(`capo:${k.id}`, true)} />)}
+                  <ColumnHeader label="Non consegnare" {...hd('escluso', true)} />
+                  <ColumnHeader label="Consegnato il" {...hd('consegna', true)} />
+                  <ColumnHeader label="Giorni" align="right" {...hd('giorni')} />
                 </tr>
               </thead>
               <tbody>
