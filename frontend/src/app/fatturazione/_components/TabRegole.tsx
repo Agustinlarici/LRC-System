@@ -79,10 +79,16 @@ export function TabRegole({ manage }: { manage: boolean }) {
   const hasFilter = !!(fArt.trim() || fParola.trim() || fNote.trim() || fCerca);
   const filtrate = useMemo(() => {
     const a = fArt.trim().toUpperCase(), p = fParola.trim().toUpperCase(), n = fNote.trim().toUpperCase();
+    // Filtro «""» (due virgolette) = campo vuoto
+    const VUOTO = '""';
+    const corrisponde = (valore: string, f: string) => f === VUOTO ? valore.trim() === '' : valore.toUpperCase().includes(f);
     return regole.filter(r => {
-      if (a && !r.article_code.toUpperCase().includes(a)) return false;
-      if (p && !r.passi.some(x => x.cerca.some(w => w.toUpperCase().includes(p)))) return false;
-      if (n && !r.nome.toUpperCase().includes(n)) return false;
+      if (a && !corrisponde(r.article_code, a)) return false;
+      if (p) {
+        const parole = r.passi.flatMap(x => x.cerca);
+        if (p === VUOTO ? parole.length > 0 : !parole.some(w => w.toUpperCase().includes(p))) return false;
+      }
+      if (n && !corrisponde(r.nome, n)) return false;
       const senzaParole = !r.passi.some(x => x.cerca.length > 0);
       if (fCerca === 'vuoto' && !senzaParole) return false;
       if (fCerca === 'pieno' && senzaParole) return false;
@@ -168,11 +174,11 @@ export function TabRegole({ manage }: { manage: boolean }) {
               <th className="px-4 py-2.5" />
             </tr>
             <tr className="border-b border-line">
-              <th className="px-4 pb-2"><input className={filtro} value={fArt} onChange={e => setFArt(e.target.value)} placeholder="Filtra articolo" aria-label="Filtra per articolo" /></th>
-              <th className="px-4 pb-2"><input className={filtro} value={fNote} onChange={e => setFNote(e.target.value)} placeholder="Filtra nome" aria-label="Filtra per nome" /></th>
+              <th className="px-4 pb-2"><input className={filtro} value={fArt} onChange={e => setFArt(e.target.value)} placeholder="Filtra articolo" title='Scrivi "" per i campi vuoti' aria-label="Filtra per articolo" /></th>
+              <th className="px-4 pb-2"><input className={filtro} value={fNote} onChange={e => setFNote(e.target.value)} placeholder="Filtra nome" title='Scrivi "" per i campi vuoti' aria-label="Filtra per nome" /></th>
               <th className="px-4 pb-2" colSpan={6}>
                 <div className="flex gap-2">
-                  <input className={filtro} value={fParola} onChange={e => setFParola(e.target.value)} placeholder="Filtra per parola" aria-label="Filtra per parola cercata" />
+                  <input className={filtro} value={fParola} onChange={e => setFParola(e.target.value)} placeholder="Filtra per parola" title='Scrivi "" per le regole senza parole' aria-label="Filtra per parola cercata" />
                   <select className={filtro} value={fCerca} onChange={e => setFCerca(e.target.value as '' | 'vuoto' | 'pieno')} aria-label="Filtra per cerca vuoto o pieno">
                     <option value="">Cerca: tutte</option><option value="vuoto">Cerca vuoto (sempre applicata)</option><option value="pieno">Cerca con parole</option>
                   </select>
