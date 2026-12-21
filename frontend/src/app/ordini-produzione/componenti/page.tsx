@@ -67,7 +67,7 @@ function Contenuto() {
 
   return (
     <div>
-      <PageHeader title="Ordini produzione" description="Componenti di ogni commessa, da scheda e nota ordine" />
+      <PageHeader title="Componenti" description="Cosa ha ogni commessa, da scheda e nota ordine" />
       <Errore messaggio={errore} />
       <OrdiniNav />
       <div className="d-print-none mb-4 flex flex-wrap items-center gap-3">

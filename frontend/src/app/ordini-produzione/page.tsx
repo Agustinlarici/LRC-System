@@ -162,8 +162,8 @@ export default function CommessePage() {
         </div>
       )}
       <PageHeader
-        title="Ordini produzione"
-        description="Commesse: schede lette e stato degli ordini"
+        title="Commesse"
+        description="Schede lette e stato degli ordini"
         actions={(
           <>
             <Link href="/ferrari/elaborazione" className="btn-secondary" title={ia ? (ia.config.attiva ? (ia.connessione.stato === 'non_raggiungibile' ? 'PC IA non raggiungibile' : 'Analisi con IA accesa') : 'Analisi con IA spenta') : undefined}>

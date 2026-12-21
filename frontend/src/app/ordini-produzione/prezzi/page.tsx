@@ -44,7 +44,7 @@ export default function PrezziPage() {
   if (!canView('fatturazione')) {
     return (
       <div>
-        <PageHeader title="Ordini produzione" description="Prezzi (prova)" />
+        <PageHeader title="Prezzi (prova)" />
         <OrdiniNav />
         <div className="card"><EmptyState title="Serve il permesso «Fatturazione»" hint="I prezzi si vedono solo con il permesso del modulo Fatturazione." /></div>
       </div>
@@ -54,8 +54,8 @@ export default function PrezziPage() {
   return (
     <div>
       <PageHeader
-        title="Ordini produzione"
-        description="Prezzi (prova): fatturazione attuale a confronto con il prezzo calcolato dai componenti"
+        title="Prezzi (prova)"
+        description="Fatturazione attuale a confronto con il prezzo calcolato dai componenti"
         actions={<Link href="/ordini-produzione/prezzi/regole" className="btn-secondary">{canManage('fatturazione') ? 'Regole di prezzo' : 'Vedi le regole di prezzo'}</Link>}
       />
       <Errore messaggio={errore} />

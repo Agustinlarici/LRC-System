@@ -72,7 +72,7 @@ export default function AssociazioniPage() {
 
   return (
     <div>
-      <PageHeader title="Ordini produzione" description="Associazioni: a quale componente appartiene ogni sigla della scheda"
+      <PageHeader title="Associazioni" description="A quale componente appartiene ogni sigla della scheda"
         actions={puoModificare && <button className="btn-primary" onClick={calcola} disabled={busy}>Calcola proposte</button>} />
       <Errore messaggio={errore} />
       <OrdiniNav />

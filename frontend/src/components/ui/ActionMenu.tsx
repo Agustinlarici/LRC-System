@@ -21,11 +21,13 @@ interface Props {
   /** Pallino o contatore accanto al nome del pulsante (resta visibile a menu chiuso) */
   adornment?: React.ReactNode;
   title?:     string;
+  /** Classi del pulsante (default: pulsante secondario) */
+  buttonClassName?: string;
 }
 
 // Pulsante con menu a tendina per raggruppare le azioni secondarie di una pagina (es. «Altro»).
 // Si chiude con Esc, con un clic fuori o scegliendo una voce.
-export function ActionMenu({ label, items, adornment, title }: Props) {
+export function ActionMenu({ label, items, adornment, title, buttonClassName = 'btn-secondary' }: Props) {
   const [aperto, setAperto] = useState(false);
   const radice = useRef<HTMLDivElement>(null);
   const bottone = useRef<HTMLButtonElement>(null);
@@ -44,7 +46,7 @@ export function ActionMenu({ label, items, adornment, title }: Props) {
 
   return (
     <div ref={radice} className="relative">
-      <button ref={bottone} type="button" className="btn-secondary" aria-haspopup="menu" aria-expanded={aperto} aria-controls={id} title={title}
+      <button ref={bottone} type="button" className={buttonClassName} aria-haspopup="menu" aria-expanded={aperto} aria-controls={id} title={title}
         onClick={() => setAperto(a => !a)}>
         {label}
         {adornment}

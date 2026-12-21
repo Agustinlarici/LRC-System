@@ -71,8 +71,8 @@ export default function CatalogoPage() {
   return (
     <div>
       <PageHeader
-        title="Ordini produzione"
-        description="Catalogo dei componenti per modello"
+        title="Catalogo componenti"
+        description="I componenti di ogni modello"
         actions={(
           <div className="flex flex-wrap items-start gap-2">
             <button className="btn-secondary" onClick={() => void scaricaFile('/api/ferrari/catalogo/excel', { nome: 'catalogo-componenti.xlsx' }).catch(e => setErrore((e as Error).message))}>Scarica Excel</button>
