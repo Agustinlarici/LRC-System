@@ -1,6 +1,7 @@
 // Ordini produzione: regole assegnate ai componenti e calcolo dei componenti di una commessa (scheda + nota ordine).
 // La logica di lettura e di confronto e' in ordini-motore.ts. Del testo degli ordini non esce mai niente: solo i valori letti dalle regole.
 
+import { decisioniPer } from './ordini-decisioni.js';
 import { iaPerSigla, sigleIgnorate } from './ordini-ia-ignorate.js';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
@@ -10,7 +11,7 @@ import { associazioniApprovate } from './associazioni.js';
 import { collapse } from './text.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO } from './ordini-stato.js';
 import { righeOrdini } from './ordini-sorgente.js';
-import { applicaRegole, statoCommessa, type ArticoloOrdine, type ComponenteCatalogo, type Regola, type RegolaInput, type RisultatoComponente, type StatoCommessa } from './ordini-motore.js';
+import { applicaDecisioni, applicaRegole, statoCommessa, type ArticoloOrdine, type ComponenteCatalogo, type Regola, type RegolaInput, type RisultatoComponente, type StatoCommessa } from './ordini-motore.js';
 import { leggiGruppi } from './valori.js';
 import type { Canonico } from './types.js';
 
@@ -94,6 +95,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     WHERE j.file_id = ANY(${schede.map(s => Number(s.id))})
     ORDER BY j.file_id, r.creato_at DESC`;
   const ignorate = new Set(await sigleIgnorate());
+  const decisioni = await decisioniPer(chiavi);
   const iaPerFile = new Map<number, Map<string, string[]>>();
   for (const d of discr) iaPerFile.set(Number(d.file_id), iaPerSigla(d.discrepanze, ignorate));
   const fileDi = new Map(schede.map(s => [s.chiave, Number(s.id)]));
@@ -103,7 +105,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     const k = chiaveCommessa(c);
     const s = scheda.get(k);
     const articoli = perChiave.get(k) ?? [];
-    const comp = applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1), associazioni);
+    const comp = applicaDecisioni(applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1), associazioni), decisioni.get(k) ?? []);
     const n = new Set(articoli.map(a => a.codice)).size;
     return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp, ...(conArticoli ? { articoli } : {}) };
   });

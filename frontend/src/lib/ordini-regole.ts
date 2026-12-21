@@ -11,7 +11,11 @@ export interface Regola {
 export type RegolaInput = Omit<Regola, 'id'>;
 
 export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
-export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[] }
+/** Una persona ha scelto quale dei due vale (scheda o nota). Non cambia i dati: scheda, nota e origine restano quelli letti. */
+export interface DecisioneVoce { id: number; scelta: 'scheda' | 'nota'; da: string; at: string }
+export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[]; decisione?: DecisioneVoce }
+/** Le differenze su cui si puo' decidere (come nel server). */
+export const DECIDIBILI: readonly Origine[] = ['non coincide', 'solo nota', 'piu info scheda'];
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
 export interface ComponentiCommessa {
   commessa: string; modello: string | null; ha_scheda: boolean; n_ordini: number;
@@ -29,6 +33,8 @@ export const regoleApi = {
   elimina: (id: number) => api.delete<{ ok: true }>(`${B}/regole-ordini/${id}`),
   prova: (regola: RegolaInput, commessa: string) => api.post<ComponentiCommessa>(`${B}/regole-ordini/prova`, { regola, commessa }),
   valori: async () => (await api.get<{ valori: Valore[] }>(`${B}/valori`)).valori,
+  decidi: (d: { commessa: string; componente: string; etichetta: string; scheda: string[]; nota: string[]; scelta: 'scheda' | 'nota' }) => api.post<{ ok: true }>(`${B}/ordini-decisioni`, d),
+  annullaDecisione: (id: number) => api.delete<{ ok: true }>(`${B}/ordini-decisioni/${id}`),
   salvaValori: async (valori: Valore[]) => (await api.put<{ valori: Valore[] }>(`${B}/valori`, { valori })).valori,
   /** `conTesti`: aggiunge le righe d'ordine di ogni commessa (max 5 commesse). */
   componenti: async (commesse: string[], conTesti = false) =>
