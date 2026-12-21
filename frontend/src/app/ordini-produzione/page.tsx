@@ -189,7 +189,7 @@ export default function CommessePage() {
       {msg && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{msg}</div>}
 
       {t && t.modelli.length > 0 && (
-        <div className="d-print-none mb-4 flex flex-wrap items-center gap-2">
+        <div className="card d-print-none mb-4 flex flex-wrap items-center gap-2 !py-3">
           <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
             {t.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>

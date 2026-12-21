@@ -23,11 +23,13 @@ interface Props {
   title?:     string;
   /** Classi del pulsante (default: pulsante secondario) */
   buttonClassName?: string;
+  /** Icona prima del nome del pulsante (es. ingranaggio) */
+  icon?: React.ReactNode;
 }
 
 // Pulsante con menu a tendina per raggruppare le azioni secondarie di una pagina (es. «Altro»).
 // Si chiude con Esc, con un clic fuori o scegliendo una voce.
-export function ActionMenu({ label, items, adornment, title, buttonClassName = 'btn-secondary' }: Props) {
+export function ActionMenu({ label, items, adornment, title, buttonClassName = 'btn-secondary', icon }: Props) {
   const [aperto, setAperto] = useState(false);
   const radice = useRef<HTMLDivElement>(null);
   const bottone = useRef<HTMLButtonElement>(null);
@@ -48,12 +50,13 @@ export function ActionMenu({ label, items, adornment, title, buttonClassName = '
     <div ref={radice} className="relative">
       <button ref={bottone} type="button" className={buttonClassName} aria-haspopup="menu" aria-expanded={aperto} aria-controls={id} title={title}
         onClick={() => setAperto(a => !a)}>
+        {icon}
         {label}
         {adornment}
         <svg viewBox="0 0 20 20" className="h-4 w-4 text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
       {aperto && (
-        <div id={id} role="menu" className="absolute right-0 z-30 mt-2 min-w-[14rem] overflow-hidden rounded-card border border-line bg-white py-1 shadow-float">
+        <div id={id} role="menu" className="absolute right-0 z-50 mt-2 min-w-[14rem] overflow-hidden rounded-card border border-line bg-white py-1 shadow-float ring-1 ring-black/5">
           {items.map(it => (
             <React.Fragment key={it.label}>
               {it.separatore && <div className="my-1 border-t border-line" role="separator" />}
