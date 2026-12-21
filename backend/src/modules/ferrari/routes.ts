@@ -12,6 +12,7 @@ import {
 } from './service.js';
 
 import { applicaComponente, configurazioneSigle, decidiTutteDaDecidere, ereditaPerModello, importaElenco, impostaSigla, STATI_IMPOSTABILI } from './impostazioni.js';
+import { annullaDecisione, decidi, DecisioneInputSchema } from './ordini-decidi.js';
 import { ignoraSigla, seguiSigla, sigleIgnorate } from './ordini-ia-ignorate.js';
 import { eliminaScheda } from './ordini-elimina.js';
 import { aggiungiDaSchede, rifiutaDescrizioni, salvaDescrizioni } from './descrizioni.js';
@@ -184,6 +185,16 @@ ferrariRoutes.delete('/ordini-schede/:id', requireManage(VISTA), async (c) => {
   const id = Number(c.req.param('id'));
   if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Scheda non valida' }, 400);
   await eliminaScheda(utente(c), id);
+  return c.json({ ok: true });
+});
+ferrariRoutes.post('/ordini-decisioni', requireManage(VISTA), async (c) => {
+  await decidi(utente(c), await parseBody(c, DecisioneInputSchema));
+  return c.json({ ok: true });
+});
+ferrariRoutes.delete('/ordini-decisioni/:id', requireManage(VISTA), async (c) => {
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id) || id <= 0) return c.json({ error: 'Decisione non valida' }, 400);
+  await annullaDecisione(utente(c), id);
   return c.json({ ok: true });
 });
 ferrariRoutes.get('/ordini-ia-sigle', requireModule(VISTA), async (c) => c.json({ sigle: await sigleIgnorate() }));

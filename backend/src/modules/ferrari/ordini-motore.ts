@@ -2,6 +2,7 @@
 // Una regola ha una parte «scheda» (cosa leggere sotto le sigle) e una parte «nota» (sequenza di parole nella descrizione dell'ordine);
 // il risultato e' una lista di valori per componente, ognuno con l'origine: scheda+nota, piu' info in scheda, solo scheda, solo nota, non coincide.
 
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { classeValore, testoLibero } from './matrice.js';
 import { PassoSequenzaSchema, trovaSequenza, trovaTutte, type Gruppi } from './sequenza.js';
@@ -40,7 +41,34 @@ export type Regola = RegolaInput & { id: number };
 
 export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
 /** `ia`: dove la IA legge la scheda in modo diverso dalla VM per le sigle della regola (gia' calcolato dall'analisi, non si chiede altro alla IA). */
-export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[] }
+/** Una persona ha scelto quale dei due vale (scheda o nota) per questa differenza. Non cambia scheda, nota ne' origine: lo usano solo lo stato della commessa e la pagina. */
+export interface DecisioneVoce { id: number; scelta: 'scheda' | 'nota'; da: string; at: string }
+export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[]; decisione?: DecisioneVoce }
+/** Le differenze su cui si puo' decidere: la nota dice qualcosa che la scheda non dice, o dice altro, o la scheda dice di piu'. */
+export const DECIDIBILI: readonly Origine[] = ['non coincide', 'solo nota', 'piu info scheda'];
+
+/** Impronta dei due valori di una differenza (indipendente dall'ordine): se cambiano, la decisione presa non vale piu'. */
+export function firmaVoce(scheda: readonly string[], nota: readonly string[]): string {
+  const k = (v: readonly string[]) => [...v].map(collapse).sort().join('|');
+  return createHash('sha1').update(`${k(scheda)}#${k(nota)}`).digest('hex');
+}
+
+export interface DecisioneSalvata extends DecisioneVoce { componente: string; etichetta: string; firma: string }
+
+/** Aggiunge `decisione` alle voci la cui differenza (componente + etichetta + impronta) ha una decisione. Le altre non si toccano. */
+export function applicaDecisioni(comp: readonly RisultatoComponente[], decisioni: readonly DecisioneSalvata[]): RisultatoComponente[] {
+  if (decisioni.length === 0) return [...comp];
+  const per = new Map(decisioni.map(d => [`${d.componente}|${d.etichetta}|${d.firma}`, d]));
+  return comp.map(c => ({
+    ...c,
+    voci: c.voci.map(v => {
+      if (!DECIDIBILI.includes(v.origine)) return v;
+      const d = per.get(`${collapse(c.componente)}|${collapse(v.etichetta)}|${firmaVoce(v.scheda, v.nota)}`);
+      return d ? { ...v, decisione: { id: d.id, scelta: d.scelta, da: d.da, at: d.at } } : v;
+    }),
+  }));
+}
+
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
 
 const unici = (v: string[]): string[] => [...new Set(v.map(collapse).filter(Boolean))];
@@ -221,11 +249,11 @@ function unisciVarianti(voci: readonly VoceComponente[], gruppoVoce: ReadonlyMap
 
 export type StatoCommessa = 'solo_scheda' | 'ordini_arrivati' | 'ok' | 'attenzione';
 
-/** Riassunto per la tabella delle commesse: senza ordini «solo scheda»; con ordini «attenzione» (differenze o cose dette solo dalla nota), «ok»
+/** Riassunto per la tabella delle commesse (una differenza su cui una persona ha deciso non e' piu' un problema e vale come confermata): senza ordini «solo scheda»; con ordini «attenzione» (differenze o cose dette solo dalla nota), «ok»
  *  (almeno un valore confermato da scheda e nota, nessun problema) oppure «ordini_arrivati» (nessuna regola ha confrontato niente: non si dice OK). */
 export function statoCommessa(nOrdini: number, comp: readonly RisultatoComponente[]): { stato: StatoCommessa; problemi: number } {
   if (nOrdini === 0) return { stato: 'solo_scheda', problemi: 0 };
-  const problemi = comp.reduce((n, c) => n + c.voci.filter(v => v.origine === 'non coincide' || v.origine === 'solo nota').length, 0);
-  const confermati = comp.some(c => c.voci.some(v => v.origine === 'scheda+nota' || v.origine === 'piu info scheda'));   // la sigla c'e' in scheda e in nota
+  const problemi = comp.reduce((n, c) => n + c.voci.filter(v => (v.origine === 'non coincide' || v.origine === 'solo nota') && !v.decisione).length, 0);
+  const confermati = comp.some(c => c.voci.some(v => v.origine === 'scheda+nota' || v.origine === 'piu info scheda' || !!v.decisione));   // la sigla c'e' in scheda e in nota
   return { stato: problemi ? 'attenzione' : confermati ? 'ok' : 'ordini_arrivati', problemi };
 }
