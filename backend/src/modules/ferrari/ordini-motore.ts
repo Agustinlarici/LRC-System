@@ -118,19 +118,11 @@ export function leggiScheda(r: Pick<Regola, 'scheda'>, opzioni: readonly Opzione
   return unici(out);
 }
 
-/** Negli ordini la sigla puo' essere attaccata alla parola dopo («LI05GIALLO»): si stacca, solo per le sigle della regola che finiscono
- *  con una cifra e se seguono almeno tre lettere (cosi' «AS06» non si trova dentro «AS060» e le sigle di sole lettere non si toccano). */
-function staccaSigle(testo: string, r: { scheda?: Regola['scheda']; nota: NonNullable<Regola['nota']> }): string {
-  const sigle = [...(r.scheda?.sigle ?? []), ...r.nota.passi.flatMap(p => p.cerca)].map(collapse).filter(x => /^[A-Z]+[0-9]+$/.test(x));
-  return sigle.length ? collapse(testo).replace(new RegExp(`(?<![A-Z0-9])(${sigle.join('|')})(?=[A-Z]{3})`, 'g'), '$1 ') : testo;
-}
-
 /** Cosa dice la nota (descrizioni degli articoli del componente): valore unico del gruppo se c'e', altrimenti la parola trovata dell'ultimo passo. */
-export function leggiNota(r: Pick<Regola, 'nota'> & Partial<Pick<Regola, 'scheda'>>, testi: readonly string[], gruppi: Gruppi): string[] {
+export function leggiNota(r: Pick<Regola, 'nota'>, testi: readonly string[], gruppi: Gruppi): string[] {
   if (!r.nota) return [];
   const out: string[] = [];
-  for (const grezzo of testi) {
-    const t = staccaSigle(grezzo, { scheda: r.scheda, nota: r.nota });
+  for (const t of testi) {
     if (r.nota.tutti) { for (const c of trovaTutte(t, r.nota.passi[0]!, gruppi)) out.push(c.valore ?? c.testo); continue; }
     const c = trovaSequenza(t, r.nota.passi, gruppi);
     if (c) { const u = c[c.length - 1]!; out.push(u.valore ?? u.testo); }
