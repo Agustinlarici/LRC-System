@@ -16,6 +16,7 @@ import { BadgeConfrontoIa, ConfrontoIaDialog, corrispondeFiltroIa, FILTRI_IA, ty
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { SigleDaConfermare } from '@/components/ordini-produzione/SigleDaConfermare';
 
 // «Ordini produzione» → Commesse: una riga per scheda gia' letta, una colonna per sigla. Le schede si caricano qui (stesso caricamento
 // di «Programma produzione (schede)», che le legge anche dalla cartella). «Stato»: senza ordini «Solo scheda»; con gli ordini, il confronto
@@ -187,6 +188,8 @@ export default function CommessePage() {
       <Errore messaggio={errore} />
       <OrdiniNav />
       {msg && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{msg}</div>}
+
+      {t && <SigleDaConfermare voci={t.daConfermare ?? []} puoGestire={puoCaricare} onCambia={() => void carica(modello, q.trim())} />}
 
       {t && t.modelli.length > 0 && (
         <div className="card d-print-none mb-4 flex flex-wrap items-center gap-2 !py-3">
