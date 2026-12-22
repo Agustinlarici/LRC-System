@@ -197,6 +197,21 @@ describe.skipIf(!URL)('Fatturazione — rotte', () => {
     expect(dopo.righe.find(x => x.line_no === 1)!.prezzo_str).toBe(2222.7);   // senza colore da BC vale la regola Colore come prima
   });
 
+  it('tabella righe: filtro descrizione e commessa vuote / compilate, anche insieme al testo', async () => {
+    await db`INSERT INTO fatt_riga (shipment_id, line_no, shipment_date, customer_account, article_code, quantity, order_no, descrizione, commessa) VALUES
+      ('D4', 1, '2026-01-13', 'C1', 'ART1', 1, 'O4', '   ', '194218'),
+      ('D5', 1, '2026-01-14', 'C1', 'ART1', 1, 'O5', 'KIT X', '')`;
+    const ids = async (qs: string) => ((await (await chiama('GET', `/righe?${qs}`, { token: admin })).json()) as { righe: { shipment_id: string; line_no: number }[] })
+      .righe.map(x => `${x.shipment_id}/${x.line_no}`).sort();
+    expect(await ids('testo_vuoto=si')).toEqual(['D4/1']);                                   // solo spazi = vuota
+    expect(await ids('testo_vuoto=no')).toEqual(['D1/1', 'D1/2', 'D5/1']);
+    expect(await ids('commessa_vuota=no')).toEqual(['D4/1']);
+    expect(await ids('commessa_vuota=si')).toEqual(['D1/1', 'D1/2', 'D5/1']);
+    expect(await ids('commessa_vuota=si&testo=ALTRO')).toEqual(['D1/2']);                   // si combina col testo
+    expect(await ids('testo_vuoto=si&commessa_vuota=si')).toEqual([]);
+    expect((await chiama('GET', '/righe?testo_vuoto=forse', { token: admin })).status).toBe(400);
+  });
+
   it('righe non lette da BC (colonne NULL) risultano «non_letto», non «non fatturato»', async () => {
     const r = await (await chiama('GET', '/righe', { token: admin })).json() as { riepilogo: { non_letto: number; non_fatturato: number } };
     expect([r.riepilogo.non_letto, r.riepilogo.non_fatturato]).toEqual([2, 0]);

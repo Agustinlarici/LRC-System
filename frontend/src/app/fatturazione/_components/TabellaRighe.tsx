@@ -45,7 +45,7 @@ function StatoCella({ f }: { f: RigaT['fatturato'] }) {
   }
 }
 
-const VUOTI = { from: '', to: '', search: '', articolo: '', descart: '', model: '', commessa: '', testo: '', stato: '' as '' | StatoFatt, regole: '' as '' | 'con' | 'senza' };
+const VUOTI = { from: '', to: '', search: '', articolo: '', descart: '', model: '', commessa: '', testo: '', testo_vuoto: '' as '' | 'si' | 'no', commessa_vuota: '' as '' | 'si' | 'no', stato: '' as '' | StatoFatt, regole: '' as '' | 'con' | 'senza' };
 // Filtri dentro «Più filtri» (quelli non sempre visibili)
 const NASCOSTI = [
   { k: 'search', l: 'N. spedizione' }, { k: 'descart', l: 'Descrizione articolo' }, { k: 'model', l: 'LSA Model' },
@@ -76,7 +76,7 @@ export function TabellaRighe() {
   const carica = useCallback(async () => {
     setLoading(true); setErrore(null);
     const q = new URLSearchParams({ limit: String(PAGINA), offset: String(pagina * PAGINA) });
-    for (const k of ['from', 'to', 'search', 'articolo', 'descart', 'model', 'commessa', 'testo', 'stato', 'regole'] as const) { const v = f[k].trim(); if (v) q.set(k, v); }
+    for (const k of ['from', 'to', 'search', 'articolo', 'descart', 'model', 'commessa', 'testo', 'testo_vuoto', 'commessa_vuota', 'stato', 'regole'] as const) { const v = f[k].trim(); if (v) q.set(k, v); }
     try {
       const d = await api.get<{ riepilogo: Riepilogo; righe: RigaT[] }>(`/api/fatturazione/righe?${q}`, 120000);
       setR(d.riepilogo); setRighe(d.righe);
@@ -87,7 +87,7 @@ export function TabellaRighe() {
   useEffect(() => { const t = setTimeout(carica, 400); return () => clearTimeout(t); }, [carica]);
 
   const pagine = r ? Math.max(1, Math.ceil(r.righe / PAGINA)) : 1;
-  const nNascosti = NASCOSTI.filter(x => f[x.k].trim()).length;
+  const nNascosti = NASCOSTI.filter(x => f[x.k].trim()).length + (f.testo_vuoto ? 1 : 0) + (f.commessa_vuota ? 1 : 0);
   const filtrato = Object.values(f).some(v => v.trim());
   const scegliStato = (v: StatoFatt) => set('stato', f.stato === v ? '' : v);
 
@@ -116,6 +116,14 @@ export function TabellaRighe() {
             {NASCOSTI.map(x => (
               <div key={x.k}><label className="label">{x.l}</label><input className="input" placeholder="Cerca…" value={f[x.k]} onChange={e => set(x.k, e.target.value)} /></div>
             ))}
+            <div><label className="label">Descrizione ordine: vuota?</label>
+              <select className="input" value={f.testo_vuoto} onChange={e => set('testo_vuoto', e.target.value as '' | 'si' | 'no')}>
+                <option value="">Tutte</option><option value="si">Solo vuote</option><option value="no">Solo compilate</option>
+              </select></div>
+            <div><label className="label">Commessa: vuota?</label>
+              <select className="input" value={f.commessa_vuota} onChange={e => set('commessa_vuota', e.target.value as '' | 'si' | 'no')}>
+                <option value="">Tutte</option><option value="si">Solo vuote</option><option value="no">Solo compilate</option>
+              </select></div>
           </div>
         )}
       </div>

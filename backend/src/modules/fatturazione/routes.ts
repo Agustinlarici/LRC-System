@@ -131,6 +131,7 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
     articolo: z.string().max(60).optional(), testo: z.string().max(60).optional(), descart: z.string().max(60).optional(),
     model: z.string().max(60).optional(), commessa: z.string().max(60).optional(), cliente: z.string().max(60).optional(),
     stato: StatoFattSchema.optional(), regole: z.enum(['con', 'senza']).optional(),
+    testo_vuoto: z.enum(['si', 'no']).optional(), commessa_vuota: z.enum(['si', 'no']).optional(),   // descrizione / commessa vuota (si) o compilata (no)
     limit: z.coerce.number().int().min(1).max(500).default(200), offset: z.coerce.number().int().min(0).default(0) }).safeParse(c.req.query());
   if (!parsed.success) throw new HTTPException(400, { message: 'Filtri non validi' });
   const q = parsed.data;
@@ -149,6 +150,8 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
       ${q.descart ? db`AND descrizione_articolo ILIKE ${like(q.descart)}` : db``}
       ${q.model ? db`AND lsa_model ILIKE ${like(q.model)}` : db``}
       ${q.commessa ? db`AND commessa ILIKE ${like(q.commessa)}` : db``}
+      ${q.testo_vuoto === 'si' ? db`AND COALESCE(btrim(descrizione), '') = ''` : q.testo_vuoto === 'no' ? db`AND COALESCE(btrim(descrizione), '') <> ''` : db``}
+      ${q.commessa_vuota === 'si' ? db`AND COALESCE(btrim(commessa), '') = ''` : q.commessa_vuota === 'no' ? db`AND COALESCE(btrim(commessa), '') <> ''` : db``}
     ORDER BY shipment_date DESC NULLS LAST, shipment_id DESC, line_no
     LIMIT ${MAX_RIGHE_TABELLA + 1}`;
   const troncato = righe.length > MAX_RIGHE_TABELLA;
