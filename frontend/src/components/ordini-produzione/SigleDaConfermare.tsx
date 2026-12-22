@@ -22,7 +22,7 @@ export function SigleDaConfermare({ voci, puoGestire, onCambia }: { voci: SiglaD
   }
 
   return (
-    <div className="card d-print-none mb-4 !py-3 text-sm">
+    <div className={voci.length > 0 ? 'card d-print-none mb-4 !py-3 text-sm' : 'd-print-none mb-2 text-right text-xs'}>
       {voci.length > 0 && (
         <>
           <p className="mb-2 font-medium">Sigle scritte in modo diverso: {voci.length} da confermare</p>
@@ -41,7 +41,7 @@ export function SigleDaConfermare({ voci, puoGestire, onCambia }: { voci: SiglaD
         </>
       )}
       <details onToggle={e => { if (e.currentTarget.open && !decise) aliasApi.elenco().then(setDecise).catch(x => setErrore((x as Error).message)); }}>
-        <summary className="cursor-pointer text-muted">Risposte già date</summary>
+        <summary className="cursor-pointer text-muted">Risposte già date sulle sigle</summary>
         <ul className="mt-2 space-y-1">
           {decise?.length === 0 && <li className="text-muted">Nessuna</li>}
           {decise?.map(a => (
