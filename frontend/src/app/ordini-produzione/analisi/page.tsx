@@ -178,7 +178,7 @@ export default function AnalisiPage() {
 
   return (
     <div>
-      <PageHeader title="Ordini produzione" description="Analisi in diretta" />
+      <PageHeader title="Analisi in diretta" />
       <Errore messaggio={errore} />
       <OrdiniNav />
 

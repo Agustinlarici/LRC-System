@@ -151,7 +151,7 @@ export default function RegolePage() {
 
   return (
     <div>
-      <PageHeader title="Ordini produzione" description="Regole: una riga = una regola, per la scheda e per la nota"
+      <PageHeader title="Regole" description="Una riga = una regola, per la scheda e per la nota"
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn-secondary" onClick={() => void scaricaFile('/api/ferrari/regole-ordini/excel', { nome: 'regole-ordini.xlsx' }).catch(e => toast.error(errMsg(e)))}>Scarica Excel</button>

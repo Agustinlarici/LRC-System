@@ -120,8 +120,8 @@ export default function OrdiniSopPage() {
           onAnnulla={() => setDialogo(null)} onConferma={nota => { const d = dialogo; setDialogo(null); void segna(d.ds, true, nota); }} />
       )}
       <PageHeader
-        title="Ordini produzione"
-        description="Controllo SOP: il riepilogo fatto a mano contro quello che le regole leggono dalle schede"
+        title="Controllo SOP"
+        description="Il riepilogo fatto a mano contro quello che le regole leggono dalle schede"
         actions={
           <>
             {conf && <button className="btn-secondary" onClick={esporta}>Scarica differenze</button>}

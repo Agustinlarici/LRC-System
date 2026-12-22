@@ -94,7 +94,7 @@ export default function RegolePrezzoPage() {
   if (!canView('fatturazione')) {
     return (
       <div>
-        <PageHeader title="Ordini produzione" description="Regole di prezzo (prova)" />
+        <PageHeader title="Regole di prezzo (prova)" />
         <OrdiniNav />
         <div className="card"><EmptyState title="Serve il permesso «Fatturazione»" hint="I prezzi si vedono solo con il permesso del modulo Fatturazione." /></div>
       </div>
@@ -103,7 +103,7 @@ export default function RegolePrezzoPage() {
 
   return (
     <div>
-      <PageHeader title="Ordini produzione" description="Regole di prezzo (prova): valori dei componenti → prezzo"
+      <PageHeader title="Regole di prezzo (prova)" description="Valori dei componenti → prezzo"
         actions={(<>
           <Link href="/ordini-produzione/prezzi" className="btn-secondary">Confronto</Link>
           {puoModificare && <button className="btn-primary" onClick={() => setAperta('nuova')}>Nuova regola di prezzo</button>}

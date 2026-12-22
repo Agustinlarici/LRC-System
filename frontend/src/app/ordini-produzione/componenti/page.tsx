@@ -67,10 +67,10 @@ function Contenuto() {
 
   return (
     <div>
-      <PageHeader title="Ordini produzione" description="Componenti di ogni commessa, da scheda e nota ordine" />
+      <PageHeader title="Componenti" description="Cosa ha ogni commessa, da scheda e nota ordine" />
       <Errore messaggio={errore} />
       <OrdiniNav />
-      <div className="d-print-none mb-4 flex flex-wrap items-center gap-3">
+      <div className="card d-print-none mb-4 flex flex-wrap items-center gap-3 !py-3">
         {modelli.length > 0 && (
           <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
             {modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
