@@ -141,7 +141,12 @@ export default function CommessePage() {
   const inElaborazione = ia ? Object.entries(ia.contatori).filter(([k]) => STATI_IN_CORSO.includes(k)).reduce((a, [, n]) => a + n, 0) : 0;
 
   const tutte = t?.righe ?? [];
-  const righe = tutte.filter(r => corrispondeFiltroIa(schedeIa[r.commessa], filtroIa) && (!filtroNota || (stati[r.commessa]?.stato ?? 'solo_scheda') === filtroNota));
+  // il confronto VM/IA conta solo le sigle che hanno una regola (gli avvisi della IA sono informazione e non contano)
+  const iaDi = (r: { commessa: string; ia_diff?: number }): SchedaIa | undefined => {
+    const x = schedeIa[r.commessa];
+    return x?.stato === 'fatto' && x.esito ? { ...x, esito: r.ia_diff ? 'discrepanze' : 'uguale', n_avvisi: 0 } : x;
+  };
+  const righe = tutte.filter(r => corrispondeFiltroIa(iaDi(r), filtroIa) && (!filtroNota || (stati[r.commessa]?.stato ?? 'solo_scheda') === filtroNota));
   const termini = t?.termini ?? [];
   const th = 'whitespace-nowrap bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
   const td = 'whitespace-nowrap px-3 py-2 align-top';
@@ -241,7 +246,7 @@ export default function CommessePage() {
                             </Link>
                           )}
                     </td>
-                    <td className={td}><BadgeConfrontoIa s={schedeIa[r.commessa]} onApri={() => { const j = schedeIa[r.commessa]?.job_id; if (j) setConfronto({ commessa: r.commessa, jobId: j }); }} /></td>
+                    <td className={td}><BadgeConfrontoIa s={iaDi(r)} onApri={() => { const j = schedeIa[r.commessa]?.job_id; if (j) setConfronto({ commessa: r.commessa, jobId: j }); }} /></td>
                     {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
                     {puoCaricare && <td className={`${td} text-right`}><button className="text-xs text-muted hover:text-danger" title="Elimina questa scheda per sempre" onClick={() => void elimina(r.id, r.commessa)}>Elimina</button></td>}
                   </tr>
@@ -252,7 +257,7 @@ export default function CommessePage() {
         </div>
       )}
       {dialog}
-      {confronto && <ConfrontoIaDialog commessa={confronto.commessa} jobId={confronto.jobId} onChiudi={() => setConfronto(null)} />}
+      {confronto && <ConfrontoIaDialog commessa={confronto.commessa} jobId={confronto.jobId} sigle={termini} onChiudi={() => setConfronto(null)} />}
       {tutte.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}
       <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini non sono ancora arrivati. «Ordini arrivati»: nessuna regola ha ancora confrontato niente. «Attenzione»: la scheda e la nota ordine non coincidono, o la nota dice qualcosa che la scheda non dice. Clic sullo stato per vedere dove.</p>
     </div>

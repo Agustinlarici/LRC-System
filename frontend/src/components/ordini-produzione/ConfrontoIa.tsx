@@ -3,27 +3,25 @@
 import { useEffect, useState } from 'react';
 import { iaApi, TIPO_DISCREPANZA, type DettaglioJob, type SchedaIa } from '@/lib/ferrari-ia';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { iaSigleApi } from '@/lib/ordini-produzione';
 
 // Differenze tra la lettura della VM (per codice di sigla) e quella della IA, per una commessa. Sola lettura: i dati li calcola il backend
 // (modulo ferrari/ia); qui si mostrano soltanto. Stessa informazione di «Elaborazione», ma accanto alla riga della commessa.
 
-export type FiltroIa = '' | 'non_ok' | 'differenze' | 'avvisi' | 'ok' | 'in_corso' | 'senza';
+export type FiltroIa = '' | 'differenze' | 'ok' | 'in_corso' | 'senza';
 export const FILTRI_IA: { v: FiltroIa; l: string }[] = [
-  { v: '', l: 'IA vs VM: tutte' }, { v: 'non_ok', l: 'Non ok (differenze o avvisi)' }, { v: 'differenze', l: 'Con differenze' },
-  { v: 'avvisi', l: 'Con avvisi della IA' }, { v: 'ok', l: 'VM = IA' }, { v: 'in_corso', l: 'IA in corso o in attesa' }, { v: 'senza', l: 'Senza analisi IA' },
+  { v: '', l: 'IA vs VM: tutte' }, { v: 'differenze', l: 'Con differenze' }, { v: 'ok', l: 'VM = IA' },
+  { v: 'in_corso', l: 'IA in corso o in attesa' }, { v: 'senza', l: 'Senza analisi IA' },
 ];
 
-/** Una scheda risponde a un filtro? «ok» = confronto finito, nessuna differenza e nessun avviso. */
+/** Una scheda risponde a un filtro? «ok» = confronto finito e nessuna differenza (gli avvisi della IA sono solo informazione). */
 export function corrispondeFiltroIa(s: SchedaIa | undefined, f: FiltroIa): boolean {
   if (!f) return true;
   const finito = !!s?.job_id && s.stato === 'fatto' && !!s.esito;
   const diff = finito && s!.esito === 'discrepanze';
-  const avvisi = finito && s!.n_avvisi > 0;
   switch (f) {
-    case 'non_ok': return diff || avvisi;
     case 'differenze': return diff;
-    case 'avvisi': return avvisi;
-    case 'ok': return finito && !diff && !avvisi;
+    case 'ok': return finito && !diff;
     case 'in_corso': return !!s?.job_id && !finito;
     case 'senza': return !s?.job_id;
   }
@@ -32,19 +30,23 @@ export function corrispondeFiltroIa(s: SchedaIa | undefined, f: FiltroIa): boole
 /** Badge nella colonna «IA vs VM». Senza lavoro IA (IA spenta o scheda mai inviata) non si mostra niente di inventato: trattino. */
 export function BadgeConfrontoIa({ s, onApri }: { s: SchedaIa | undefined; onApri: () => void }) {
   if (!s || !s.job_id) return <span className="text-muted">—</span>;
-  const avvisi = s.n_avvisi > 0 ? ` · ${s.n_avvisi} ${s.n_avvisi === 1 ? 'avviso' : 'avvisi'}` : '';
   if (s.stato === 'errore' || s.stato === 'attesa_ia') return <StatusBadge tone="neutral">IA in attesa</StatusBadge>;
   if (s.stato !== 'fatto' || !s.esito) return <StatusBadge tone="info">IA in corso</StatusBadge>;
   const diff = s.esito === 'discrepanze';
   return (
     <button type="button" onClick={onApri} title="Vedi il confronto tra VM e IA">
-      <StatusBadge tone={diff ? 'warning' : s.n_avvisi > 0 ? 'info' : 'success'}>{diff ? 'Differenze' : 'VM = IA'}{avvisi}</StatusBadge>
+      <StatusBadge tone={diff ? 'warning' : 'success'}>{diff ? 'Differenze' : 'VM = IA'}</StatusBadge>
     </button>
   );
 }
 
-/** Finestra con le differenze e gli avvisi della IA per una scheda. */
-export function ConfrontoIaDialog({ commessa, jobId, onChiudi }: { commessa: string; jobId: string; onChiudi: () => void }) {
+const chiave = (c: string) => c.trim().toUpperCase().replace(/\s+/g, ' ');
+
+/** Finestra con le differenze (da guardare) e gli avvisi della IA (solo informazione) per una scheda. Si vedono le sigle che hanno una regola; le altre a richiesta. */
+export function ConfrontoIaDialog({ commessa, jobId, sigle, onChiudi }: { commessa: string; jobId: string; sigle: string[]; onChiudi: () => void }) {
+  const [tutte, setTutte] = useState(false);
+  const [ignorate, setIgnorate] = useState<string[]>([]);
+  useEffect(() => { iaSigleApi.elenco().then(setIgnorate).catch(() => { /* senza elenco si mostrano tutte */ }); }, []);
   const [d, setD] = useState<DettaglioJob | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   useEffect(() => {
@@ -54,6 +56,12 @@ export function ConfrontoIaDialog({ commessa, jobId, onChiudi }: { commessa: str
   }, [jobId]);
 
   const r = d?.risultato;
+  const conRegola = new Set(sigle.map(chiave));
+  const saltate = new Set(ignorate.map(chiave));
+  const serve = (codice: string | undefined) => !codice || (conRegola.has(chiave(codice)) && !saltate.has(chiave(codice)));
+  const differenze = (r?.discrepanze ?? []).filter(x => tutte || serve(x.codice));
+  const avvisi = (r?.avvisi ?? []).filter(x => tutte || serve(x.codice));
+  const nascoste = (r?.discrepanze.length ?? 0) - differenze.length + (r?.avvisi?.length ?? 0) - avvisi.length;
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClick={onChiudi}>
       <div className="max-h-[85vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-card bg-white p-6 shadow-xl" role="dialog" aria-label={`Confronto VM e IA, commessa ${commessa}`} onClick={e => e.stopPropagation()}>
@@ -65,11 +73,11 @@ export function ConfrontoIaDialog({ commessa, jobId, onChiudi }: { commessa: str
           <>
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Differenze (per codice di sigla)</h3>
-              {r.discrepanze.length === 0 ? <p className="text-sm text-success">Le due letture coincidono per ogni codice.</p> : (
+              {differenze.length === 0 ? <p className="text-sm text-success">Le due letture coincidono per le sigle che hanno una regola.</p> : (
                 <table className="w-full text-xs">
                   <thead><tr className="text-left text-muted"><th className="pb-1 pr-2 font-medium">Sigla</th><th className="pb-1 pr-2 font-medium">Differenza</th><th className="pb-1 font-medium">VM / IA</th></tr></thead>
                   <tbody className="divide-y divide-line">
-                    {r.discrepanze.map((x, i) => (
+                    {differenze.map((x, i) => (
                       <tr key={i} className="align-top">
                         <td className="py-1.5 pr-2 font-semibold">{x.codice}{x.peso === 'info' && <span className="ml-1 font-normal text-muted">(info)</span>}</td>
                         <td className="py-1.5 pr-2">{TIPO_DISCREPANZA[x.tipo]}<div className="text-muted">{x.dettaglio}</div></td>
@@ -80,22 +88,27 @@ export function ConfrontoIaDialog({ commessa, jobId, onChiudi }: { commessa: str
                 </table>
               )}
             </section>
-            {(r.avvisi?.length ?? 0) > 0 && (
+            {avvisi.length > 0 && (
               <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Avvisi della IA</h3>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Avvisi della IA (solo informazione, non serve fare niente)</h3>
                 <table className="w-full text-xs">
                   <thead><tr className="text-left text-muted"><th className="pb-1 pr-2 font-medium">Sigla</th><th className="pb-1 pr-2 font-medium">Riga</th><th className="pb-1 font-medium">Avviso</th></tr></thead>
                   <tbody className="divide-y divide-line">
-                    {r.avvisi!.map((a, i) => (
+                    {avvisi.map((a, i) => (
                       <tr key={i} className="align-top">
                         <td className="py-1.5 pr-2 font-semibold">{a.codice ?? '—'}</td>
                         <td className="py-1.5 pr-2 tabular-nums text-muted">{a.riga ?? ''}</td>
-                        <td className="py-1.5 text-ink-700">{a.motivo}</td>
+                        <td className="py-1.5 text-muted">{a.motivo}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </section>
+            )}
+            {(nascoste > 0 || tutte) && (
+              <button type="button" className="text-xs text-muted hover:text-ink-900" onClick={() => setTutte(x => !x)}>
+                {tutte ? 'Mostra solo le sigle che hanno una regola' : `Vedi anche le altre ${nascoste} (sigle senza regola o ignorate)`}
+              </button>
             )}
           </>
         )}
