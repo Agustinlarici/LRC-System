@@ -12,22 +12,26 @@ import { regoleApi, type ComponentiCommessa } from '@/lib/ordini-regole';
 import { Cella, Errore } from '@/components/ferrari/Comuni';
 import { usePromptDialog } from '@/components/ui/PromptDialog';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
-import { BadgeConfrontoIa, ConfrontoIaDialog, corrispondeFiltroIa, FILTRI_IA, type FiltroIa } from '@/components/ordini-produzione/ConfrontoIa';
+import { ConfrontoIaDialog } from '@/components/ordini-produzione/ConfrontoIa';
+import { ActionMenu, type ActionMenuItem } from '@/components/ui/ActionMenu';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { SigleDaConfermare } from '@/components/ordini-produzione/SigleDaConfermare';
 
+type Filtro = 'tutte' | 'da_controllare' | 'solo_scheda';
+const FILTRI: { v: Filtro; l: string }[] = [{ v: 'tutte', l: 'Tutte' }, { v: 'da_controllare', l: 'Da controllare' }, { v: 'solo_scheda', l: 'Solo scheda' }];
+type Stato = 'ok' | 'da_controllare' | 'solo_scheda' | 'deciso';
+
 // «Ordini produzione» → Commesse: una riga per scheda gia' letta, una colonna per sigla. Le schede si caricano qui (stesso caricamento
-// di «Programma produzione (schede)», che le legge anche dalla cartella). «Stato»: senza ordini «Solo scheda»; con gli ordini, il confronto
-// scheda ↔ nota fatto dalle regole (OK / attenzione).
+// di «Programma produzione (schede)», che le legge anche dalla cartella). «Stato»: Da controllare (scheda e nota non coincidono,
+// o VM e IA leggono diverso), Deciso (l'ha deciso una persona), OK, Solo scheda (niente da confrontare).
 export default function CommessePage() {
   const { canManage } = useAuth();
   const puoCaricare = canManage('ferrari_schede');
   const [modello, setModello] = useState('');
   const [q, setQ] = useState('');
-  const [filtroIa, setFiltroIa] = useState<FiltroIa>('');
-  const [filtroNota, setFiltroNota] = useState('');   // stato nota ordine: '' = tutti
+  const [filtro, setFiltro] = useState<Filtro>('tutte');
   const [t, setT] = useState<TabellaCommesse | null>(null);
   const [stati, setStati] = useState<Record<string, ComponentiCommessa>>({});
   const { ask, dialog } = usePromptDialog();
@@ -143,11 +147,23 @@ export default function CommessePage() {
 
   const tutte = t?.righe ?? [];
   // il confronto VM/IA conta solo le sigle che hanno una regola (gli avvisi della IA sono informazione e non contano)
-  const iaDi = (r: { commessa: string; ia_diff?: number }): SchedaIa | undefined => {
-    const x = schedeIa[r.commessa];
-    return x?.stato === 'fatto' && x.esito ? { ...x, esito: r.ia_diff ? 'discrepanze' : 'uguale', n_avvisi: 0 } : x;
+  const iaDiversa = (r: { commessa: string; ia_diff?: number }) => !!r.ia_diff && schedeIa[r.commessa]?.stato === 'fatto';
+  const statoDi = (r: { commessa: string; ia_diff?: number }): Stato => {
+    const st = stati[r.commessa];
+    if ((st?.problemi ?? 0) > 0 || iaDiversa(r)) return 'da_controllare';
+    if (st?.componenti.some(c => c.voci.some(v => v.decisione))) return 'deciso';
+    return st?.stato === 'ok' ? 'ok' : 'solo_scheda';
   };
-  const righe = tutte.filter(r => corrispondeFiltroIa(iaDi(r), filtroIa) && (!filtroNota || (stati[r.commessa]?.stato ?? 'solo_scheda') === filtroNota));
+  const conta = (f: Filtro) => f === 'tutte' ? tutte.length : tutte.filter(r => statoDi(r) === f).length;
+  const righe = filtro === 'tutte' ? tutte : tutte.filter(r => statoDi(r) === filtro);
+  const apriIa = (commessa: string) => { const j = schedeIa[commessa]?.job_id; if (j) setConfronto({ commessa, jobId: j }); };
+
+  const puntoIa = !ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-warning' : 'bg-success';
+  const altro: ActionMenuItem[] = [
+    { label: 'Elaborazione IA', href: '/ferrari/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
+    ...(puoCaricare ? [{ label: 'Revisione e impostazioni', href: '/ferrari/impostazioni', title: 'Sigle da decidere, revisione e modifiche dalla PC IA (finché i due sistemi convivono)' }] : []),
+    ...(puoCaricare && cartella?.config.percorso ? [{ label: inCorso ? 'Lettura cartella…' : 'Leggi cartella', disabled: inCorso, title: `Legge ${cartella.config.percorso}`, onClick: () => void leggiCartella() }] : []),
+  ];
   const termini = t?.termini ?? [];
   const th = 'whitespace-nowrap bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
   const td = 'whitespace-nowrap px-3 py-2 align-top';
@@ -172,15 +188,11 @@ export default function CommessePage() {
         description="Schede lette e stato degli ordini"
         actions={(
           <>
-            <Link href="/ferrari/elaborazione" className="btn-secondary" title={ia ? (ia.config.attiva ? (ia.connessione.stato === 'non_raggiungibile' ? 'PC IA non raggiungibile' : 'Analisi con IA accesa') : 'Analisi con IA spenta') : undefined}>
-              <span className={`mr-2 inline-block h-2 w-2 rounded-full ${!ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-amber-500' : 'bg-green-600'}`} aria-hidden />
-              Elaborazione
-              {inElaborazione > 0 && <span className="ml-2 rounded-full bg-accent px-1.5 text-[11px] font-bold leading-4 text-white">{inElaborazione}</span>}
-            </Link>
-            {puoCaricare && <Link href="/ferrari/impostazioni" className="btn-secondary" title="Sigle da decidere, revisione e modifiche dalla PC IA (finché i due sistemi convivono)">Revisione e impostazioni</Link>}
-            {puoCaricare && cartella?.config.percorso && (
-              <button className="btn-secondary" disabled={inCorso} title={`Legge ${cartella.config.percorso}`} onClick={() => void leggiCartella()}>{inCorso ? 'Lettura cartella…' : 'Leggi cartella'}</button>
-            )}
+            <ActionMenu
+              label="Altro"
+              adornment={<span className={`ml-1 inline-block h-2 w-2 rounded-full ${puntoIa}`} title={!ia || !ia.config.attiva ? 'Analisi con IA spenta' : ia.connessione.stato === 'non_raggiungibile' ? 'PC IA non raggiungibile' : 'Analisi con IA accesa'} />}
+              items={altro}
+            />
             {puoCaricare && (
               <>
                 <input ref={file} type="file" multiple accept=".xls,.xlsx" className="hidden" onChange={e => void carico(Array.from(e.target.files ?? []))} />
@@ -202,14 +214,23 @@ export default function CommessePage() {
             {t.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>
           <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
-          <select className="input !w-auto" value={filtroIa} onChange={e => setFiltroIa(e.target.value as FiltroIa)} aria-label="Filtro IA vs VM">
-            {FILTRI_IA.map(f => <option key={f.v} value={f.v}>{f.l}</option>)}
-          </select>
-          <select className="input !w-auto" value={filtroNota} onChange={e => setFiltroNota(e.target.value)} aria-label="Filtro nota ordine">
-            <option value="">Nota ordine: tutte</option><option value="attenzione">Attenzione</option><option value="ok">OK</option>
-            <option value="ordini_arrivati">Ordini arrivati</option><option value="solo_scheda">Solo scheda</option>
-          </select>
-          <span className="text-sm text-muted">{righe.length === tutte.length ? `${righe.length} commesse` : `${righe.length} di ${tutte.length} commesse`}</span>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Filtra per stato">
+            {FILTRI.map(f => (
+              <button key={f.v} type="button" aria-pressed={filtro === f.v} onClick={() => setFiltro(f.v)}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${filtro === f.v ? 'bg-ink-800 text-white' : 'bg-stone-100 text-muted hover:text-ink-900'}`}>
+                {f.l} <span className="tabular-nums opacity-70">{conta(f.v)}</span>
+              </button>
+            ))}
+          </div>
+          <details className="relative ml-auto">
+            <summary className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-full border border-line text-sm font-semibold text-muted hover:text-ink-900" aria-label="Cosa vogliono dire gli stati">?</summary>
+            <div className="absolute right-0 z-30 mt-2 w-80 max-w-[85vw] space-y-1 rounded-card border border-line bg-white p-4 text-xs text-ink-700 shadow-float">
+              <p><b>Da controllare:</b> scheda e nota ordine non coincidono, la nota dice qualcosa che la scheda non dice, oppure VM e IA leggono diverso. Clic sullo stato per vedere dove.</p>
+              <p><b>Deciso:</b> una persona ha scelto quale valore vale.</p>
+              <p><b>OK:</b> la sigla è in scheda e in nota e coincidono.</p>
+              <p><b>Solo scheda:</b> niente da confrontare (ordini non arrivati o nessuna regola).</p>
+            </div>
+          </details>
         </div>
       )}
 
@@ -227,29 +248,32 @@ export default function CommessePage() {
               <tr>
                 <th className={`${th} sticky left-0 z-10`}>Commessa</th>
                 <th className={th}>Stato</th>
-                <th className={th} title="Differenze tra la lettura della VM e quella della IA">IA vs VM</th>
                 {termini.map(c => <th key={c} className={th}>{c}</th>)}
                 {puoCaricare && <th className={th} />}
               </tr>
             </thead>
             <tbody>
-              {righe.length === 0 && <tr><td colSpan={termini.length + (puoCaricare ? 4 : 3)} className={`${td} text-center text-muted`}>Nessuna commessa con questi filtri</td></tr>}
+              {righe.length === 0 && <tr><td colSpan={termini.length + (puoCaricare ? 3 : 2)} className={`${td} text-center text-muted`}>Nessuna commessa con questi filtri</td></tr>}
               {righe.map(r => {
                 const st = stati[r.commessa];
+                const stato = statoDi(r);
+                const problemi = st?.problemi ?? 0;
+                const inIa = STATI_IN_CORSO.includes(schedeIa[r.commessa]?.stato ?? '');
+                const dove = `/ordini-produzione/componenti?commessa=${encodeURIComponent(r.commessa)}`;
                 return (
                   <tr key={r.id} className="border-t border-line">
                     <td className={`${td} sticky left-0 z-10 bg-white font-bold`}>{r.commessa}</td>
                     <td className={td}>
-                      {!st || st.stato === 'solo_scheda' ? <StatusBadge tone="neutral">Solo scheda</StatusBadge>
-                        : st.stato === 'ordini_arrivati' ? <StatusBadge tone="info">Ordini arrivati ({st.n_ordini})</StatusBadge>
-                        : st.stato === 'ok' ? <StatusBadge tone="success">Nota ordine OK</StatusBadge>
-                          : (
-                            <Link href={`/ordini-produzione/componenti?commessa=${encodeURIComponent(r.commessa)}`}>
-                              <StatusBadge tone="warning">Nota ordine: attenzione ({st.problemi})</StatusBadge>
-                            </Link>
-                          )}
+                      <span className="inline-flex items-center gap-2">
+                        {stato === 'ok' ? <StatusBadge tone="success">OK</StatusBadge>
+                          : stato === 'deciso' ? <Link href={dove}><StatusBadge tone="info">Deciso</StatusBadge></Link>
+                          : stato === 'solo_scheda' ? <span title={st?.n_ordini ? `Ordini arrivati (${st.n_ordini}), niente da confrontare` : 'Ordini non ancora arrivati'}><StatusBadge tone="neutral">Solo scheda</StatusBadge></span>
+                          : problemi > 0 ? <Link href={dove}><StatusBadge tone="warning">Da controllare ({problemi})</StatusBadge></Link>
+                          : <button type="button" onClick={() => apriIa(r.commessa)}><StatusBadge tone="warning">Da controllare</StatusBadge></button>}
+                        {iaDiversa(r) && <button type="button" className="rounded-full border border-line px-1.5 text-[11px] font-semibold text-warning hover:bg-stone-50" title="VM e IA leggono diverso: vedi il confronto" onClick={() => apriIa(r.commessa)}>IA ≠</button>}
+                        {inIa && <span className="text-xs text-muted" title="Analisi con IA in corso o in attesa">IA…</span>}
+                      </span>
                     </td>
-                    <td className={td}><BadgeConfrontoIa s={iaDi(r)} onApri={() => { const j = schedeIa[r.commessa]?.job_id; if (j) setConfronto({ commessa: r.commessa, jobId: j }); }} /></td>
                     {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
                     {puoCaricare && <td className={`${td} text-right`}><button className="text-xs text-muted hover:text-danger" title="Elimina questa scheda per sempre" onClick={() => void elimina(r.id, r.commessa)}>Elimina</button></td>}
                   </tr>
@@ -262,7 +286,6 @@ export default function CommessePage() {
       {dialog}
       {confronto && <ConfrontoIaDialog commessa={confronto.commessa} jobId={confronto.jobId} sigle={termini} onChiudi={() => setConfronto(null)} />}
       {tutte.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}
-      <p className="mt-3 text-xs text-muted">«Solo scheda»: gli ordini non sono ancora arrivati. «Ordini arrivati»: nessuna regola ha ancora confrontato niente. «Attenzione»: la scheda e la nota ordine non coincidono, o la nota dice qualcosa che la scheda non dice. Clic sullo stato per vedere dove.</p>
     </div>
   );
 }

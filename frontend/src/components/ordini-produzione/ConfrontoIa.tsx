@@ -1,44 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { iaApi, TIPO_DISCREPANZA, type DettaglioJob, type SchedaIa } from '@/lib/ferrari-ia';
-import { StatusBadge } from '@/components/ui/StatusBadge';
+import { iaApi, TIPO_DISCREPANZA, type DettaglioJob } from '@/lib/ferrari-ia';
 import { iaSigleApi } from '@/lib/ordini-produzione';
 
 // Differenze tra la lettura della VM (per codice di sigla) e quella della IA, per una commessa. Sola lettura: i dati li calcola il backend
-// (modulo ferrari/ia); qui si mostrano soltanto. Stessa informazione di «Elaborazione», ma accanto alla riga della commessa.
-
-export type FiltroIa = '' | 'differenze' | 'ok' | 'in_corso' | 'senza';
-export const FILTRI_IA: { v: FiltroIa; l: string }[] = [
-  { v: '', l: 'IA vs VM: tutte' }, { v: 'differenze', l: 'Con differenze' }, { v: 'ok', l: 'VM = IA' },
-  { v: 'in_corso', l: 'IA in corso o in attesa' }, { v: 'senza', l: 'Senza analisi IA' },
-];
-
-/** Una scheda risponde a un filtro? «ok» = confronto finito e nessuna differenza (gli avvisi della IA sono solo informazione). */
-export function corrispondeFiltroIa(s: SchedaIa | undefined, f: FiltroIa): boolean {
-  if (!f) return true;
-  const finito = !!s?.job_id && s.stato === 'fatto' && !!s.esito;
-  const diff = finito && s!.esito === 'discrepanze';
-  switch (f) {
-    case 'differenze': return diff;
-    case 'ok': return finito && !diff;
-    case 'in_corso': return !!s?.job_id && !finito;
-    case 'senza': return !s?.job_id;
-  }
-}
-
-/** Badge nella colonna «IA vs VM». Senza lavoro IA (IA spenta o scheda mai inviata) non si mostra niente di inventato: trattino. */
-export function BadgeConfrontoIa({ s, onApri }: { s: SchedaIa | undefined; onApri: () => void }) {
-  if (!s || !s.job_id) return <span className="text-muted">—</span>;
-  if (s.stato === 'errore' || s.stato === 'attesa_ia') return <StatusBadge tone="neutral">IA in attesa</StatusBadge>;
-  if (s.stato !== 'fatto' || !s.esito) return <StatusBadge tone="info">IA in corso</StatusBadge>;
-  const diff = s.esito === 'discrepanze';
-  return (
-    <button type="button" onClick={onApri} title="Vedi il confronto tra VM e IA">
-      <StatusBadge tone={diff ? 'warning' : 'success'}>{diff ? 'Differenze' : 'VM = IA'}</StatusBadge>
-    </button>
-  );
-}
+// (modulo ferrari/ia); qui si mostrano soltanto, aperti dalla riga della commessa.
 
 const chiave = (c: string) => c.trim().toUpperCase().replace(/\s+/g, ' ');
 
