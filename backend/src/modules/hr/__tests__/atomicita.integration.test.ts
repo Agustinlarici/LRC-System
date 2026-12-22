@@ -49,6 +49,15 @@ describe.skipIf(!URL)('HR — scheda ed eventi insieme (DB vero)', () => {
     await db`INSERT INTO users (id, username, password_hash, display_name, role) VALUES (${ADMIN_ID}, 'admin-test', 'x', 'Admin prova', 'admin')`;
   });
 
+  it('età e anzianità si calcolano a oggi anche con una cessazione futura', async () => {
+    const fra10anni = new Date(); fra10anni.setFullYear(fra10anni.getFullYear() + 10);
+    const e = await nuovo({ data_nascita: '2000-01-01', data_cessazione: fra10anni.toISOString().slice(0, 10) });
+    const scheda = await (await chiama('GET', `/employees/${e.id}`)).json() as { eta: number; anzianita_anni: number };
+    const oggi = new Date();
+    expect(scheda.eta).toBe(oggi.getFullYear() - 2000);
+    expect(scheda.anzianita_anni).toBeLessThanOrEqual(oggi.getFullYear() - 2020 + 1);
+  });
+
   it('applyEmployeeUpdate senza tx: se l\'evento fallisce la scheda NON resta «cessato»', async () => {
     const e = await nuovo();
     await rompi('hr_employee_event', 'INSERT');
