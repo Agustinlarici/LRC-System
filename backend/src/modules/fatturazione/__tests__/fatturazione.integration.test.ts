@@ -179,6 +179,24 @@ describe.skipIf(!URL)('Fatturazione — rotte', () => {
     expect(dopo.righe.find(x => x.line_no === 1)!.prezzo_str).toBe(2222.7);
   });
 
+  it('colore BC: sostituisce la regola Colore (non Componente), il pareggio avvisa e il dettaglio da lo stesso prezzo', async () => {
+    await semina(regola({ nome: 'Componente', prezzo: 2172.7, article_code: 'ART1' }), regola({ nome: 'Colore', prezzo: 50, article_code: 'ART1', passi: [passo(['ROSSO'])] }));
+    await db`UPDATE fatt_riga SET colore_stato = 'ok', colore_prezzo = 120, colore_codice = 'RAL/3020' WHERE shipment_id = 'D1' AND line_no = 1`;     // KIT PPE1 VERNICE ROSSO OPACO, qta 2
+    await db`UPDATE fatt_riga SET colore_stato = 'ambiguo' WHERE shipment_id = 'D1' AND line_no = 2`;
+    const r = await (await chiama('GET', '/righe', { token: admin })).json() as {
+      riepilogo: { colore_avvisi: number };
+      righe: { shipment_id: string; line_no: number; prezzo_str: number; colore_stato: string | null; regole: { nome: string; prezzo: number; listino?: boolean }[] }[] };
+    const l1 = r.righe.find(x => x.shipment_id === 'D1' && x.line_no === 1)!;
+    expect(l1.regole).toEqual([{ nome: 'Colore', prezzo: 120, listino: true }, { nome: 'Componente', prezzo: 2172.7 }]);
+    expect([l1.prezzo_str, l1.colore_stato]).toEqual([2292.7, 'ok']);
+    expect(r.riepilogo.colore_avvisi).toBe(1);
+    const det = await (await chiama('GET', '/despachi/D1', { token: admin })).json() as { righe: { line_no: number; prezzo_str: number }[] };
+    expect(det.righe.find(x => x.line_no === 1)!.prezzo_str).toBe(2292.7);
+    await db`UPDATE fatt_riga SET colore_stato = NULL, colore_prezzo = NULL, colore_codice = NULL WHERE shipment_id = 'D1' AND line_no = 1`;
+    const dopo = await (await chiama('GET', '/despachi/D1', { token: admin })).json() as { righe: { line_no: number; prezzo_str: number }[] };
+    expect(dopo.righe.find(x => x.line_no === 1)!.prezzo_str).toBe(2222.7);   // senza colore da BC vale la regola Colore come prima
+  });
+
   it('righe non lette da BC (colonne NULL) risultano «non_letto», non «non fatturato»', async () => {
     const r = await (await chiama('GET', '/righe', { token: admin })).json() as { riepilogo: { non_letto: number; non_fatturato: number } };
     expect([r.riepilogo.non_letto, r.riepilogo.non_fatturato]).toEqual([2, 0]);

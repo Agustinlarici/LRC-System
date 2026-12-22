@@ -13,6 +13,7 @@ vi.mock('../bc.js', () => ({
   getFornitoriRiceventi: vi.fn(async () => new Map<string, string[]>()),
   getFatturato: vi.fn(async () => new Map()),
   getListino: vi.fn(async () => new Map()),
+  getColori: vi.fn(async () => ({ incrementi: new Map(), famiglie: new Map() })),
   getRigheDespachi: vi.fn(async (ids: string[]) => ids.flatMap(id => [
     { shipment_id: id, line_no: 1, article_code: 'ART1', quantity: 2, order_no: 'O1', descrizione: 'PPE1 ROSSO' },
     ...(id === 'D1' ? [{ shipment_id: id, line_no: 2, article_code: 'ART2', quantity: 1, order_no: 'O1', descrizione: '' }] : []),
@@ -152,6 +153,34 @@ describe.skipIf(!URL)('Fatturazione — sincronizzazione', () => {
       expect(r!.listino_stato).toBeNull();
       const [st] = await db<{ errore: string | null }[]>`SELECT errore FROM fatt_sync_stato`;
       expect(st!.errore).toBeNull();
+    });
+  });
+
+  describe('colore', () => {
+    const riga = (line_no: number, article_code: string, descrizione: string) =>
+      ({ shipment_id: 'D1', line_no, article_code, quantity: 1, order_no: '', order_line_no: 0, descrizione, descrizione_articolo: '', lsa_model: '', commessa: '' });
+    const fc = (x: object) => ({ famiglia: 'RAL', colore: '9005', inizio: '', fine: '', parolaChiave: 'NERO', priorita: 1, ...x });
+
+    it('salva stato, importo e codice del colore decisi dalla parola chiave nella descrizione (D1 = 2026-01-10)', async () => {
+      const { getRigheDespachi, getColori } = await import('../bc.js');
+      vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'ART1', 'KIT NERO'), riga(2, 'ART1', 'KIT BIANCO'), riga(3, 'ART2', 'KIT NERO')] as never);
+      vi.mocked(getColori).mockResolvedValueOnce({
+        incrementi: new Map([['ART1', [{ famiglia: 'RAL', colore: '9005', importo: 120 }]]]),
+        famiglie: new Map([['RAL|9005', [fc({}), fc({ parolaChiave: 'BLACK', inizio: '2026-06-01' })]]]),
+      } as never);
+      expect(await sync.sincronizza()).toBe(3);
+      const r = await db<{ line_no: number; colore_stato: string | null; colore_prezzo: string | null; colore_codice: string | null }[]>`
+        SELECT line_no, colore_stato, colore_prezzo::text, colore_codice FROM fatt_riga WHERE shipment_id = 'D1' ORDER BY line_no`;
+      expect(r.map(x => [x.colore_stato, x.colore_prezzo, x.colore_codice])).toEqual([['ok', '120.00000', 'RAL/9005'], ['nessun_colore', null, null], ['assente', null, null]]);
+    });
+
+    it('se BC non risponde sul colore la sincronizzazione continua e le righe restano NULL (valgono le regole)', async () => {
+      const { getRigheDespachi, getColori } = await import('../bc.js');
+      vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'ART1', 'KIT NERO')] as never);
+      vi.mocked(getColori).mockRejectedValueOnce(new Error('timeout'));
+      expect(await sync.sincronizza()).toBe(1);
+      const [r] = await db<{ colore_stato: string | null }[]>`SELECT colore_stato FROM fatt_riga WHERE shipment_id = 'D1'`;
+      expect(r!.colore_stato).toBeNull();
     });
   });
 });

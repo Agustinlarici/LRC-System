@@ -11,6 +11,7 @@ import { avviaSync, sincronizzaGiaAvviata } from './sync.js';
 import { calcola, chiaveRegola, indicizza, normalizza, MAX_REGOLE, RegolaInputSchema, type Gruppi, type Passo, type Regola, type RegolaInput } from './regole-base.js';
 import { importaRegole } from './import-regole.js';
 import { listinoDaRiga, LISTINO_ID } from './listino.js';
+import { coloreDaRiga } from './colore.js';
 import { valutaFatturato, type StatoFatturato } from './fatturato.js';
 import { calcolaRiga, MAX_REGOLE_FORN, RegolaFornInputSchema, type RegolaForn, type RegolaFornInput } from './regole-forn.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
@@ -44,7 +45,7 @@ async function leggiConti(): Promise<string[]> {
 const DataSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
-interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string; commessa: string; fornitori: string; listino_stato: string | null; listino_prezzo: string | null }
+interface RigaDb { shipment_id: string; line_no: number; shipment_date: string | null; customer_account: string; article_code: string; quantity: string; order_no: string; descrizione: string; descrizione_articolo: string; lsa_model: string; commessa: string; fornitori: string; listino_stato: string | null; listino_prezzo: string | null; colore_stato: string | null; colore_prezzo: string | null; colore_codice: string | null }
 
 // Stato dell'ultima sincronizzazione da BC.
 fatturazioneRoutes.get('/stato', requireModule('fatturazione'), async (c) => {
@@ -73,7 +74,7 @@ fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => 
     descart: z.string().max(60).optional(), model: z.string().max(60).optional(), commessa: z.string().max(60).optional() }).parse(c.req.query());
   const like = (v: string) => '%' + v.replace(/[%_\\]/g, m => '\\' + m) + '%';
   const righe = await db<RigaDb[]>`
-    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, fornitori, listino_stato, listino_prezzo::text
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, fornitori, listino_stato, listino_prezzo::text, colore_stato, colore_prezzo::text, colore_codice
     FROM fatt_riga
     WHERE customer_account IN (SELECT conto FROM fatt_conto)
       ${q.from ? db`AND shipment_date >= ${q.from}` : db``}
@@ -93,7 +94,7 @@ fatturazioneRoutes.get('/despachi', requireModule('fatturazione'), async (c) => 
   const per = new Map<string, { shipment_id: string; shipment_date: string | null; customer_account: string; line_count: number; totale_str: number; senza_regola: number }>();
   for (const r of righe) {
     const d = per.get(r.shipment_id) ?? { shipment_id: r.shipment_id, shipment_date: r.shipment_date, customer_account: r.customer_account, line_count: 0, totale_str: 0, senza_regola: 0 };
-    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn, listinoDaRiga(r));
+    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn, listinoDaRiga(r), coloreDaRiga(r));
     d.line_count += 1; d.totale_str += calc.totale * Number(r.quantity); if (calc.applicate.length === 0) d.senza_regola += 1;
     per.set(r.shipment_id, d);
   }
@@ -105,14 +106,14 @@ fatturazioneRoutes.get('/despachi/:id', requireModule('fatturazione'), async (c)
   const id = c.req.param('id');
   if (!id || id.length > 50) throw new HTTPException(400, { message: 'Despacho non valido' });
   const righe = await db<RigaDb[]>`
-    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa, fornitori, listino_stato, listino_prezzo::text
+    SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa, fornitori, listino_stato, listino_prezzo::text, colore_stato, colore_prezzo::text, colore_codice
     FROM fatt_riga WHERE shipment_id = ${id} AND customer_account IN (SELECT conto FROM fatt_conto) ORDER BY line_no`;   // solo i conti configurati
   if (righe.length === 0) throw new HTTPException(404, { message: 'Despacho non trovato' });
   const [regole, gruppi, regoleForn] = await Promise.all([leggiRegole(), leggiGruppi(), leggiRegoleForn()]);
   const g = mappaGruppi(gruppi);
   const perArticolo = indicizza(regole);
   const out = righe.map(r => {
-    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn, listinoDaRiga(r));
+    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn, listinoDaRiga(r), coloreDaRiga(r));
     const quantity = Number(r.quantity);
     return { line_no: r.line_no, article_code: r.article_code, quantity, order_no: r.order_no, descrizione: r.descrizione, descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa,
              prezzo_str: calc.totale, totale_riga: arrotonda(calc.totale * quantity), regole: calc.applicate };
@@ -136,7 +137,7 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
   const like = (v: string) => '%' + v.replace(/[%_\\]/g, m => '\\' + m) + '%';
   const righe = await db<RigaTabella[]>`
     SELECT shipment_id, line_no, shipment_date::text, customer_account, article_code, quantity::text, order_no, descrizione, descrizione_articolo, lsa_model, commessa, fornitori,
-           fatt_importo::text, fatt_qta::text, fatt_n_sped, listino_stato, listino_prezzo::text
+           fatt_importo::text, fatt_qta::text, fatt_n_sped, listino_stato, listino_prezzo::text, colore_stato, colore_prezzo::text, colore_codice
     FROM fatt_riga
     WHERE customer_account IN (SELECT conto FROM fatt_conto)
       ${q.from ? db`AND shipment_date >= ${q.from}` : db``}
@@ -156,13 +157,13 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
   const perArticolo = indicizza(regole);
   const num = (v: string | null) => (v == null ? null : Number(v));
   const tutte = righe.slice(0, MAX_RIGHE_TABELLA).map(r => {
-    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn, listinoDaRiga(r));
+    const calc = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), g, regoleForn, listinoDaRiga(r), coloreDaRiga(r));
     const quantity = Number(r.quantity);
     const totale_riga = arrotonda(calc.totale * quantity);
     const fatturato = valutaFatturato(quantity, totale_riga, { fatt_importo: num(r.fatt_importo), fatt_qta: num(r.fatt_qta), fatt_n_sped: r.fatt_n_sped });
     return { shipment_id: r.shipment_id, shipment_date: r.shipment_date, customer_account: r.customer_account, line_no: r.line_no, article_code: r.article_code,
              descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa, descrizione: r.descrizione, quantity,
-             regole: calc.applicate.map(a => ({ nome: a.nome, prezzo: a.prezzo, ...(a.id === LISTINO_ID ? { listino: true } : {}) })), listino_stato: r.listino_stato,
+             regole: calc.applicate.map(a => ({ nome: a.nome, prezzo: a.prezzo, ...(a.id === LISTINO_ID ? { listino: true } : {}) })), listino_stato: r.listino_stato, colore_stato: r.colore_stato,
              prezzo_str: calc.totale, totale_riga, fatturato };
   });
   const perRegole = tutte.filter(r => !q.regole || (r.regole.length === 0) === (q.regole === 'senza'));
@@ -171,7 +172,7 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
   const conta = (s: StatoFatturato) => perRegole.filter(r => r.fatturato.stato === s).length;
   const confrontabili = filtrate.filter(r => r.fatturato.differenza != null);
   const riepilogo = {
-    righe: filtrate.length, listino_avvisi: filtrate.filter(r => r.listino_stato === 'scaduto' || r.listino_stato === 'ambiguo').length, senza_regola: filtrate.filter(r => r.regole.length === 0).length,
+    righe: filtrate.length, listino_avvisi: filtrate.filter(r => r.listino_stato === 'scaduto' || r.listino_stato === 'ambiguo').length, colore_avvisi: filtrate.filter(r => r.colore_stato === 'ambiguo').length, senza_regola: filtrate.filter(r => r.regole.length === 0).length,
     totale_str: arrotonda(filtrate.reduce((s, r) => s + r.totale_riga, 0)),
     coincide: conta('coincide'), differisce: conta('differisce'), non_fatturato: conta('non_fatturato'), parziale: conta('parziale'), non_letto: conta('non_letto'),
     // Solo le righe confrontabili (unica spedizione e quantita' uguale): fatturato e STR dello stesso insieme di righe.

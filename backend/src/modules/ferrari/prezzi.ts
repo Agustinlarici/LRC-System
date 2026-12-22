@@ -7,6 +7,7 @@ import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
 import { indicizza, normalizza, type Gruppi, type Passo, type Regola as RegolaFatt } from '../fatturazione/regole-base.js';
 import { listinoDaRiga } from '../fatturazione/listino.js';
+import { coloreDaRiga } from '../fatturazione/colore.js';
 import { calcolaRiga, type RegolaForn } from '../fatturazione/regole-forn.js';
 import { componentiCommesse } from './ordini-regole.js';
 import { calcolaPrezzoNuovo, confrontaPrezzi, type RegolaPrezzo, type RegolaPrezzoInput, type StatoConfronto } from './prezzi-base.js';
@@ -74,12 +75,12 @@ export interface RiepilogoConfronto {
   totale_attuale: number; totale_nuovo: number; troncato: boolean;
 }
 
-interface RigaDespacho { shipment_id: string; line_no: number; shipment_date: string | null; article_code: string; quantity: string; commessa: string; descrizione: string; fornitori: string; listino_stato: string | null; listino_prezzo: string | null }
+interface RigaDespacho { shipment_id: string; line_no: number; shipment_date: string | null; article_code: string; quantity: string; commessa: string; descrizione: string; fornitori: string; listino_stato: string | null; listino_prezzo: string | null; colore_stato: string | null; colore_prezzo: string | null; colore_codice: string | null }
 
 export async function confrontoPrezzi(f: FiltroConfronto): Promise<{ riepilogo: RiepilogoConfronto; righe: RigaConfronto[] }> {
   const like = (v: string) => '%' + v.replace(/[%_\\]/g, m => '\\' + m) + '%';
   const despachi = await db<RigaDespacho[]>`
-    SELECT shipment_id, line_no, shipment_date::text, article_code, quantity::text, commessa, descrizione, fornitori, listino_stato, listino_prezzo::text
+    SELECT shipment_id, line_no, shipment_date::text, article_code, quantity::text, commessa, descrizione, fornitori, listino_stato, listino_prezzo::text, colore_stato, colore_prezzo::text, colore_codice
     FROM fatt_riga
     WHERE customer_account IN (SELECT conto FROM fatt_conto)
       ${f.from ? db`AND shipment_date >= ${f.from}` : db``}
@@ -113,7 +114,7 @@ export async function confrontoPrezzi(f: FiltroConfronto): Promise<{ riepilogo: 
 
   const out: RigaConfronto[] = righeDb.map(r => {
     const q = Number(r.quantity);
-    const att = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), gruppi, forn, listinoDaRiga(r));
+    const att = calcolaRiga(r.descrizione, r.article_code, r.fornitori, perArticolo(r.article_code), gruppi, forn, listinoDaRiga(r), coloreDaRiga(r));
     const nuovo = calcolaPrezzoNuovo(r.article_code, perCommessa.get(r.commessa)?.componenti ?? [], regoleNuove);
     return {
       shipment_id: r.shipment_id, line_no: r.line_no, shipment_date: r.shipment_date, commessa: r.commessa, article_code: r.article_code, quantity: q,

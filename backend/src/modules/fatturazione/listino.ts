@@ -11,7 +11,7 @@ export interface EsitoListino { stato: StatoListino; prezzo: number | null }
 export interface RigaListino { tipo: number; codice: string; inizio: string; fine: string; prezzo: number; valuta: string; qtaMinima: number; variante: string }
 
 export const NOME_COMPONENTE = 'Componente';   // la regola sostituita: la colonna resta quella
-export const LISTINO_ID = 0;                   // id della regola applicata dal listino (le regole normali hanno id > 0, quelle per fornitore < 0)
+export const LISTINO_ID = 0;                   // id delle regole applicate da BC (listino e colore): le regole normali hanno id > 0, quelle per fornitore < 0
 
 const codice = (s: string): string => s.trim().toUpperCase();
 const prezzo5 = (n: number): number => Math.round(n * 1e5) / 1e5;   // toglie il rumore in virgola mobile (4162.1900000000005)
