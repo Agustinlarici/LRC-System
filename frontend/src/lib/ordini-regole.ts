@@ -10,12 +10,12 @@ export interface Regola {
 }
 export type RegolaInput = Omit<Regola, 'id'>;
 
-export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
+export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'manca in nota' | 'solo nota' | 'non coincide' | 'default';
 /** Una persona ha scelto quale dei due vale (scheda o nota). Non cambia i dati: scheda, nota e origine restano quelli letti. */
 export interface DecisioneVoce { id: number; scelta: 'scheda' | 'nota'; da: string; at: string }
 export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[]; decisione?: DecisioneVoce }
 /** Le differenze su cui si puo' decidere (come nel server). */
-export const DECIDIBILI: readonly Origine[] = ['non coincide', 'solo nota', 'piu info scheda'];
+export const DECIDIBILI: readonly Origine[] = ['non coincide', 'solo nota', 'manca in nota', 'piu info scheda'];
 export interface RisultatoComponente { componente: string; codici: string[]; voci: VoceComponente[] }
 export interface ComponentiCommessa {
   commessa: string; modello: string | null; ha_scheda: boolean; n_ordini: number;
@@ -43,5 +43,5 @@ export const regoleApi = {
 };
 
 export const ETICHETTA_ORIGINE: Record<Origine, string> = {
-  'scheda+nota': 'scheda + nota', 'piu info scheda': 'più info in scheda', 'solo scheda': 'solo scheda', 'solo nota': 'solo nota', 'non coincide': 'non coincide', default: 'valore predefinito',
+  'scheda+nota': 'scheda + nota', 'piu info scheda': 'più info in scheda', 'solo scheda': 'solo scheda', 'manca in nota': 'manca nella nota', 'solo nota': 'solo nota', 'non coincide': 'non coincide', default: 'valore predefinito',
 };

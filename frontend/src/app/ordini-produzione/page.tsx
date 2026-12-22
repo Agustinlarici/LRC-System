@@ -231,7 +231,7 @@ export default function CommessePage() {
           <details className="relative ml-auto">
             <summary className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-full border border-line text-sm font-semibold text-muted hover:text-ink-900" aria-label="Cosa vogliono dire gli stati">?</summary>
             <div className="absolute right-0 z-30 mt-2 w-80 max-w-[85vw] space-y-1 rounded-card border border-line bg-white p-4 text-xs text-ink-700 shadow-float">
-              <p><b>Da controllare:</b> scheda e nota ordine non coincidono, la nota dice qualcosa che la scheda non dice, oppure VM e IA leggono diverso. Clic sullo stato per vedere dove.</p>
+              <p><b>Da controllare:</b> scheda e nota ordine non coincidono, una delle due dice qualcosa che l’altra non dice, oppure VM e IA leggono diverso. Clic sullo stato per vedere dove.</p>
               <p><b>Deciso:</b> una persona ha scelto quale valore vale.</p>
               <p><b>OK:</b> la sigla è in scheda e in nota e coincidono.</p>
               <p><b>Solo scheda:</b> niente da confrontare (ordini non arrivati o nessuna regola).</p>

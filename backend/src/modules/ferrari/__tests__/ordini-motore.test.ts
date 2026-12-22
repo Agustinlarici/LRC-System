@@ -53,11 +53,11 @@ describe('motore ordini produzione', () => {
       expect(r[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['NERO'] });
       expect(statoCommessa(1, r)).toEqual({ stato: 'ok', problemi: 0 });
     });
-    it('se nessuna trova niente nella nota e\' «solo scheda», senza errore', () => {
+    it('se nessuna trova niente nella nota e\' «manca in nota», da controllare', () => {
       const r = applicaRegole([solo, colore, altra], sch('NERO'), art('X100 ALTRO'), cat, 'X100', gruppi);
       expect(r[0]!.voci).toHaveLength(1);
-      expect(r[0]!.voci[0]!.origine).toBe('solo scheda');
-      expect(statoCommessa(1, r).problemi).toBe(0);
+      expect(r[0]!.voci[0]!.origine).toBe('manca in nota');
+      expect(statoCommessa(1, r).problemi).toBe(1);
     });
     it('se la nota dice altro e nessuna variante coincide e\' «non coincide», con quello che hanno letto le varianti', () => {
       const r = applicaRegole([solo, colore, altra], sch('NERO'), art('X100 PNTI ROSSO'), cat, 'X100', gruppi);
@@ -172,15 +172,15 @@ describe('colonne della tabella commesse', () => {
         expect(statoCommessa(1, r)).toEqual({ stato: 'ok', problemi: 0 });
       }
     });
-    it('la scheda ha la sigla e la nota non la nomina: solo scheda (non e\' un errore)', () => {
+    it('la scheda ha la sigla e la nota non la nomina: manca in nota (da controllare)', () => {
       const r = applicaRegole([hbsa('colori')], scheda, art('X100 ALTRO'), cat, 'X100', gruppi);
-      expect(r[0]!.voci[0]).toMatchObject({ origine: 'solo scheda', scheda: ['SI'] });
+      expect(r[0]!.voci[0]).toMatchObject({ origine: 'manca in nota', scheda: ['SI'] });
     });
     it('valore «EXTRACAMPIONARIO-NOT STANDARD» (es. LI5X = PNT5 WITHOUT NUMBER): la sigla c\'e\', come SI', () => {
       const pnt5 = regola({ id: 1, etichetta: 'PNT5', scheda: { sigle: ['PNT5', 'LI5X'], leggi: 'colori' }, nota: { passi: [{ cerca: ['PNT5'], finestra: null }], tutti: false } });
       const extra = [opz('LI5X', 'EXTRACAMPIONARIO-NOT STANDARD', 'PNT5 WITHOUT NUMBER')];
       expect(applicaRegole([pnt5], extra, art('X100 PNT5'), cat, 'X100', gruppi)[0]!.voci[0]).toMatchObject({ origine: 'scheda+nota', scheda: ['SI'] });
-      expect(applicaRegole([pnt5], extra, art('X100 ALTRO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('solo scheda');
+      expect(applicaRegole([pnt5], extra, art('X100 ALTRO'), cat, 'X100', gruppi)[0]!.voci[0]!.origine).toBe('manca in nota');
     });
     it('la sigla non c\'e\' nella scheda ma la nota la nomina: solo nota (resta un problema)', () => {
       const r = applicaRegole([hbsa('colori')], [opz('ALTRA', 'SI')], art('X100 HBSA'), cat, 'X100', gruppi);

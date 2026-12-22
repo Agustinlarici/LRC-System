@@ -39,13 +39,13 @@ export const RegolaSchema = z.object({
 export type RegolaInput = z.infer<typeof RegolaSchema>;
 export type Regola = RegolaInput & { id: number };
 
-export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'solo nota' | 'non coincide' | 'default';
+export type Origine = 'scheda+nota' | 'piu info scheda' | 'solo scheda' | 'manca in nota' | 'solo nota' | 'non coincide' | 'default';
 /** `ia`: dove la IA legge la scheda in modo diverso dalla VM per le sigle della regola (gia' calcolato dall'analisi, non si chiede altro alla IA). */
 /** Una persona ha scelto quale dei due vale (scheda o nota) per questa differenza. Non cambia scheda, nota ne' origine: lo usano solo lo stato della commessa e la pagina. */
 export interface DecisioneVoce { id: number; scelta: 'scheda' | 'nota'; da: string; at: string }
 export interface VoceComponente { etichetta: string; scheda: string[]; nota: string[]; origine: Origine; regola: number; ia?: string[]; decisione?: DecisioneVoce }
 /** Le differenze su cui si puo' decidere: la nota dice qualcosa che la scheda non dice, o dice altro, o la scheda dice di piu'. */
-export const DECIDIBILI: readonly Origine[] = ['non coincide', 'solo nota', 'piu info scheda'];
+export const DECIDIBILI: readonly Origine[] = ['non coincide', 'solo nota', 'manca in nota', 'piu info scheda'];
 
 /** Impronta dei due valori di una differenza (indipendente dall'ordine): se cambiano, la decisione presa non vale piu'. */
 export function firmaVoce(scheda: readonly string[], nota: readonly string[]): string {
@@ -202,6 +202,8 @@ export function applicaRegole(
       if (!e && !scheda.length) continue;        // il componente non e' ne' negli ordini ne' nella scheda
       const nota = e ? leggiNota(r, e.testi, gruppi) : [];
       let origine = confronta(scheda, nota, r.scheda?.leggi === 'presenza', r.scheda?.sigle ?? []);
+      // la nota del componente c'e' e la regola la sa leggere, ma non dice niente di quello che dice la scheda: da controllare
+      if (origine === 'solo scheda' && e && r.nota) origine = 'manca in nota';
       if (!scheda.length && !nota.length) {
         if (r.se_no == null) continue;
         origine = 'default';
@@ -217,12 +219,11 @@ export function applicaRegole(
   return [...risultato.values()].sort((a, b) => a.componente.localeCompare(b.componente));
 }
 
-const PRIORITA: Record<Origine, number> = { 'non coincide': 5, 'solo nota': 4, 'piu info scheda': 3, 'solo scheda': 2, default: 1, 'scheda+nota': 0 };
+const PRIORITA: Record<Origine, number> = { 'non coincide': 5, 'solo nota': 4, 'piu info scheda': 3, 'manca in nota': 2.5, 'solo scheda': 2, default: 1, 'scheda+nota': 0 };
 
 /**
  * Le regole con la stessa etichetta e la stessa lettura di scheda (es. PPE1 «solo», PPE1+CECM, PPE1+CECM+OPACO) sono varianti dello stesso valore:
- * si confrontano come una riga sola. Se una variante coincide con la scheda la riga e' OK; se nessuna trova niente nella nota e' «solo scheda»
- * (non e' un errore); «non coincide» solo se la nota dice qualcosa e nessuna variante coincide. La nota della riga e' l'insieme di quello che
+ * si confrontano come una riga sola. Se una variante coincide con la scheda la riga e' OK; se nessuna trova niente nella nota e' «manca in nota»; «non coincide» solo se la nota dice qualcosa e nessuna variante coincide. La nota della riga e' l'insieme di quello che
  * hanno letto le varianti.
  */
 function unisciVarianti(voci: readonly VoceComponente[], gruppoVoce: ReadonlyMap<VoceComponente, string>): VoceComponente[] {
@@ -253,7 +254,7 @@ export type StatoCommessa = 'solo_scheda' | 'ordini_arrivati' | 'ok' | 'attenzio
  *  (almeno un valore confermato da scheda e nota, nessun problema) oppure «ordini_arrivati» (nessuna regola ha confrontato niente: non si dice OK). */
 export function statoCommessa(nOrdini: number, comp: readonly RisultatoComponente[]): { stato: StatoCommessa; problemi: number } {
   if (nOrdini === 0) return { stato: 'solo_scheda', problemi: 0 };
-  const problemi = comp.reduce((n, c) => n + c.voci.filter(v => (v.origine === 'non coincide' || v.origine === 'solo nota') && !v.decisione).length, 0);
+  const problemi = comp.reduce((n, c) => n + c.voci.filter(v => (v.origine === 'non coincide' || v.origine === 'solo nota' || v.origine === 'manca in nota') && !v.decisione).length, 0);
   const confermati = comp.some(c => c.voci.some(v => v.origine === 'scheda+nota' || v.origine === 'piu info scheda' || !!v.decisione));   // la sigla c'e' in scheda e in nota
   return { stato: problemi ? 'attenzione' : confermati ? 'ok' : 'ordini_arrivati', problemi };
 }
