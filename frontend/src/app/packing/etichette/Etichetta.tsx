@@ -36,7 +36,6 @@ export function Etichetta({ d }: { d: DatiEtichetta }) {
         </div>
         <div className="riga">
           <strong className="destinazione">{d.destinazione}</strong>
-          <span className="bancale">BANCALE {d.bancale} di {d.bancali}</span>
         </div>
       </div>
 
@@ -58,6 +57,7 @@ export function Etichetta({ d }: { d: DatiEtichetta }) {
       </div>
 
       <div className="riga piede">
+        <span className="bancale">BANCALE {d.bancale} di {d.bancali}</span>
         <span>Scatola {d.scatola} / {d.scatole}</span>
       </div>
     </div>
@@ -93,7 +93,7 @@ export const CSS_STAMPA = `
   .etichetta .quantita { flex: 0 0 38mm; border-right: 0.3mm solid #000; }
   .etichetta .numero { font-weight: 800; line-height: 1.1; }
   .etichetta .valore { font-size: 4.2mm; font-weight: 700; max-height: 10mm; overflow: hidden; overflow-wrap: anywhere; margin-bottom: 1mm; }
-  .etichetta .piede { justify-content: flex-end; border-top: 0.6mm solid #000; padding-top: 1mm; font-size: 4mm; font-weight: 700; align-items: center; }
-  .etichetta .bancale { font-size: 4.6mm; font-weight: 800; white-space: nowrap; }
+  .etichetta .piede { border-top: 0.6mm solid #000; padding-top: 1mm; font-size: 4mm; font-weight: 700; align-items: center; }
+  .etichetta .bancale { font-size: 6mm; font-weight: 800; white-space: nowrap; }
 }
 `;
