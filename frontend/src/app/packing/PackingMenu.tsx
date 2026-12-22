@@ -21,7 +21,7 @@ const options = [
   {
     href:        '/packing/etichette',
     title:       'Etichette controlli',
-    description: 'Stampa le etichette Zebra delle casse spedite',
+    description: 'Stampa le etichette Zebra delle scatole spedite',
     icon:        '🏷️',
     needsManage: false,
   },
