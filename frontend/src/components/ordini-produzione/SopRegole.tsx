@@ -71,7 +71,7 @@ export function SopRegole({ colonneSop, onCambia }: { colonneSop: string[]; onCa
   return (
     <div className="max-w-4xl">
       <p className="mb-3 text-sm text-muted">
-        Per ogni colonna del SOP, come ricavarla dalla scheda. <b>Sigle</b>: se la scheda ha una di queste sigle il valore è la sigla (o l&apos;etichetta, se scrivi <code>SURR=SV</code>);
+        Per ogni colonna del SOP, come ricavarla dalla scheda. <b>Sigle</b>: se la scheda ha una di queste sigle il valore è la sigla (o l&apos;etichetta, se scrivi <code>SURR=SV</code>; con <code>CEMP se SPCF</code> la sigla conta solo se c&apos;è anche SPCF);
         se non ne ha nessuna, il <b>valore base</b> (es. CODINI = EXAT quando non c&apos;è EXAB). <b>Colore</b>: il colore del SOP deve coincidere con il valore di una delle sigle di colore della scheda.
         <b>Mercato</b>: traduce il valore di MRKT. <b>Componente</b>: il valore che le regole di «Regole» leggono per quel componente (più valori uniti con «/»). Le colonne senza regola non si controllano.
       </p>

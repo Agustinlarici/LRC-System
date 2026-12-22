@@ -101,7 +101,10 @@ export function ricava(opzioni: readonly Pick<Opzione, 'codice' | 'valore'>[], r
   const codici = new Map(opzioni.map(o => [lc(o.codice), o]));
   if (r.tipo === 'sigle') {
     const trovate = r.sigle.map(voce => {
-      const [cod, ...et] = voce.split('=');
+      // «CEMP se SPCF»: la sigla conta solo se nella scheda c'e' anche l'altra
+      const cond = /^(.*?)\s+se\s+(\S+)$/i.exec(voce.trim());
+      if (cond && !codici.has(lc(cond[2]!))) return null;
+      const [cod, ...et] = (cond ? cond[1]! : voce).split('=');
       return codici.has(lc(cod ?? '')) ? (et.length ? et.join('=').trim() : lc(cod ?? '')) : null;
     }).filter((x): x is string => x !== null);
     return { valore: trovate.length ? [...new Set(trovate)].join(r.unisci || '/') : r.base };
