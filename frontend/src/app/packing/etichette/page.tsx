@@ -31,14 +31,18 @@ interface Dettaglio {
 
 function etichetteDi(d: Dettaglio): DatiEtichetta[] {
   const righe = d.pallets.flatMap(p => p.items.map(it => ({ bancale: p.number, it })));
+  const bancali = new Set(righe.map(r => r.bancale)).size;
+  const pezzi   = righe.reduce((somma, r) => somma + r.it.quantity, 0);
   return righe.map(({ bancale, it }, i) => ({
     id:           it.pallet_item_id,
     spedizione:   d.id,
     destinazione: d.type || '—',
     data:         d.created_at,
     bancale,
-    cassa:        i + 1,
-    casse:        righe.length,
+    bancali,
+    pezzi,
+    scatola:      i + 1,
+    scatole:      righe.length,
     codice:       it.article_code,
     descrizione:  it.description,
     quantita:     it.quantity,
@@ -102,7 +106,7 @@ export default function EtichetteControlloPage() {
       <PageHeader
         back={{ label: 'Packing', href: '/packing' }}
         title="Etichette controlli"
-        description="Seleziona le spedizioni: esce un'etichetta 10 × 8 cm per ogni cassa."
+        description="Seleziona le spedizioni: esce un'etichetta 10 × 8 cm per ogni scatola."
         actions={<>
           {scelte.size > 0 && <Button variant="ghost" onClick={() => setScelte(new Set())}>Deseleziona</Button>}
           <Button variant="primary" onClick={stampa} disabled={scelte.size === 0 || preparo}>
