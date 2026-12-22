@@ -19,7 +19,7 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 
 interface Esito { id: number; errore?: string; stato?: string; motivo?: string; filename: string }
 
-const TONO_ORIGINE: Record<Origine, Tone> = { 'scheda+nota': 'success', 'piu info scheda': 'brand', 'solo scheda': 'neutral', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
+const TONO_ORIGINE: Record<Origine, Tone> = { 'scheda+nota': 'success', 'piu info scheda': 'brand', 'solo scheda': 'neutral', 'manca in nota': 'warning', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
 const FINALI = ['fatto', 'errore', 'annullato'];
 const VUOTO = <span className="text-stone-300">—</span>;
 
@@ -50,6 +50,33 @@ function Passo({ n, titolo, stato, nota, children }: { n: number; titolo: string
 
 const th = 'sticky top-0 z-10 bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
 const td = 'px-3 py-1.5 align-top';
+
+/** Il risultato finale: cosa va controllato in questa commessa. */
+function Risultato({ nota }: { nota: ComponentiCommessa }) {
+  const righe = nota.componenti.flatMap(c => c.voci.map(v => ({ c, v })));
+  const problemi = righe.filter(({ v }) => !v.decisione && (v.origine === 'non coincide' || v.origine === 'solo nota' || v.origine === 'manca in nota'));
+  const ia = righe.filter(({ v }) => !!v.ia?.length);
+  const daFare = problemi.length + ia.length > 0;
+  const [tono, titolo]: [Tone, string] = daFare ? ['warning', 'Da controllare']
+    : nota.n_ordini === 0 ? ['neutral', 'Solo scheda: ordini non ancora arrivati']
+    : nota.stato === 'ok' ? ['success', 'OK: scheda e nota ordine coincidono'] : ['neutral', 'Niente da confrontare'];
+  return (
+    <section className="card animate-pageIn" aria-label="Risultato">
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 className="text-base font-semibold text-ink-900">Risultato</h2>
+        <StatusBadge tone={tono}>{titolo}</StatusBadge>
+      </header>
+      {daFare && (
+        <ul className="mt-3 space-y-1 text-sm">
+          {problemi.map(({ c, v }, i) => (
+            <li key={i}><b>{c.componente}</b> · {v.etichetta}: {ETICHETTA_ORIGINE[v.origine]} <span className="text-muted">(scheda: {v.scheda.join(' + ') || '—'} · nota: {v.nota.join(' + ') || '—'})</span></li>
+          ))}
+          {ia.map(({ c, v }, i) => <li key={`ia${i}`}><b>{c.componente}</b> · {v.etichetta}: VM e IA leggono diverso <span className="text-muted">({v.ia!.join(' · ')})</span></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export default function AnalisiPage() {
   const { canManage } = useAuth();
@@ -206,6 +233,9 @@ export default function AnalisiPage() {
       <div className="card mb-6 overflow-x-auto"><TappeIa tappe={tappe} /></div>
 
       <div className="space-y-4">
+        {/* Risultato: in cima, quando ci sono VM e nota (e la IA ha finito o non c'è) */}
+        {det && visibili >= 2 && nota && (iaAttiva !== true || (statoJob && FINALI.includes(statoJob))) && <Risultato nota={nota} />}
+
         {/* 1. Excel */}
         {det && h && (
           <Passo n={1} titolo="Excel" stato="fatto" nota={[h.commessa && `Commessa ${h.commessa}`, h.tipo_matricola.modello, h.tipo_matricola.mercato_codice, h.destinazione.paese].filter(Boolean).join(' · ')} />

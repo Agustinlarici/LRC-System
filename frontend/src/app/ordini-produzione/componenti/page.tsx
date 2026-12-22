@@ -12,17 +12,18 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 
-const TONO: Record<Origine, Tone> = { 'scheda+nota': 'success', 'piu info scheda': 'brand', 'solo scheda': 'neutral', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
+const TONO: Record<Origine, Tone> = { 'scheda+nota': 'success', 'piu info scheda': 'brand', 'solo scheda': 'neutral', 'manca in nota': 'warning', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
 
 // «Ordini produzione» → Componenti: per commessa, i pezzi (Spoiler, Paraurti…) con cio' che hanno. Ogni voce dice da dove viene:
-// scheda + nota (coincidono), più info in scheda (stessa sigla, la scheda dice di più, es. il colore), solo scheda, solo nota (la scheda non lo dice), non coincide (da controllare).
+// scheda + nota (coincidono), più info in scheda (stessa sigla, la scheda dice di più, es. il colore), solo scheda (la nota non si può confrontare), manca nella nota (la scheda lo dice e la nota no), solo nota (la scheda non lo dice), non coincide (da controllare).
 
-/** Filtro per stato: «controllare» = non coincide + solo nota (il vecchio «Solo con attenzione»). Le voci su cui una persona ha deciso si vedono solo in «Decise» (e in «Tutti»). */
+/** Filtro per stato: «controllare» = non coincide + solo nota + manca nella nota (il vecchio «Solo con attenzione»). Le voci su cui una persona ha deciso si vedono solo in «Decise» (e in «Tutti»). */
 const FILTRI: { v: string; l: string; ok: (x: VoceComponente) => boolean }[] = [
   { v: 'tutti', l: 'Tutti gli stati', ok: () => true },
-  { v: 'controllare', l: 'Da controllare (non coincide + solo nota)', ok: x => !x.decisione && (x.origine === 'non coincide' || x.origine === 'solo nota') },
+  { v: 'controllare', l: 'Da controllare', ok: x => !x.decisione && (x.origine === 'non coincide' || x.origine === 'solo nota' || x.origine === 'manca in nota') },
   { v: 'non coincide', l: ETICHETTA_ORIGINE['non coincide'], ok: x => !x.decisione && x.origine === 'non coincide' },
   { v: 'solo nota', l: ETICHETTA_ORIGINE['solo nota'], ok: x => !x.decisione && x.origine === 'solo nota' },
+  { v: 'manca in nota', l: ETICHETTA_ORIGINE['manca in nota'], ok: x => !x.decisione && x.origine === 'manca in nota' },
   { v: 'piu info scheda', l: ETICHETTA_ORIGINE['piu info scheda'], ok: x => !x.decisione && x.origine === 'piu info scheda' },
   { v: 'solo scheda', l: ETICHETTA_ORIGINE['solo scheda'], ok: x => x.origine === 'solo scheda' },
   { v: 'scheda+nota', l: ETICHETTA_ORIGINE['scheda+nota'], ok: x => x.origine === 'scheda+nota' },
@@ -115,8 +116,12 @@ function Contenuto() {
                               {puoGestire && DECIDIBILI.includes(v.origine) && (
                                 <span className="text-xs">
                                   <button className="text-accent hover:underline" disabled={occupato} title="Vale quello che dice la scheda" onClick={() => void decidi(c.commessa, k.componente, v, 'scheda')}>Vale la scheda</button>
-                                  <span className="px-1 text-muted">·</span>
-                                  <button className="text-accent hover:underline" disabled={occupato} title="Vale quello che dice la nota ordine" onClick={() => void decidi(c.commessa, k.componente, v, 'nota')}>Vale la nota</button>
+                                  {v.origine !== 'manca in nota' && (
+                                    <>
+                                      <span className="px-1 text-muted">·</span>
+                                      <button className="text-accent hover:underline" disabled={occupato} title="Vale quello che dice la nota ordine" onClick={() => void decidi(c.commessa, k.componente, v, 'nota')}>Vale la nota</button>
+                                    </>
+                                  )}
                                 </span>
                               )}
                             </>
