@@ -640,9 +640,11 @@ const employeeSelect = db`
     e.in_prova, e.import_warning,
     (SELECT EXTRACT(EPOCH FROM ph.updated_at)::bigint FROM hr_employee_photo ph WHERE ph.employee_id = e.id) AS photo_version,
     e.created_at, e.updated_at,
-    ROUND(EXTRACT(EPOCH FROM AGE(COALESCE(e.data_cessazione, now()), e.data_assunzione)) / (365.25*86400))::int AS anzianita_anni,
+    -- Età e anzianità a oggi, ferme alla cessazione se già passata: una fine contratto futura non conta
+    -- (LEAST ignora i NULL: senza cessazione = oggi)
+    ROUND(EXTRACT(EPOCH FROM AGE(LEAST(e.data_cessazione, CURRENT_DATE), e.data_assunzione)) / (365.25*86400))::int AS anzianita_anni,
     CASE WHEN e.data_nascita IS NOT NULL
-      THEN EXTRACT(YEAR FROM AGE(COALESCE(e.data_cessazione, now()), e.data_nascita))::int
+      THEN EXTRACT(YEAR FROM AGE(LEAST(e.data_cessazione, CURRENT_DATE), e.data_nascita))::int
       ELSE NULL END AS eta,
     (SELECT COUNT(*)::int FROM hr_employee r WHERE r.capo_id = e.id AND r.stato != 'cessato') AS n_riporti,
     gc.giorni_totale, gc.giorni_interinale, gc.giorni_str, gc.giorni_esterni
