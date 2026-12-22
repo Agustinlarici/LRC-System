@@ -45,9 +45,27 @@ function StatoCella({ f }: { f: RigaT['fatturato'] }) {
   }
 }
 
+const VUOTI = { from: '', to: '', search: '', articolo: '', descart: '', model: '', commessa: '', testo: '', stato: '' as '' | StatoFatt, regole: '' as '' | 'con' | 'senza' };
+// Filtri dentro «Più filtri» (quelli non sempre visibili)
+const NASCOSTI = [
+  { k: 'search', l: 'N. spedizione' }, { k: 'descart', l: 'Descrizione articolo' }, { k: 'model', l: 'LSA Model' },
+  { k: 'commessa', l: 'Commessa' }, { k: 'testo', l: 'Descrizione ordine' },
+] as const;
+
+function Tessera({ label, n, attiva, onClick, colore = 'text-ink-900' }: { label: string; n: number; attiva: boolean; onClick: () => void; colore?: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={attiva}
+      className={`rounded-ctl border px-3 py-1.5 text-left transition-colors ${attiva ? 'border-accent bg-accent-soft' : 'border-line hover:bg-stone-50'}`}>
+      <span className={`block text-lg font-semibold leading-tight ${colore}`}>{n}</span>
+      <span className="block text-xs text-muted">{label}</span>
+    </button>
+  );
+}
+
 /** Tutte le righe di tutte le spedizioni in una tabella sola, con il fatturato letto da BC e il confronto col totale STR stimato. */
 export function TabellaRighe() {
-  const [f, setF] = useState({ from: '', to: '', search: '', articolo: '', descart: '', model: '', commessa: '', testo: '', stato: '' as '' | StatoFatt, senza: false });
+  const [f, setF] = useState(VUOTI);
+  const [piuFiltri, setPiuFiltri] = useState(false);
   const [pagina, setPagina] = useState(0);
   const [righe, setRighe] = useState<RigaT[]>([]);
   const [r, setR] = useState<Riepilogo | null>(null);
@@ -58,8 +76,7 @@ export function TabellaRighe() {
   const carica = useCallback(async () => {
     setLoading(true); setErrore(null);
     const q = new URLSearchParams({ limit: String(PAGINA), offset: String(pagina * PAGINA) });
-    for (const k of ['from', 'to', 'search', 'articolo', 'descart', 'model', 'commessa', 'testo', 'stato'] as const) { const v = f[k].trim(); if (v) q.set(k, v); }
-    if (f.senza) q.set('senza_regola', '1');
+    for (const k of ['from', 'to', 'search', 'articolo', 'descart', 'model', 'commessa', 'testo', 'stato', 'regole'] as const) { const v = f[k].trim(); if (v) q.set(k, v); }
     try {
       const d = await api.get<{ riepilogo: Riepilogo; righe: RigaT[] }>(`/api/fatturazione/righe?${q}`, 120000);
       setR(d.riepilogo); setRighe(d.righe);
@@ -70,78 +87,97 @@ export function TabellaRighe() {
   useEffect(() => { const t = setTimeout(carica, 400); return () => clearTimeout(t); }, [carica]);
 
   const pagine = r ? Math.max(1, Math.ceil(r.righe / PAGINA)) : 1;
+  const nNascosti = NASCOSTI.filter(x => f[x.k].trim()).length;
+  const filtrato = Object.values(f).some(v => v.trim());
+  const scegliStato = (v: StatoFatt) => set('stato', f.stato === v ? '' : v);
 
   return (
     <div className="card !p-0 overflow-hidden">
-      <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
-        <div><label className="label">Da</label><input type="date" className="input" value={f.from} onChange={e => set('from', e.target.value)} /></div>
-        <div><label className="label">A</label><input type="date" className="input" value={f.to} onChange={e => set('to', e.target.value)} /></div>
-        <div><label className="label">N. spedizione</label><input className="input" placeholder="Cerca…" value={f.search} onChange={e => set('search', e.target.value)} /></div>
-        <div><label className="label">Codice</label><input className="input" placeholder="Cerca…" value={f.articolo} onChange={e => set('articolo', e.target.value)} /></div>
-        <div><label className="label">Descrizione articolo</label><input className="input" placeholder="Cerca…" value={f.descart} onChange={e => set('descart', e.target.value)} /></div>
-        <div><label className="label">LSA Model</label><input className="input" placeholder="Cerca…" value={f.model} onChange={e => set('model', e.target.value)} /></div>
-        <div><label className="label">Commessa</label><input className="input" placeholder="Cerca…" value={f.commessa} onChange={e => set('commessa', e.target.value)} /></div>
-        <div><label className="label">Descrizione ordine</label><input className="input" placeholder="Cerca…" value={f.testo} onChange={e => set('testo', e.target.value)} /></div>
-        <div><label className="label">Fatturato</label>
-          <select className="input" value={f.stato} onChange={e => set('stato', e.target.value as '' | StatoFatt)}>
-            {STATI.map(s => <option key={s.v} value={s.v}>{s.l}</option>)}
-          </select></div>
-        <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={f.senza} onChange={e => set('senza', e.target.checked)} />Solo righe senza regola</label>
+      <div className="space-y-3 border-b border-line p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div><label className="label">Da</label><input type="date" className="input" value={f.from} onChange={e => set('from', e.target.value)} /></div>
+          <div><label className="label">A</label><input type="date" className="input" value={f.to} onChange={e => set('to', e.target.value)} /></div>
+          <div><label className="label">Codice articolo</label><input className="input" placeholder="Cerca…" value={f.articolo} onChange={e => set('articolo', e.target.value)} /></div>
+          <div className="w-48"><label className="label">Regole</label>
+            <select className="input" value={f.regole} onChange={e => set('regole', e.target.value as '' | 'con' | 'senza')}>
+              <option value="">Tutte</option><option value="senza">Righe senza regole</option><option value="con">Righe con regole</option>
+            </select></div>
+          <div className="w-44"><label className="label">Fatturato</label>
+            <select className="input" value={f.stato} onChange={e => set('stato', e.target.value as '' | StatoFatt)}>
+              {STATI.map(s => <option key={s.v} value={s.v}>{s.l}</option>)}
+            </select></div>
+          <button type="button" onClick={() => setPiuFiltri(v => !v)} aria-expanded={piuFiltri} className="btn-secondary text-sm">
+            Più filtri{nNascosti > 0 && <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent-ink">{nNascosti}</span>}
+          </button>
+          {filtrato && <Button onClick={() => { setF(VUOTI); setPagina(0); }}>Azzera filtri</Button>}
+        </div>
+        {piuFiltri && (
+          <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
+            {NASCOSTI.map(x => (
+              <div key={x.k}><label className="label">{x.l}</label><input className="input" placeholder="Cerca…" value={f[x.k]} onChange={e => set(x.k, e.target.value)} /></div>
+            ))}
+          </div>
+        )}
       </div>
 
       {errore && <div className="m-4 rounded-ctl bg-danger-soft p-3 text-sm text-danger">{errore}</div>}
       {r?.troncato && <div className="m-4 rounded-ctl bg-warning-soft p-3 text-sm text-warning">Ci sono più di 20.000 righe con questi filtri: si mostrano solo le più recenti. Restringi il periodo.</div>}
 
       {r && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-2 text-sm text-muted">
-          <span><span className="font-semibold text-ink-900">{r.righe}</span> righe</span>
-          <span>Totale STR stimato: <span className="font-semibold text-ink-900">{eur(r.totale_str)}</span></span>
-          <span>Coincide <span className="font-semibold text-success">{r.coincide}</span></span>
-          <span>Differisce <span className="font-semibold text-danger">{r.differisce}</span></span>
-          <span>Non fatturato <span className="font-semibold text-ink-900">{r.non_fatturato}</span></span>
-          <span>Parziale <span className="font-semibold text-warning">{r.parziale}</span></span>
-          <span>Non letto <span className="font-semibold text-ink-900">{r.non_letto}</span></span>
-          <span title="Solo le righe confrontabili: unica spedizione e quantità fatturata uguale a quella spedita">
-            Confrontabili: STR {eur(r.totale_str_confrontabili)} · fatturato {eur(r.totale_fatturato_confrontabili)} · differenza{' '}
-            <span className={`font-semibold ${Math.abs(r.differenza_confrontabili) < 0.005 ? 'text-ink-900' : 'text-danger'}`}>{conSegno(r.differenza_confrontabili)}</span>
-          </span>
+        <div className="border-b border-line px-4 py-3">
+          <div className="flex flex-wrap items-stretch gap-2">
+            <Tessera label="Righe" n={r.coincide + r.differisce + r.non_fatturato + r.parziale + r.non_letto} attiva={!f.stato} onClick={() => set('stato', '')} />
+            <Tessera label="Coincide" n={r.coincide} colore="text-success" attiva={f.stato === 'coincide'} onClick={() => scegliStato('coincide')} />
+            <Tessera label="Differisce" n={r.differisce} colore="text-danger" attiva={f.stato === 'differisce'} onClick={() => scegliStato('differisce')} />
+            <Tessera label="Non fatturato" n={r.non_fatturato} attiva={f.stato === 'non_fatturato'} onClick={() => scegliStato('non_fatturato')} />
+            <Tessera label="Parziale" n={r.parziale} colore="text-warning" attiva={f.stato === 'parziale'} onClick={() => scegliStato('parziale')} />
+            <Tessera label="Non letto" n={r.non_letto} attiva={f.stato === 'non_letto'} onClick={() => scegliStato('non_letto')} />
+            <div className="ml-auto self-center text-right text-sm text-muted">
+              <div>Totale STR stimato <span className="ml-1 text-lg font-semibold text-ink-900">{eur(r.totale_str)}</span></div>
+              <div title="Solo le righe confrontabili: unica spedizione e quantità fatturata uguale a quella spedita">
+                Confrontabili: STR {eur(r.totale_str_confrontabili)} · fatturato {eur(r.totale_fatturato_confrontabili)} · differenza{' '}
+                <span className={`font-semibold ${Math.abs(r.differenza_confrontabili) < 0.005 ? 'text-ink-900' : 'text-danger'}`}>{conSegno(r.differenza_confrontabili)}</span>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
-      {loading && !r ? <div className="p-4"><SkeletonTable rows={6} cols={8} /></div>
+      {loading && !r ? <div className="p-4"><SkeletonTable rows={6} cols={9} /></div>
         : righe.length === 0 && !loading ? <EmptyState title="Nessuna riga con questi filtri" />
         : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
-            <table className="sheet-compact w-full text-sm">
+            <table className="w-full text-sm">
               <thead>
                 <tr>
-                  <th className="sheet-th">Spedizione</th><th className="sheet-th">Codice</th>
-                  <th className="sheet-th">Descrizione articolo</th><th className="sheet-th">LSA Model</th><th className="sheet-th">Commessa</th>
+                  <th className="sheet-th">Spedizione</th><th className="sheet-th">Articolo</th><th className="sheet-th">Commessa</th>
                   <th className="sheet-th">Descrizione ordine</th><th className="sheet-th text-right">Q.tà</th><th className="sheet-th">Regole applicate</th>
-                  <th className="sheet-th text-right">Unitario</th><th className="sheet-th text-right">Totale STR</th>
-                  <th className="sheet-th text-right">Fatturato</th><th className="sheet-th">Confronto</th>
+                  <th className="sheet-th text-right">Totale STR</th><th className="sheet-th text-right">Fatturato</th><th className="sheet-th">Confronto</th>
                 </tr>
               </thead>
               <tbody>
                 {righe.map(l => (
-                  <tr key={`${l.shipment_id}/${l.line_no}`} className="align-top">
+                  <tr key={`${l.shipment_id}/${l.line_no}`} className="align-top hover:bg-stone-50">
                     <td className="sheet-td whitespace-nowrap">
-                      <Link href={`/fatturazione/${encodeURIComponent(l.shipment_id)}`} className="font-mono hover:underline">{l.shipment_id}</Link>
+                      <Link href={`/fatturazione/${encodeURIComponent(l.shipment_id)}`} className="font-medium text-ink-900 hover:underline">{l.shipment_id}</Link>
                       <div className="text-xs text-muted">{l.shipment_date ?? '–'}</div>
                     </td>
-                    <td className="sheet-td font-mono">{l.article_code}</td>
-                    <td className="sheet-td">{l.descrizione_articolo || <span className="text-muted">–</span>}</td>
-                    <td className="sheet-td">{l.lsa_model || <span className="text-muted">–</span>}</td>
-                    <td className="sheet-td font-mono">{l.commessa || <span className="text-muted">–</span>}</td>
-                    <td className="sheet-td">{l.descrizione || <span className="text-muted">vuota</span>}</td>
+                    <td className="sheet-td">
+                      <div className="font-medium text-ink-900">{l.article_code}</div>
+                      {(l.descrizione_articolo || l.lsa_model) && <div className="text-xs text-muted">{[l.descrizione_articolo, l.lsa_model].filter(Boolean).join(' · ')}</div>}
+                    </td>
+                    <td className="sheet-td whitespace-nowrap">{l.commessa || <span className="text-stone-300">–</span>}</td>
+                    <td className="sheet-td">{l.descrizione || <span className="text-stone-300">–</span>}</td>
                     <td className="sheet-td text-right">{l.quantity}</td>
                     <td className="sheet-td">
                       {l.regole.length === 0 ? <StatusBadge tone="warning">Nessuna regola</StatusBadge>
-                        : l.regole.map((g, i) => <div key={i} className="whitespace-nowrap">{g.nome.trim() || '(senza nome)'}: <span className="font-medium">{eur(g.prezzo)}</span></div>)}
+                        : l.regole.map((g, i) => <div key={i} className="whitespace-nowrap text-muted">{g.nome.trim() || '(senza nome)'} <span className="font-medium text-ink-900">{eur(g.prezzo)}</span></div>)}
                     </td>
-                    <td className="sheet-td text-right">{eur(l.prezzo_str)}</td>
-                    <td className="sheet-td text-right font-semibold">{eur(l.totale_riga)}</td>
-                    <td className="sheet-td text-right">
+                    <td className="sheet-td text-right whitespace-nowrap">
+                      <div className="font-semibold text-ink-900">{eur(l.totale_riga)}</div>
+                      {l.quantity !== 1 && <div className="text-xs text-muted">{eur(l.prezzo_str)} cad.</div>}
+                    </td>
+                    <td className="sheet-td text-right whitespace-nowrap">
                       {l.fatturato.importo == null ? <span className="text-stone-300">–</span>
                         : l.fatturato.stato === 'parziale'
                           ? <span className="italic text-muted" title="Importo dell'intera riga d'ordine, non di questa spedizione">{eur(l.fatturato.importo)}</span>

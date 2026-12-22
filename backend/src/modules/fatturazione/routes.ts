@@ -128,7 +128,7 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
   const parsed = z.object({ from: DataSchema.optional(), to: DataSchema.optional(), search: z.string().max(60).optional(),
     articolo: z.string().max(60).optional(), testo: z.string().max(60).optional(), descart: z.string().max(60).optional(),
     model: z.string().max(60).optional(), commessa: z.string().max(60).optional(), cliente: z.string().max(60).optional(),
-    stato: StatoFattSchema.optional(), senza_regola: z.enum(['1']).optional(),
+    stato: StatoFattSchema.optional(), regole: z.enum(['con', 'senza']).optional(),
     limit: z.coerce.number().int().min(1).max(500).default(200), offset: z.coerce.number().int().min(0).default(0) }).safeParse(c.req.query());
   if (!parsed.success) throw new HTTPException(400, { message: 'Filtri non validi' });
   const q = parsed.data;
@@ -163,8 +163,10 @@ fatturazioneRoutes.get('/righe', requireModule('fatturazione'), async (c) => {
              descrizione_articolo: r.descrizione_articolo, lsa_model: r.lsa_model, commessa: r.commessa, descrizione: r.descrizione, quantity,
              regole: calc.applicate.map(a => ({ nome: a.nome, prezzo: a.prezzo })), prezzo_str: calc.totale, totale_riga, fatturato };
   });
-  const filtrate = tutte.filter(r => (!q.stato || r.fatturato.stato === q.stato) && (!q.senza_regola || r.regole.length === 0));
-  const conta = (s: StatoFatturato) => filtrate.filter(r => r.fatturato.stato === s).length;
+  const perRegole = tutte.filter(r => !q.regole || (r.regole.length === 0) === (q.regole === 'senza'));
+  const filtrate = perRegole.filter(r => !q.stato || r.fatturato.stato === q.stato);
+  // I contatori per stato ignorano il filtro «stato»: restano uguali mentre si passa da uno all'altro.
+  const conta = (s: StatoFatturato) => perRegole.filter(r => r.fatturato.stato === s).length;
   const confrontabili = filtrate.filter(r => r.fatturato.differenza != null);
   const riepilogo = {
     righe: filtrate.length, senza_regola: filtrate.filter(r => r.regole.length === 0).length,
