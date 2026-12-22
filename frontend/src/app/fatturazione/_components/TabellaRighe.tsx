@@ -48,7 +48,7 @@ function StatoCella({ f }: { f: RigaT['fatturato'] }) {
 const VUOTI = { from: '', to: '', search: '', articolo: '', descart: '', model: '', commessa: '', testo: '', testo_vuoto: '' as '' | 'si' | 'no', commessa_vuota: '' as '' | 'si' | 'no', stato: '' as '' | StatoFatt, regole: '' as '' | 'con' | 'senza' };
 // Filtri dentro «Più filtri» (quelli non sempre visibili)
 const NASCOSTI = [
-  { k: 'search', l: 'N. spedizione' }, { k: 'descart', l: 'Descrizione articolo' }, { k: 'model', l: 'LSA Model' },
+  { k: 'search', l: 'N. spedizione' }, { k: 'descart', l: 'Descrizione articolo' },
   { k: 'commessa', l: 'Commessa' }, { k: 'testo', l: 'Descrizione ordine' },
 ] as const;
 
@@ -98,6 +98,7 @@ export function TabellaRighe() {
           <div><label className="label">Da</label><input type="date" className="input" value={f.from} onChange={e => set('from', e.target.value)} /></div>
           <div><label className="label">A</label><input type="date" className="input" value={f.to} onChange={e => set('to', e.target.value)} /></div>
           <div><label className="label">Codice articolo</label><input className="input" placeholder="Cerca…" value={f.articolo} onChange={e => set('articolo', e.target.value)} /></div>
+          <div><label className="label">Modello</label><input className="input" placeholder="LSA Model…" value={f.model} onChange={e => set('model', e.target.value)} /></div>
           <div className="w-48"><label className="label">Regole</label>
             <select className="input" value={f.regole} onChange={e => set('regole', e.target.value as '' | 'con' | 'senza')}>
               <option value="">Tutte</option><option value="senza">Righe senza regole</option><option value="con">Righe con regole</option>
