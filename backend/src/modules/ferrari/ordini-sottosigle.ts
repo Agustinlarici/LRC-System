@@ -1,7 +1,7 @@
 // Ordini produzione: sigle che non hanno una riga propria ma sono scritte DENTRO il testo di un'altra (es. TML5 dentro LIVR).
 // Stessa ricerca di «Programma produzione (schede)»; una scrittura diversa dalla sigla non si assegna mai da sola: si chiede.
 
-import { entroUno, sottosigleAccettate } from './matrice.js';
+import { entroUno, FRASI, sottosigleAccettate } from './matrice.js';
 import { collapse } from './text.js';
 import type { Opzione } from './types.js';
 
@@ -11,7 +11,7 @@ export type AliasSigle = ReadonlyMap<string, string | null>;
 export interface DaConfermare { scritto: string; suggeriti: string[]; dentro: string; frase: string }
 
 export interface ConSottoSigle {
-  /** le righe della scheda piu' una riga «virtuale» per ogni sigla trovata nei testi */
+  /** le righe della scheda (senza le frasi passate a un'altra sigla) piu' una riga «virtuale» per ogni sigla trovata nei testi */
   opzioni: Opzione[];
   /** sigla trovata → sigla della riga che la contiene */
   dentro: Map<string, string>;
@@ -28,20 +28,30 @@ export function conSottoSigle(opzioni: readonly Opzione[], sigle: Iterable<strin
   const ctx = { alias: giusti, decisi: new Set(alias.keys()) };
   const trovate = new Map<string, { testi: string[]; o: Opzione }>();
   const chieste = new Set<string>();
-  for (const o of opzioni) {
-    for (const x of sottosigleAccettate(o, mancanti, ctx, propri)) {
-      if (mancanti.has(x.codice)) {
-        const t = trovate.get(x.codice) ?? trovate.set(x.codice, { testi: [], o }).get(x.codice)!;
-        if (!t.testi.includes(x.testo)) t.testi.push(x.testo);
-      } else if (/\d/.test(x.codice) && !chieste.has(x.codice)) {     // senza cifre sono parole normali (es. LIVREA ~ LIVR)
-        chieste.add(x.codice);
-        const suggeriti = [...mancanti].filter(s => s.length >= 4 && entroUno(x.codice, s)).sort();
-        if (suggeriti.length) out.daConfermare.push({ scritto: x.codice, suggeriti, dentro: o.codice, frase: x.testo });
+  for (const [i, o] of opzioni.entries()) {
+    // la frase che nomina una sigla passa intera a quella sigla; quello che resta rimane nella riga di partenza
+    const resto: string[] = [];
+    let spostate = 0;
+    for (const frase of o.blocchi_testo.flatMap(b => b.testo.split(FRASI)).map(p => p.trim()).filter(Boolean)) {
+      let dove: string | null = null;
+      for (const x of sottosigleAccettate({ ...o, blocchi_testo: [{ n: 0, righe: [], testo: frase }] }, mancanti, ctx, propri)) {
+        if (mancanti.has(x.codice)) {
+          if (dove) { if (!trovate.has(x.codice)) trovate.set(x.codice, { testi: [], o }); continue; }   // seconda sigla nella stessa frase: c'e', il testo resta alla prima
+          dove = x.codice;
+          const t = trovate.get(x.codice) ?? trovate.set(x.codice, { testi: [], o }).get(x.codice)!;
+          t.testi.push(x.testo);
+        } else if (/\d/.test(x.codice) && !chieste.has(x.codice)) {     // senza cifre sono parole normali (es. LIVREA ~ LIVR)
+          chieste.add(x.codice);
+          const suggeriti = [...mancanti].filter(s => s.length >= 4 && entroUno(x.codice, s)).sort();
+          if (suggeriti.length) out.daConfermare.push({ scritto: x.codice, suggeriti, dentro: o.codice, frase: x.testo });
+        }
       }
+      if (dove) spostate++; else resto.push(frase);
     }
+    if (spostate) out.opzioni[i] = { ...o, blocchi_testo: resto.length ? [{ n: 0, righe: [], testo: resto.join(' ') }] : [] };
   }
   for (const [codice, t] of trovate) {
-    out.opzioni.push({ ...t.o, codice, descrizione: '', valore: 'SI', nota: '', blocchi_testo: [{ n: 0, righe: [], testo: t.testi.join(' ') }], anomalie: [], suggerito: undefined });
+    out.opzioni.push({ ...t.o, codice, descrizione: '', valore: 'SI', nota: '', blocchi_testo: t.testi.length ? [{ n: 0, righe: [], testo: t.testi.join(' ') }] : [], anomalie: [], suggerito: undefined });
     out.dentro.set(codice, t.o.codice);
   }
   return out;
