@@ -11,6 +11,7 @@ import { cellaOpzione } from './matrice.js';
 import { mappaAlias } from './ordini-alias.js';
 import { conSottoSigle, type DaConfermare } from './ordini-sottosigle.js';
 import { associazioniApprovate } from './associazioni.js';
+import { conosciute, staccaParole } from './ordini-attaccate.js';
 import { collapse } from './text.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO } from './ordini-stato.js';
 import { righeOrdini } from './ordini-sorgente.js';
@@ -104,7 +105,8 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
   for (const d of discr) iaPerFile.set(Number(d.file_id), iaPerSigla(d.discrepanze, ignorate));
   const fileDi = new Map(schede.map(s => [s.chiave, Number(s.id)]));
   const perChiave = new Map<string, ArticoloOrdine[]>();
-  for (const r of righe) (perChiave.get(r.chiave) ?? perChiave.set(r.chiave, []).get(r.chiave)!).push({ codice: r.codice, testo: r.testo });
+  const note = conosciute(tutte.flatMap(r => [...(r.scheda?.sigle ?? []), ...(r.nota?.passi.flatMap(p => p.cerca).filter(x => !x.startsWith('@')) ?? [])]), gruppi);
+  for (const r of righe) (perChiave.get(r.chiave) ?? perChiave.set(r.chiave, []).get(r.chiave)!).push({ codice: r.codice, testo: staccaParole(r.testo, note) });
   return lista.map(c => {
     const k = chiaveCommessa(c);
     const s = scheda.get(k);

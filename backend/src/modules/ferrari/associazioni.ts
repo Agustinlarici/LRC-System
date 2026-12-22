@@ -6,6 +6,8 @@ import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
 import { proponi, TUTTI_MODELLI, type Associazione, type NotaComponente } from './associazioni-base.js';
 import { collapse } from './text.js';
+import { conosciute, staccaParole } from './ordini-attaccate.js';
+import { leggiGruppi } from './valori.js';
 
 type Tx = typeof db;
 
@@ -58,6 +60,8 @@ export async function calcolaProposte(user: Utente): Promise<{ nuove: number; ag
   const tutte = new Set<string>(sigleRighe.map(s => s.sigla));
   for (const r of await db<{ scheda: { sigle?: string[] } | null }[]>`SELECT scheda FROM ferrari_regola_ordine WHERE scheda IS NOT NULL`) for (const x of r.scheda?.sigle ?? []) tutte.add(x.toUpperCase());
   sigle.set(TUTTI_MODELLI, tutte);
+  const attaccate = conosciute(tutte, await leggiGruppi());
+  for (const n of note) n.testo = staccaParole(n.testo, attaccate);
 
   const proposte = proponi(note, sigle);
   return db.begin(async raw => {
