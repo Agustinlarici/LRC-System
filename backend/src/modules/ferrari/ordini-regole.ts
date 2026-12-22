@@ -6,6 +6,7 @@ import { iaPerSigla, sigleIgnorate } from './ordini-ia-ignorate.js';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
+import { leggiCategorie, raggruppa, type Gruppo } from './categorie-base.js';
 import { cellaOpzione } from './matrice.js';
 import { mappaAlias } from './ordini-alias.js';
 import { conSottoSigle, type DaConfermare } from './ordini-sottosigle.js';
@@ -118,6 +119,8 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
 
 export interface TabellaOrdini {
   modelli: { modello: string; schede: number }[]; modello: string; termini: string[];
+  /** Colonne per categoria (stesse categorie di «Programma produzione (schede)»); [] se non ce ne sono. */
+  gruppi: Gruppo[];
   /** `ia_diff`: quante differenze VM/IA riguardano sigle che hanno una regola (e non sono ignorate). */
   righe: { id: number; commessa: string; modello: string | null; celle: Record<string, string>; ia_diff: number }[];
   /** Sigle scritte in modo diverso nei testi (es. TML5): si chiede a una persona. Una voce per scrittura, con la prima commessa in cui compare. */
@@ -144,7 +147,7 @@ export async function tabellaOrdini(modello?: string, q?: string): Promise<Tabel
     WHERE stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND modello IS NOT NULL
     GROUP BY modello ORDER BY max(caricato_at) DESC`;
   const scelto = (modello?.trim().toUpperCase() || modelli[0]?.modello) ?? '';
-  if (!scelto) return { modelli, modello: '', termini: [], righe: [], daConfermare: [] };
+  if (!scelto) return { modelli, modello: '', termini: [], gruppi: [], righe: [], daConfermare: [] };
   const termini = sigleDelleRegole(await elencoRegole(), scelto);
   const schede = await db<{ id: number; canonico: Canonico }[]>`
     SELECT id, canonico - 'celle' AS canonico FROM ferrari_file
@@ -176,5 +179,11 @@ export async function tabellaOrdini(modello?: string, q?: string): Promise<Tabel
     }
     return { id: Number(s.id), commessa, modello: s.canonico.header.tipo_matricola.modello, celle, ia_diff: diffPerFile.get(Number(s.id)) ?? 0 };
   });
-  return { modelli, modello: scelto, termini, righe, daConfermare: [...daConfermare.values()] };
+  const descrizioni = new Map<string, string>();
+  for (const s of schede) for (const o of s.canonico.opzioni) {
+    const k = collapse(o.codice);
+    if (!descrizioni.has(k) && o.descrizione) descrizioni.set(k, o.descrizione);
+  }
+  const gruppi = raggruppa(termini, descrizioni, await leggiCategorie(db));
+  return { modelli, modello: scelto, termini, gruppi, righe, daConfermare: [...daConfermare.values()] };
 }
