@@ -118,7 +118,8 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
 
 export interface TabellaOrdini {
   modelli: { modello: string; schede: number }[]; modello: string; termini: string[];
-  righe: { id: number; commessa: string; modello: string | null; celle: Record<string, string> }[];
+  /** `ia_diff`: quante differenze VM/IA riguardano sigle che hanno una regola (e non sono ignorate). */
+  righe: { id: number; commessa: string; modello: string | null; celle: Record<string, string>; ia_diff: number }[];
   /** Sigle scritte in modo diverso nei testi (es. TML5): si chiede a una persona. Una voce per scrittura, con la prima commessa in cui compare. */
   daConfermare: (DaConfermare & { commessa: string })[];
 }
@@ -150,9 +151,19 @@ export async function tabellaOrdini(modello?: string, q?: string): Promise<Tabel
     WHERE modello = ${scelto} AND stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND canonico IS NOT NULL
     ORDER BY caricato_at DESC, id DESC LIMIT 1000`;
   const cerca = q?.trim();
+  const mostrate = (cerca ? schede.filter(s => (s.canonico.header.commessa ?? '').includes(cerca)) : schede).slice(0, 500);
+  const discr = mostrate.length === 0 ? [] : await db<{ file_id: number; discrepanze: { codice: string; tipo: string; dettaglio: string }[] }[]>`
+    SELECT DISTINCT ON (j.file_id) j.file_id, r.discrepanze
+    FROM ferrari_ia_job j JOIN ferrari_ia_risultato r ON r.job_id = j.id
+    WHERE j.file_id = ANY(${mostrate.map(s => Number(s.id))})
+    ORDER BY j.file_id, r.creato_at DESC`;
+  const ignorate = new Set(await sigleIgnorate());
+  const conRegola = new Set(termini);
+  const diffPerFile = new Map(discr.map(d => [Number(d.file_id),
+    [...iaPerSigla(d.discrepanze, ignorate).entries()].reduce((n, [k, v]) => n + (conRegola.has(k) ? v.length : 0), 0)]));
   const alias = await mappaAlias();
   const daConfermare = new Map<string, DaConfermare & { commessa: string }>();
-  const righe = (cerca ? schede.filter(s => (s.canonico.header.commessa ?? '').includes(cerca)) : schede).slice(0, 500).map(s => {
+  const righe = mostrate.map(s => {
     const commessa = s.canonico.header.commessa ?? '';
     const sotto = conSottoSigle(s.canonico.opzioni, termini, alias);
     for (const x of sotto.daConfermare) if (!daConfermare.has(x.scritto)) daConfermare.set(x.scritto, { ...x, commessa });
@@ -163,7 +174,7 @@ export async function tabellaOrdini(modello?: string, q?: string): Promise<Tabel
       const dentro = sotto.dentro.get(t);
       celle[t] = dentro ? `${cellaOpzione(o)} (in ${dentro})` : cellaOpzione(o);
     }
-    return { id: Number(s.id), commessa, modello: s.canonico.header.tipo_matricola.modello, celle };
+    return { id: Number(s.id), commessa, modello: s.canonico.header.tipo_matricola.modello, celle, ia_diff: diffPerFile.get(Number(s.id)) ?? 0 };
   });
   return { modelli, modello: scelto, termini, righe, daConfermare: [...daConfermare.values()] };
 }

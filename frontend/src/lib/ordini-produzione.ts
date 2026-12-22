@@ -2,6 +2,8 @@
 import { api } from '@/lib/api';
 
 export interface RigaCommessa {
+  /** differenze VM/IA sulle sigle che hanno una regola */
+  ia_diff?: number;
   id: number; commessa: string; modello: string | null; celle: Record<string, string>;
 }
 export interface TabellaCommesse {
