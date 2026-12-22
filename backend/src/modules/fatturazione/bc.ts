@@ -3,8 +3,13 @@
 // (stesso campo che usa programma-produzione; vive nella tabella "$ext" di Sales Line).
 import sql from 'mssql';
 import { getDynamicsConfig } from '../edi/dynamics-client.js';
+
 import type { RigaListino } from './listino.js';
 import { chiaveFamiglia, type FamiglieColore, type IncrementoColore } from './colore.js';
+
+/** Pool PROPRIO per ogni lettura. `sql.connect()` darebbe il pool globale di mssql, condiviso con EDI, webddt e packing:
+ *  il loro `pool.close()` lo chiude anche sotto la sincronizzazione («Connection is closed»). Qui si chiude solo il proprio. */
+const apriPool = (): Promise<sql.ConnectionPool> => new sql.ConnectionPool(getDynamicsConfig()).connect();
 
 const LINE_TABLE       = 'STR$EOS CWS Shipment Line$a879d9e1-a8d9-4dc8-87d8-69d278c5e003';
 // Tabella "$ext" della riga di spedizione: LSA Task No_ = commessa (come in edi/dynamics-client.ts).
@@ -38,7 +43,7 @@ export interface RigaDespacho {
 
 export async function getRigheDespachi(shipmentIds: string[]): Promise<RigaDespacho[]> {
   if (shipmentIds.length === 0) return [];
-  const pool = await sql.connect(getDynamicsConfig());
+  const pool = await apriPool();
   try {
     const req = pool.request();
     const ph = shipmentIds.map((id, i) => { req.input(`s${i}`, sql.VarChar(50), id); return `@s${i}`; });
@@ -121,7 +126,7 @@ export interface RichiestaFornitori { article_code: string; commessa: string }
 export async function getFornitoriRiceventi(richieste: RichiestaFornitori[], fornitori: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (richieste.length === 0 || fornitori.length === 0) return out;
-  const pool = await sql.connect(getDynamicsConfig());
+  const pool = await apriPool();
   try {
     const comp = await componentiDistinta(pool, richieste.map(r => r.article_code));
     const commesse = [...new Set(richieste.map(r => r.commessa))];
@@ -168,7 +173,7 @@ export async function getFatturato(chiavi: ChiaveOrdine[]): Promise<Map<string, 
   const out = new Map<string, Fatturato>();
   const valide = chiavi.filter(c => c.order_no !== '' && c.order_line_no > 0);
   if (valide.length === 0) return out;
-  const pool = await sql.connect(getDynamicsConfig());
+  const pool = await apriPool();
   try {
     const fatt = new Map<string, { qta: number; importo: number }>();
     const sped = new Map<string, number>();
@@ -207,7 +212,7 @@ export async function getListino(articoli: string[]): Promise<Map<string, RigaLi
   const out = new Map<string, RigaListino[]>();
   const codici = [...new Set(articoli.map(a => a.trim().toUpperCase()).filter(Boolean))];
   if (codici.length === 0) return out;
-  const pool = await sql.connect(getDynamicsConfig());
+  const pool = await apriPool();
   try {
     for (const parte of blocchi(codici, BLOCCO_PARAM)) {
       const req = pool.request();
@@ -243,7 +248,7 @@ export async function getColori(articoli: string[]): Promise<DatiColore> {
   const famiglie: FamiglieColore = new Map();
   const codici = [...new Set(articoli.map(a => a.trim().toUpperCase()).filter(Boolean))];
   if (codici.length === 0) return { incrementi, famiglie };
-  const pool = await sql.connect(getDynamicsConfig());
+  const pool = await apriPool();
   try {
     for (const parte of blocchi(codici, BLOCCO_PARAM)) {
       const req = pool.request();
