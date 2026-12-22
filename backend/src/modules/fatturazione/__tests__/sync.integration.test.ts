@@ -12,6 +12,7 @@ vi.mock('../../edi/dynamics-client.js', () => ({
 vi.mock('../bc.js', () => ({
   getFornitoriRiceventi: vi.fn(async () => new Map<string, string[]>()),
   getFatturato: vi.fn(async () => new Map()),
+  getListino: vi.fn(async () => new Map()),
   getRigheDespachi: vi.fn(async (ids: string[]) => ids.flatMap(id => [
     { shipment_id: id, line_no: 1, article_code: 'ART1', quantity: 2, order_no: 'O1', descrizione: 'PPE1 ROSSO' },
     ...(id === 'D1' ? [{ shipment_id: id, line_no: 2, article_code: 'ART2', quantity: 1, order_no: 'O1', descrizione: '' }] : []),
@@ -120,6 +121,37 @@ describe.skipIf(!URL)('Fatturazione — sincronizzazione', () => {
       expect(r!.fatt_qta).toBeNull();
       const [st] = await db<{ errore: string | null; ultima_sync: Date | null }[]>`SELECT errore, ultima_sync FROM fatt_sync_stato`;
       expect(st!.errore).toBeNull(); expect(st!.ultima_sync).not.toBeNull();
+    });
+  });
+
+  describe('listino', () => {
+    const riga = (line_no: number, article_code: string) =>
+      ({ shipment_id: 'D1', line_no, article_code, quantity: 1, order_no: '', order_line_no: 0, descrizione: 'X', descrizione_articolo: '', lsa_model: '', commessa: '' });
+    const lr = (x: object) => ({ tipo: 0, codice: 'C1', inizio: '', fine: '', prezzo: 100, valuta: '', qtaMinima: 0, variante: '', ...x });
+
+    it('salva stato e prezzo del listino per cliente e data della spedizione (D1 = 2026-01-10, cliente C1)', async () => {
+      const { getRigheDespachi, getListino } = await import('../bc.js');
+      vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'ART1'), riga(2, 'ART2'), riga(3, 'ART3'), riga(4, 'ART4')] as never);
+      vi.mocked(getListino).mockResolvedValueOnce(new Map([
+        ['ART1', [lr({ prezzo: 95, inizio: '2025-01-01' }), lr({ prezzo: 99.5, inizio: '2026-01-01' }), lr({ prezzo: 120, inizio: '2026-06-01' })]],   // il prezzo di gennaio, non quello futuro
+        ['ART2', [lr({ prezzo: 80, inizio: '2026-03-01' })]],                                                                                          // non ancora valido
+        ['ART3', [lr({ prezzo: 80, codice: 'C9' })]],                                                                                                  // solo di un altro cliente
+      ]));
+      expect(await sync.sincronizza()).toBe(4);
+      const r = await db<{ line_no: number; listino_stato: string | null; listino_prezzo: string | null }[]>`
+        SELECT line_no, listino_stato, listino_prezzo::text FROM fatt_riga WHERE shipment_id = 'D1' ORDER BY line_no`;
+      expect(r.map(x => [x.listino_stato, x.listino_prezzo])).toEqual([['ok', '99.50000'], ['scaduto', null], ['assente', null], ['assente', null]]);
+    });
+
+    it('se BC non risponde sul listino la sincronizzazione continua e le righe restano NULL (valgono le regole)', async () => {
+      const { getRigheDespachi, getListino } = await import('../bc.js');
+      vi.mocked(getRigheDespachi).mockResolvedValueOnce([riga(1, 'ART1')] as never);
+      vi.mocked(getListino).mockRejectedValueOnce(new Error('timeout'));
+      expect(await sync.sincronizza()).toBe(1);
+      const [r] = await db<{ listino_stato: string | null }[]>`SELECT listino_stato FROM fatt_riga WHERE shipment_id = 'D1'`;
+      expect(r!.listino_stato).toBeNull();
+      const [st] = await db<{ errore: string | null }[]>`SELECT errore FROM fatt_sync_stato`;
+      expect(st!.errore).toBeNull();
     });
   });
 });

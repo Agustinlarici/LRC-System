@@ -13,7 +13,7 @@ type StatoFatt = 'coincide' | 'differisce' | 'non_fatturato' | 'parziale' | 'non
 interface RigaT {
   shipment_id: string; shipment_date: string | null; customer_account: string; line_no: number; article_code: string;
   descrizione_articolo: string; lsa_model: string; commessa: string; descrizione: string; quantity: number;
-  regole: { nome: string; prezzo: number }[]; prezzo_str: number; totale_riga: number;
+  regole: { nome: string; prezzo: number; listino?: boolean }[]; listino_stato: string | null; prezzo_str: number; totale_riga: number;
   fatturato: { stato: StatoFatt; importo: number | null; differenza: number | null };
 }
 interface Riepilogo {
@@ -171,7 +171,8 @@ export function TabellaRighe() {
                     <td className="sheet-td text-right">{l.quantity}</td>
                     <td className="sheet-td">
                       {l.regole.length === 0 ? <StatusBadge tone="warning">Nessuna regola</StatusBadge>
-                        : l.regole.map((g, i) => <div key={i} className="whitespace-nowrap text-muted">{g.nome.trim() || '(senza nome)'} <span className="font-medium text-ink-900">{eur(g.prezzo)}</span></div>)}
+                        : l.regole.map((g, i) => <div key={i} className="whitespace-nowrap text-muted">{g.nome.trim() || '(senza nome)'} <span className="font-medium text-ink-900">{eur(g.prezzo)}</span>{g.listino && <span className="ml-1 text-xs" title="Prezzo del listino BC alla data di spedizione">· listino</span>}</div>)}
+                      {(l.listino_stato === 'scaduto' || l.listino_stato === 'ambiguo') && <div title={l.listino_stato === 'scaduto' ? 'Il listino BC ha prezzi per questo cliente ma nessuno valido alla data di spedizione: vale la regola' : 'Il listino BC ha più prezzi diversi validi alla stessa data: vale la regola'}><StatusBadge tone="warning">{l.listino_stato === 'scaduto' ? 'Listino scaduto' : 'Listino ambiguo'}</StatusBadge></div>}
                     </td>
                     <td className="sheet-td text-right whitespace-nowrap">
                       <div className="font-semibold text-ink-900">{eur(l.totale_riga)}</div>

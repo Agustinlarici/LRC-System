@@ -4,6 +4,7 @@
 // La stessa marca puo' anche comparire come passo «[MARCA]» di una regola normale (vedi regole-base.ts): allora la regola per
 // fornitore serve solo a collegare marca -> codice fornitore e il prezzo e' quello della regola normale.
 import { z } from 'zod';
+import { LISTINO_ID, NOME_COMPONENTE, type Listino } from './listino.js';
 import { calcola, codice, normalizza, type Calcolo, type Gruppi, type Marche, type Regola, type RegolaApplicata } from './regole-base.js';
 
 export const MAX_REGOLE_FORN = 2000;
@@ -74,9 +75,17 @@ export function richiedeFornitori(descrizione: string, articolo: string, regoleA
   return (calcola(descrizione, articolo, regoleArticolo, gruppi, { conosciute, soddisfatte: conosciute }).marcheUsate?.length ?? 0) > 0;
 }
 
-/** Prezzo di una riga: regole normali (con passi-marca) + regole per fornitore, senza doppia somma. Unico punto usato da fatturazione e da «Prezzi in prova». */
-export function calcolaRiga(descrizione: string, articolo: string, fornitori: string, regoleArticolo: Regola[], gruppi: Gruppi, regoleForn: RegolaForn[]): Calcolo {
+/** Prezzo di una riga: regole normali (con passi-marca) + regole per fornitore, senza doppia somma. Unico punto usato da fatturazione e da «Prezzi in prova».
+ *  Con un prezzo di listino BC (stato «ok») le regole «Componente» (senza passi, dell'articolo) non si applicano e il prezzo viene dal listino alla data di spedizione;
+ *  le regole con passi (es. colore) e quelle valide per tutti gli articoli ('*') restano. Senza prezzo di listino (assente, scaduto, ambiguo, non letto) valgono le regole. */
+export function calcolaRiga(descrizione: string, articolo: string, fornitori: string, regoleArticolo: Regola[], gruppi: Gruppi, regoleForn: RegolaForn[], listino?: Listino): Calcolo {
   const trovati = elencoFornitori(fornitori);
-  const base = calcola(descrizione, articolo, regoleArticolo, gruppi, contestoMarche(trovati, articolo, regoleForn));
+  const prezzoListino = listino?.stato === 'ok' ? listino.prezzo : null;
+  const regole = prezzoListino == null ? regoleArticolo : regoleArticolo.filter(r => r.passi.length > 0 || r.article_code === '*');
+  let base = calcola(descrizione, articolo, regole, gruppi, contestoMarche(trovati, articolo, regoleForn));
+  if (prezzoListino != null) {
+    base = { ...base, applicate: [{ id: LISTINO_ID, nome: NOME_COMPONENTE, prezzo: prezzoListino }, ...base.applicate],
+             totale: Math.round((base.totale + prezzoListino) * 100) / 100 };
+  }
   return unisci(base, calcolaForn(descrizione, articolo, trovati, regoleForn, base.marcheUsate));
 }

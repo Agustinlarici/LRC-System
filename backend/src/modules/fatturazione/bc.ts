@@ -3,6 +3,7 @@
 // (stesso campo che usa programma-produzione; vive nella tabella "$ext" di Sales Line).
 import sql from 'mssql';
 import { getDynamicsConfig } from '../edi/dynamics-client.js';
+import type { RigaListino } from './listino.js';
 
 const LINE_TABLE       = 'STR$EOS CWS Shipment Line$a879d9e1-a8d9-4dc8-87d8-69d278c5e003';
 // Tabella "$ext" della riga di spedizione: LSA Task No_ = commessa (come in edi/dynamics-client.ts).
@@ -189,6 +190,39 @@ export async function getFatturato(chiavi: ChiaveOrdine[]): Promise<Map<string, 
       const k = `${c.order_no}|${c.order_line_no}`;
       const f = fatt.get(k);
       out.set(k, { qta: f?.qta ?? 0, importo: Math.round((f?.importo ?? 0) * 100) / 100, nSped: sped.get(k) ?? 0 });
+    }
+    return out;
+  } finally {
+    await pool.close();
+  }
+}
+
+// Listino: tabella Sales Price (prezzi di vendita per articolo, cliente e periodo). Sola lettura.
+const SALES_PRICE_TABLE = 'STR$Sales Price$437dbf0e-84ff-417a-965d-ed2bb9650972';
+const giornoBc = (d: unknown): string => (d instanceof Date && d.getUTCFullYear() > 1753 ? d.toISOString().slice(0, 10) : '');   // 1753-01-01 = data vuota in BC
+
+/** Righe di Sales Price per articolo (chiave = codice articolo in maiuscolo). */
+export async function getListino(articoli: string[]): Promise<Map<string, RigaListino[]>> {
+  const out = new Map<string, RigaListino[]>();
+  const codici = [...new Set(articoli.map(a => a.trim().toUpperCase()).filter(Boolean))];
+  if (codici.length === 0) return out;
+  const pool = await sql.connect(getDynamicsConfig());
+  try {
+    for (const parte of blocchi(codici, BLOCCO_PARAM)) {
+      const req = pool.request();
+      const ph = parte.map((a, i) => { req.input(`a${i}`, sql.NVarChar(50), a); return `@a${i}`; });
+      const res = await req.query(`
+        SELECT LTRIM(RTRIM([Item No_])) AS articolo, [Sales Type] AS tipo, LTRIM(RTRIM([Sales Code])) AS codice, [Starting Date] AS inizio, [Ending Date] AS fine,
+               [Unit Price] AS prezzo, LTRIM(RTRIM([Currency Code])) AS valuta, [Minimum Quantity] AS qta_minima, LTRIM(RTRIM([Variant Code])) AS variante
+        FROM [${SALES_PRICE_TABLE}] WITH (NOLOCK)
+        WHERE LTRIM(RTRIM([Item No_])) IN (${ph.join(', ')})`);
+      for (const r of res.recordset as Array<Record<string, unknown>>) {
+        const k = String(r.articolo ?? '').trim().toUpperCase();
+        const lista = out.get(k) ?? [];
+        lista.push({ tipo: Number(r.tipo ?? 0), codice: String(r.codice ?? '').trim(), inizio: giornoBc(r.inizio), fine: giornoBc(r.fine), prezzo: Number(r.prezzo ?? 0),
+                     valuta: String(r.valuta ?? '').trim(), qtaMinima: Number(r.qta_minima ?? 0), variante: String(r.variante ?? '').trim() });
+        out.set(k, lista);
+      }
     }
     return out;
   } finally {
