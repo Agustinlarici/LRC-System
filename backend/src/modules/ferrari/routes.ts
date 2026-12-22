@@ -32,6 +32,7 @@ import { RegolaSchema as RegolaOrdineSchema } from './ordini-motore.js';
 import { AssociazioneInputSchema, calcolaProposte, decidiAssociazione, eliminaAssociazione, elencoAssociazioni, salvaAssociazione } from './associazioni.js';
 import { esportaRegoleOrdini, importaRegoleOrdini } from './ordini-regole-excel.js';
 import * as ordiniSop from './ordini-sop.js';
+import { annullaAlias, decidiAlias, elencoAlias } from './ordini-alias.js';
 import { esportaCatalogoExcel, importaCatalogoExcel } from './catalogo-excel.js';
 import { validateSpmaFile } from '../../lib/mime-check.js';
 import { leggiValori, MAX_VALORI, salvaValori, VoceValoreSchema } from './valori.js';
@@ -204,6 +205,16 @@ ferrariRoutes.post('/ordini-ia-sigle', requireManage(VISTA), async (c) => {
 });
 ferrariRoutes.delete('/ordini-ia-sigle/:sigla', requireManage(VISTA), async (c) => {
   await seguiSigla(utente(c), decodeURIComponent(c.req.param('sigla') ?? ''));
+  return c.json({ ok: true });
+});
+ferrariRoutes.get('/ordini-alias', requireModule(VISTA), async (c) => c.json({ alias: await elencoAlias() }));
+ferrariRoutes.post('/ordini-alias', requireManage(VISTA), async (c) => {
+  const b = await parseBody(c, z.object({ scritto: z.string().min(1).max(40), sigla: z.string().min(1).max(40).nullable() }));
+  await decidiAlias(utente(c), b.scritto, b.sigla);
+  return c.json({ ok: true });
+});
+ferrariRoutes.delete('/ordini-alias/:scritto', requireManage(VISTA), async (c) => {
+  await annullaAlias(utente(c), decodeURIComponent(c.req.param('scritto') ?? ''));
   return c.json({ ok: true });
 });
 ferrariRoutes.get('/ordini-tabella', requireModule(VISTA), async (c) =>

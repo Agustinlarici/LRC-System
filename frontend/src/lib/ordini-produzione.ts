@@ -8,7 +8,16 @@ export interface RigaCommessa {
 }
 export interface TabellaCommesse {
   modelli: { modello: string; schede: number }[]; modello: string; termini: string[]; righe: RigaCommessa[];
+  /** Sigle scritte in modo diverso dentro un testo (es. TML5): da confermare. */
+  daConfermare?: SiglaDaConfermare[];
 }
+export interface SiglaDaConfermare { scritto: string; suggeriti: string[]; dentro: string; frase: string; commessa: string }
+
+export const aliasApi = {
+  elenco: async () => (await api.get<{ alias: { scritto: string; sigla: string | null }[] }>('/api/ferrari/ordini-alias')).alias,
+  decidi: (scritto: string, sigla: string | null) => api.post<{ ok: true }>('/api/ferrari/ordini-alias', { scritto, sigla }),
+  annulla: (scritto: string) => api.delete<{ ok: true }>(`/api/ferrari/ordini-alias/${encodeURIComponent(scritto)}`),
+};
 
 export const commesseApi = {
   tabella: (modello = '', q = '') =>
