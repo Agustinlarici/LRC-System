@@ -4,6 +4,7 @@
 import sql from 'mssql';
 import { getDynamicsConfig } from '../edi/dynamics-client.js';
 import type { RigaListino } from './listino.js';
+import { chiaveFamiglia, type FamiglieColore, type IncrementoColore } from './colore.js';
 
 const LINE_TABLE       = 'STR$EOS CWS Shipment Line$a879d9e1-a8d9-4dc8-87d8-69d278c5e003';
 // Tabella "$ext" della riga di spedizione: LSA Task No_ = commessa (come in edi/dynamics-client.ts).
@@ -225,6 +226,50 @@ export async function getListino(articoli: string[]): Promise<Map<string, RigaLi
       }
     }
     return out;
+  } finally {
+    await pool.close();
+  }
+}
+
+// Colore: LSA_COLORINCREM (importo per articolo, famiglia e colore) + LSA_FAMILYCOLOR (parola chiave, date e priorita' di ogni colore). Sola lettura.
+const COLORINCREM_TABLE = 'STR$LSA_COLORINCREM$367698cb-85b1-4686-929a-15034d19cf39';
+const FAMILYCOLOR_TABLE = 'STR$LSA_FAMILYCOLOR$367698cb-85b1-4686-929a-15034d19cf39';
+
+export interface DatiColore { incrementi: Map<string, IncrementoColore[]>; famiglie: FamiglieColore }
+
+/** Incrementi per articolo (chiave = codice articolo in maiuscolo) e regole di famiglia/colore. FAMILYCOLOR e' piccola: si legge intera. */
+export async function getColori(articoli: string[]): Promise<DatiColore> {
+  const incrementi = new Map<string, IncrementoColore[]>();
+  const famiglie: FamiglieColore = new Map();
+  const codici = [...new Set(articoli.map(a => a.trim().toUpperCase()).filter(Boolean))];
+  if (codici.length === 0) return { incrementi, famiglie };
+  const pool = await sql.connect(getDynamicsConfig());
+  try {
+    for (const parte of blocchi(codici, BLOCCO_PARAM)) {
+      const req = pool.request();
+      const ph = parte.map((a, i) => { req.input(`a${i}`, sql.NVarChar(50), a); return `@a${i}`; });
+      const res = await req.query(`
+        SELECT LTRIM(RTRIM([LSA Item No_])) AS articolo, LTRIM(RTRIM([LSA Code Family])) AS famiglia, LTRIM(RTRIM([LSA Code Color])) AS colore, [LSA Amount] AS importo
+        FROM [${COLORINCREM_TABLE}] WITH (NOLOCK)
+        WHERE LTRIM(RTRIM([LSA Item No_])) IN (${ph.join(', ')})`);
+      for (const r of res.recordset as Array<Record<string, unknown>>) {
+        const k = String(r.articolo ?? '').trim().toUpperCase();
+        const lista = incrementi.get(k) ?? [];
+        lista.push({ famiglia: String(r.famiglia ?? '').trim(), colore: String(r.colore ?? '').trim(), importo: Number(r.importo ?? 0) });
+        incrementi.set(k, lista);
+      }
+    }
+    const fam = await pool.request().query(`
+      SELECT LTRIM(RTRIM([LSA Code Family])) AS famiglia, LTRIM(RTRIM([LSA Code Color])) AS colore, [LSA Start Date] AS inizio, [LSA End Date] AS fine,
+             [LSA KeyWord] AS parola, [LSA Priority] AS priorita
+      FROM [${FAMILYCOLOR_TABLE}] WITH (NOLOCK)`);
+    for (const r of fam.recordset as Array<Record<string, unknown>>) {
+      const f = { famiglia: String(r.famiglia ?? '').trim(), colore: String(r.colore ?? '').trim(), inizio: giornoBc(r.inizio), fine: giornoBc(r.fine),
+                  parolaChiave: String(r.parola ?? ''), priorita: Number(r.priorita ?? 0) };
+      const k = chiaveFamiglia(f.famiglia, f.colore);
+      famiglie.set(k, [...(famiglie.get(k) ?? []), f]);
+    }
+    return { incrementi, famiglie };
   } finally {
     await pool.close();
   }

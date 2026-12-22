@@ -124,4 +124,36 @@ describe('regole per fornitore', () => {
       expect(calc([regola({})], { stato: 'ok', prezzo: 0 }).totale).toBe(0);
     });
   });
+
+  describe('colore da BC al posto della regola «Colore»', () => {
+    const regola = (x: Partial<Regola>): Regola => ({ id: 1, nome: 'Componente', attiva: true, article_code: 'A1', prezzo: 1000, passi: [], ...x });
+    const coloreRegola = regola({ id: 2, nome: 'Colore', prezzo: 50, passi: [{ cerca: ['ROSSO'], finestra: null }] });
+    const altra = regola({ id: 3, nome: 'Verniciatura', prezzo: 7, passi: [{ cerca: ['ROSSO'], finestra: null }] });
+    const g = new Map<string, string[]>();
+    const calc = (regole: Regola[], listino: { stato: 'ok' | null; prezzo: number | null } | undefined, colore: { stato: 'ok' | 'ambiguo' | 'assente' | 'nessun_colore' | null; prezzo: number | null; codice: string | null } | undefined) =>
+      calcolaRiga('PARAURTI ROSSO', 'A1', '', regole, g, [], listino, colore);
+
+    it('con il colore di BC la regola Colore non si applica; il Componente (regola) e le altre regole con passi restano', () => {
+      const c = calc([regola({}), coloreRegola, altra], undefined, { stato: 'ok', prezzo: 120, codice: 'RAL/3020' });
+      expect(c.applicate.map(a => [a.nome, a.prezzo])).toEqual([['Colore', 120], ['Componente', 1000], ['Verniciatura', 7]]);
+      expect(c.totale).toBe(1127);
+    });
+    it('listino e colore da BC insieme: Componente e Colore vengono entrambi da BC, una sola volta', () => {
+      const c = calc([regola({}), coloreRegola], { stato: 'ok', prezzo: 900 }, { stato: 'ok', prezzo: 120, codice: 'RAL/3020' });
+      expect(c.applicate.map(a => [a.nome, a.prezzo])).toEqual([['Componente', 900], ['Colore', 120]]);
+      expect(c.totale).toBe(1020);
+    });
+    it('il colore da BC vale anche senza nessuna regola Colore caricata', () => {
+      expect(calc([], undefined, { stato: 'ok', prezzo: 120, codice: 'RAL/3020' }).totale).toBe(120);
+    });
+    it('senza colore da BC (ambiguo, assente, nessun colore, non letto, nessun dato) valgono le regole come prima', () => {
+      for (const col of [{ stato: 'ambiguo', prezzo: null, codice: 'A/1 | B/2' }, { stato: 'assente', prezzo: null, codice: null }, { stato: 'nessun_colore', prezzo: null, codice: null },
+                         { stato: null, prezzo: null, codice: null }, undefined] as const) {
+        expect(calc([regola({}), coloreRegola], undefined, col as never).totale).toBe(1050);
+      }
+    });
+    it('un importo di colore a 0 e valido: toglie la regola Colore, non ricade su di essa', () => {
+      expect(calc([coloreRegola], undefined, { stato: 'ok', prezzo: 0, codice: 'RAL/3020' }).totale).toBe(0);
+    });
+  });
 });
