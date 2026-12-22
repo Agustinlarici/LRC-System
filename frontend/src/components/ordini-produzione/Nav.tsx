@@ -15,6 +15,7 @@ const PRINCIPALI: { href: string; testo: string }[] = [
 const IMPOSTAZIONI: { href: string; testo: string; permesso?: 'fatturazione' }[] = [
   { href: '/ordini-produzione/regole', testo: 'Regole' },
   { href: '/ordini-produzione/catalogo', testo: 'Catalogo componenti' },
+  { href: '/ordini-produzione/categorie', testo: 'Categorie colonne' },
   { href: '/ordini-produzione/associazioni', testo: 'Associazioni' },
   { href: '/ordini-produzione/analisi', testo: 'Analisi in diretta' },
   // i prezzi si vedono solo con il permesso di Fatturazione (non basta quello delle schede)

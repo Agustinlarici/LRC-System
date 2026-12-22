@@ -165,6 +165,12 @@ export default function CommessePage() {
     ...(puoCaricare && cartella?.config.percorso ? [{ label: inCorso ? 'Lettura cartella…' : 'Leggi cartella', disabled: inCorso, title: `Legge ${cartella.config.percorso}`, onClick: () => void leggiCartella() }] : []),
   ];
   const termini = t?.termini ?? [];
+  // con le categorie le colonne seguono l'ordine dei gruppi e la prima di ogni gruppo ha un filo di separazione
+  const gruppi = t?.gruppi ?? [];
+  const raggruppata = gruppi.length > 0;
+  const colonne = raggruppata ? gruppi.flatMap(g => g.termini) : termini;
+  const inizioGruppo = new Set(gruppi.map(g => g.termini[0]));
+  const filo = (c: string) => inizioGruppo.has(c) ? ' border-l border-line' : '';
   const th = 'whitespace-nowrap bg-stone-50 px-3 py-2 text-left text-xs font-semibold text-muted';
   const td = 'whitespace-nowrap px-3 py-2 align-top';
 
@@ -245,11 +251,19 @@ export default function CommessePage() {
         <div className="card overflow-x-auto !p-0">
           <table className="w-full text-sm">
             <thead>
+              {raggruppata && (
+                <tr>
+                  <th rowSpan={2} className={`${th} sticky left-0 z-10`}>Commessa</th>
+                  <th rowSpan={2} className={th}>Stato</th>
+                  {gruppi.map(g => <th key={g.categoria ?? '_altre'} colSpan={g.termini.length} className={`${th} border-l border-line uppercase tracking-wide !text-ink-700`}>{g.categoria ?? 'Altre'}</th>)}
+                  {puoCaricare && <th rowSpan={2} className={th} />}
+                </tr>
+              )}
               <tr>
-                <th className={`${th} sticky left-0 z-10`}>Commessa</th>
-                <th className={th}>Stato</th>
-                {termini.map(c => <th key={c} className={th}>{c}</th>)}
-                {puoCaricare && <th className={th} />}
+                {!raggruppata && <th className={`${th} sticky left-0 z-10`}>Commessa</th>}
+                {!raggruppata && <th className={th}>Stato</th>}
+                {colonne.map(c => <th key={c} className={th + filo(c)}>{c}</th>)}
+                {!raggruppata && puoCaricare && <th className={th} />}
               </tr>
             </thead>
             <tbody>
@@ -274,7 +288,7 @@ export default function CommessePage() {
                         {inIa && <span className="text-xs text-muted" title="Analisi con IA in corso o in attesa">IA…</span>}
                       </span>
                     </td>
-                    {termini.map(c => <td key={c} className={td}><Cella testo={r.celle[c]} compatta /></td>)}
+                    {colonne.map(c => <td key={c} className={td + filo(c)}><Cella testo={r.celle[c]} compatta /></td>)}
                     {puoCaricare && <td className={`${td} text-right`}><button className="text-xs text-muted hover:text-danger" title="Elimina questa scheda per sempre" onClick={() => void elimina(r.id, r.commessa)}>Elimina</button></td>}
                   </tr>
                 );

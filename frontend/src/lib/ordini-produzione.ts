@@ -8,6 +8,7 @@ export interface RigaCommessa {
 }
 export interface TabellaCommesse {
   modelli: { modello: string; schede: number }[]; modello: string; termini: string[]; righe: RigaCommessa[];
+  gruppi?: { categoria: string | null; termini: string[] }[];   // colonne per categoria ([] se non ce ne sono)
   /** Sigle scritte in modo diverso dentro un testo (es. TML5): da confermare. */
   daConfermare?: SiglaDaConfermare[];
 }
