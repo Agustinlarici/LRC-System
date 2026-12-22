@@ -5,9 +5,8 @@ export interface DatiEtichetta {
   spedizione:   number;
   destinazione: string;
   data:         string;
-  bancale:      number;
+  bancale:      number;       // posizione 1..bancali: non salta se un bancale è stato eliminato
   bancali:      number;       // bancali con almeno una scatola
-  pezzi:        number;       // totale della spedizione
   scatola:      number;       // progressivo dentro la spedizione
   scatole:      number;
   codice:       string;
@@ -37,7 +36,7 @@ export function Etichetta({ d }: { d: DatiEtichetta }) {
         </div>
         <div className="riga">
           <strong className="destinazione">{d.destinazione}</strong>
-          <span className="totali">Pallet: {d.bancali} · Tot. pezzi: {d.pezzi}</span>
+          <span className="bancale">BANCALE {d.bancale} di {d.bancali}</span>
         </div>
       </div>
 
@@ -59,7 +58,6 @@ export function Etichetta({ d }: { d: DatiEtichetta }) {
       </div>
 
       <div className="riga piede">
-        <span className="bancale">BANCALE {d.bancale}</span>
         <span>Scatola {d.scatola} / {d.scatole}</span>
       </div>
     </div>
@@ -85,7 +83,6 @@ export const CSS_STAMPA = `
   .etichetta .testata img { height: 8mm; width: auto; filter: brightness(0); }
   .etichetta .spedizione { padding: 1mm 0; border-bottom: 0.3mm solid #000; font-size: 3.8mm; }
   .etichetta .destinazione { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .etichetta .totali { white-space: nowrap; font-size: 3.2mm; }
   .etichetta .titolo { font-size: 4mm; font-weight: 700; }
   .etichetta .blocco { padding: 1.5mm 0; border-bottom: 0.3mm solid #000; }
   .etichetta .nome { font-size: 2.5mm; letter-spacing: 0.3mm; }
@@ -96,7 +93,7 @@ export const CSS_STAMPA = `
   .etichetta .quantita { flex: 0 0 38mm; border-right: 0.3mm solid #000; }
   .etichetta .numero { font-weight: 800; line-height: 1.1; }
   .etichetta .valore { font-size: 4.2mm; font-weight: 700; max-height: 10mm; overflow: hidden; overflow-wrap: anywhere; margin-bottom: 1mm; }
-  .etichetta .piede { border-top: 0.6mm solid #000; padding-top: 1mm; font-size: 4mm; font-weight: 700; align-items: center; }
-  .etichetta .bancale { font-size: 6mm; font-weight: 800; }
+  .etichetta .piede { justify-content: flex-end; border-top: 0.6mm solid #000; padding-top: 1mm; font-size: 4mm; font-weight: 700; align-items: center; }
+  .etichetta .bancale { font-size: 4.6mm; font-weight: 800; white-space: nowrap; }
 }
 `;

@@ -31,16 +31,14 @@ interface Dettaglio {
 
 function etichetteDi(d: Dettaglio): DatiEtichetta[] {
   const righe = d.pallets.flatMap(p => p.items.map(it => ({ bancale: p.number, it })));
-  const bancali = new Set(righe.map(r => r.bancale)).size;
-  const pezzi   = righe.reduce((somma, r) => somma + r.it.quantity, 0);
+  const bancali = [...new Set(righe.map(r => r.bancale))];   // solo quelli con scatole
   return righe.map(({ bancale, it }, i) => ({
     id:           it.pallet_item_id,
     spedizione:   d.id,
     destinazione: d.type || '—',
     data:         d.created_at,
-    bancale,
-    bancali,
-    pezzi,
+    bancale:      bancali.indexOf(bancale) + 1,
+    bancali:      bancali.length,
     scatola:      i + 1,
     scatole:      righe.length,
     codice:       it.article_code,
