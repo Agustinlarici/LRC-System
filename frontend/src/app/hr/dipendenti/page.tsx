@@ -315,7 +315,7 @@ export default function DipendentiPage() {
   });
 
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
-  const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv, fGruppo, fMese, fGiorno,
+  const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, fGruppo.length, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
   // Quanti filtri sono attivi (ogni campo/menu conta uno). Il «normale» è solo Stato = attivo: non conta.
   const nFiltri = [fNominativo, fMatricola, fMansione.length, fResp.length, fManager.length, fSesso.length, fCategoria.length,
