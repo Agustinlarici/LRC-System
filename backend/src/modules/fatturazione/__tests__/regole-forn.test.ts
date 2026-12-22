@@ -94,4 +94,34 @@ describe('regole per fornitore', () => {
       expect(richiedeFornitori('PARAURTI PNMT', 'A1', [normale()], g, [])).toBe(false);                // nessuna regola per fornitore
     });
   });
+
+  describe('prezzo di listino BC al posto della regola «Componente»', () => {
+    const regola = (x: Partial<Regola>): Regola => ({ id: 1, nome: 'Componente', attiva: true, article_code: 'A1', prezzo: 2172.7, passi: [], ...x });
+    const colore = regola({ id: 2, nome: 'Colore', prezzo: 50, passi: [{ cerca: ['ROSSO'], finestra: null }] });
+    const g = new Map<string, string[]>();
+    const calc = (regole: Regola[], listino?: { stato: 'ok' | 'assente' | 'scaduto' | 'ambiguo' | null; prezzo: number | null }) =>
+      calcolaRiga('PARAURTI ROSSO', 'A1', '', regole, g, [], listino);
+
+    it('con il listino il prezzo viene da BC e la regola Componente non si applica; il colore resta', () => {
+      const c = calc([regola({}), colore], { stato: 'ok', prezzo: 2170.46 });
+      expect(c.totale).toBe(2220.46);
+      expect(c.applicate.map(a => [a.nome, a.prezzo])).toEqual([['Componente', 2170.46], ['Colore', 50]]);   // la colonna Componente resta quella
+      expect(c.applicate[0]!.id).toBe(0);                                                                     // id 0 = regola applicata dal listino
+    });
+    it('anche senza nessuna regola Componente il listino da il prezzo (nessuna regola da caricare)', () => {
+      expect(calc([], { stato: 'ok', prezzo: 100 })).toMatchObject({ totale: 100, applicate: [{ nome: 'Componente', prezzo: 100 }] });
+    });
+    it('le regole per tutti gli articoli (\'*\') senza passi non si toccano', () => {
+      const c = calc([regola({ id: 3, nome: 'Spese', article_code: '*', prezzo: 5 })], { stato: 'ok', prezzo: 100 });
+      expect(c.totale).toBe(105);
+    });
+    it('senza prezzo di listino (assente, scaduto, ambiguo, non letto o nessun dato) valgono le regole come prima', () => {
+      for (const l of [{ stato: 'assente', prezzo: null }, { stato: 'scaduto', prezzo: null }, { stato: 'ambiguo', prezzo: null }, { stato: null, prezzo: null }, undefined] as const) {
+        expect(calc([regola({}), colore], l as never).totale).toBe(2222.7);
+      }
+    });
+    it('un listino a 0 e\' un prezzo valido: lo dice BC, non si ricade sulla regola', () => {
+      expect(calc([regola({})], { stato: 'ok', prezzo: 0 }).totale).toBe(0);
+    });
+  });
 });
