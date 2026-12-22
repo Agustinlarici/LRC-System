@@ -18,6 +18,9 @@ export interface ConSottoSigle {
   daConfermare: DaConfermare[];
 }
 
+// «VEDERE IMMAGINI.», «VEDI IMMAGINE»: un rimando da solo appartiene alla frase che lo precede
+const RIMANDO = /^\W*(VEDI|VEDERE)\s+(LE\s+)?IMMAGIN[EI]\W*$/i;
+
 export function conSottoSigle(opzioni: readonly Opzione[], sigle: Iterable<string>, alias: AliasSigle = new Map()): ConSottoSigle {
   const propri = new Set(opzioni.map(o => collapse(o.codice)));
   const mancanti = new Set([...sigle].map(collapse).filter(s => s && !propri.has(s)));
@@ -32,7 +35,9 @@ export function conSottoSigle(opzioni: readonly Opzione[], sigle: Iterable<strin
     // la frase che nomina una sigla passa intera a quella sigla; quello che resta rimane nella riga di partenza
     const resto: string[] = [];
     let spostate = 0;
+    let precedente: { testi: string[] } | null = null;   // dove e' andata la frase prima, se e' passata a un'altra sigla
     for (const frase of o.blocchi_testo.flatMap(b => b.testo.split(FRASI)).map(p => p.trim()).filter(Boolean)) {
+      if (precedente && RIMANDO.test(frase)) { precedente.testi.push(frase); continue; }
       let dove: string | null = null;
       for (const x of sottosigleAccettate({ ...o, blocchi_testo: [{ n: 0, righe: [], testo: frase }] }, mancanti, ctx, propri)) {
         if (mancanti.has(x.codice)) {
@@ -46,6 +51,7 @@ export function conSottoSigle(opzioni: readonly Opzione[], sigle: Iterable<strin
           if (suggeriti.length) out.daConfermare.push({ scritto: x.codice, suggeriti, dentro: o.codice, frase: x.testo });
         }
       }
+      precedente = dove ? trovate.get(dove)! : null;
       if (dove) spostate++; else resto.push(frase);
     }
     if (spostate) out.opzioni[i] = { ...o, blocchi_testo: resto.length ? [{ n: 0, righe: [], testo: resto.join(' ') }] : [] };
