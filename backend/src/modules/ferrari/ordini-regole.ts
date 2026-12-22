@@ -7,6 +7,8 @@ import { HTTPException } from 'hono/http-exception';
 import { db } from '../../db/client.js';
 import { audit, type Utente } from './service.js';
 import { cellaOpzione } from './matrice.js';
+import { mappaAlias } from './ordini-alias.js';
+import { conSottoSigle, type DaConfermare } from './ordini-sottosigle.js';
 import { associazioniApprovate } from './associazioni.js';
 import { collapse } from './text.js';
 import { chiaveCommessa, MAX_COMMESSE_STATO } from './ordini-stato.js';
@@ -96,6 +98,7 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     ORDER BY j.file_id, r.creato_at DESC`;
   const ignorate = new Set(await sigleIgnorate());
   const decisioni = await decisioniPer(chiavi);
+  const alias = await mappaAlias();
   const iaPerFile = new Map<number, Map<string, string[]>>();
   for (const d of discr) iaPerFile.set(Number(d.file_id), iaPerSigla(d.discrepanze, ignorate));
   const fileDi = new Map(schede.map(s => [s.chiave, Number(s.id)]));
@@ -105,7 +108,9 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
     const k = chiaveCommessa(c);
     const s = scheda.get(k);
     const articoli = perChiave.get(k) ?? [];
-    const comp = applicaDecisioni(applicaRegole(tutte, s?.opzioni ?? [], articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1), associazioni), decisioni.get(k) ?? []);
+    const modello = s?.header.tipo_matricola.modello ?? '';
+    const { opzioni } = conSottoSigle(s?.opzioni ?? [], sigleDelleRegole(tutte, modello), alias);   // anche le sigle scritte dentro un altro testo
+    const comp = applicaDecisioni(applicaRegole(tutte, opzioni, articoli, cat, s?.header.tipo_matricola.modello ?? null, gruppi, iaPerFile.get(fileDi.get(k) ?? -1), associazioni), decisioni.get(k) ?? []);
     const n = new Set(articoli.map(a => a.codice)).size;
     return { commessa: c, modello: s?.header.tipo_matricola.modello ?? null, ha_scheda: !!s, n_ordini: n, ...statoCommessa(n, comp), componenti: comp, ...(conArticoli ? { articoli } : {}) };
   });
@@ -114,6 +119,8 @@ export async function componentiCommesse(commesse: readonly string[], regole?: r
 export interface TabellaOrdini {
   modelli: { modello: string; schede: number }[]; modello: string; termini: string[];
   righe: { id: number; commessa: string; modello: string | null; celle: Record<string, string> }[];
+  /** Sigle scritte in modo diverso nei testi (es. TML5): si chiede a una persona. Una voce per scrittura, con la prima commessa in cui compare. */
+  daConfermare: (DaConfermare & { commessa: string })[];
 }
 
 /** Siglas (colonne) usate dalle regole attive per un modello, nell'ordine in cui compaiono. Non dipende dalla configurazione del programma «schede». */
@@ -136,20 +143,27 @@ export async function tabellaOrdini(modello?: string, q?: string): Promise<Tabel
     WHERE stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND modello IS NOT NULL
     GROUP BY modello ORDER BY max(caricato_at) DESC`;
   const scelto = (modello?.trim().toUpperCase() || modelli[0]?.modello) ?? '';
-  if (!scelto) return { modelli, modello: '', termini: [], righe: [] };
+  if (!scelto) return { modelli, modello: '', termini: [], righe: [], daConfermare: [] };
   const termini = sigleDelleRegole(await elencoRegole(), scelto);
   const schede = await db<{ id: number; canonico: Canonico }[]>`
     SELECT id, canonico - 'celle' AS canonico FROM ferrari_file
     WHERE modello = ${scelto} AND stato NOT IN ('SOSTITUITO', 'QUARANTENA', 'RIFIUTATO') AND canonico IS NOT NULL
     ORDER BY caricato_at DESC, id DESC LIMIT 1000`;
   const cerca = q?.trim();
+  const alias = await mappaAlias();
+  const daConfermare = new Map<string, DaConfermare & { commessa: string }>();
   const righe = (cerca ? schede.filter(s => (s.canonico.header.commessa ?? '').includes(cerca)) : schede).slice(0, 500).map(s => {
+    const commessa = s.canonico.header.commessa ?? '';
+    const sotto = conSottoSigle(s.canonico.opzioni, termini, alias);
+    for (const x of sotto.daConfermare) if (!daConfermare.has(x.scritto)) daConfermare.set(x.scritto, { ...x, commessa });
     const celle: Record<string, string> = {};
     for (const t of termini) {
-      const o = s.canonico.opzioni.find(x => collapse(x.codice) === t);   // come nella tabella «schede»: vale la prima voce con quella sigla
-      if (o) celle[t] = cellaOpzione(o);
+      const o = sotto.opzioni.find(x => collapse(x.codice) === t);   // come nella tabella «schede»: vale la prima voce con quella sigla
+      if (!o) continue;
+      const dentro = sotto.dentro.get(t);
+      celle[t] = dentro ? `${cellaOpzione(o)} (in ${dentro})` : cellaOpzione(o);
     }
-    return { id: Number(s.id), commessa: s.canonico.header.commessa ?? '', modello: s.canonico.header.tipo_matricola.modello, celle };
+    return { id: Number(s.id), commessa, modello: s.canonico.header.tipo_matricola.modello, celle };
   });
-  return { modelli, modello: scelto, termini, righe };
+  return { modelli, modello: scelto, termini, righe, daConfermare: [...daConfermare.values()] };
 }
