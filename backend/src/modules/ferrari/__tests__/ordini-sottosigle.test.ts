@@ -29,4 +29,11 @@ describe('sigle scritte dentro il testo di un\'altra', () => {
     expect(conSottoSigle([riga('LIVR', 'CON TML05 IN ROSSO')], sigle).dentro.get('TML05')).toBe('LIVR');
     expect(conSottoSigle([riga('LIVR', 'CON TML05'), riga('TML05', '')], sigle).opzioni).toHaveLength(2);
   });
+  it('la frase con la sigla se ne va da LIVR, le altre restano', () => {
+    const testo = 'LIVREA ISO TML5 DA VERNICIARE IN BIANCO COD.VERN 226027. VEDERE IMMAGINI. LIVREA SU END CUP IN ROSSO.';
+    const r = conSottoSigle([riga('LIVR', testo)], ['LIVR', 'TML05'], new Map([['TML5', 'TML05']]));
+    const di = (c: string) => r.opzioni.find(o => o.codice === c)!.blocchi_testo.map(b => b.testo).join(' ');
+    expect(di('TML05')).toBe('LIVREA ISO TML5 DA VERNICIARE IN BIANCO COD.VERN 226027.');
+    expect(di('LIVR')).toBe('VEDERE IMMAGINI. LIVREA SU END CUP IN ROSSO.');
+  });
 });

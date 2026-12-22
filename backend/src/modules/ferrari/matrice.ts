@@ -222,7 +222,7 @@ export function costruisciMatrice(
 // ─── Sotto-sigle: codici importanti dentro i testi liberi (es. TML5 dentro LIVR) ────────────────
 
 const CANDIDATO = /(?<![A-Z0-9])(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{3,8}(?![A-Z0-9])/g;
-const FRASI = /(?<=[.!?])\s+(?=[A-Z0-9])/;
+export const FRASI = /(?<=[.!?])\s+(?=[A-Z0-9])/;
 
 /**
  * Le parole-codice (lettere e cifre, es. TML5, TLM13) del testo libero di un'opzione, con la frase che le contiene.
