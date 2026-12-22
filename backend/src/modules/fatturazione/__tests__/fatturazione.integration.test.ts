@@ -148,8 +148,11 @@ describe.skipIf(!URL)('Fatturazione — rotte', () => {
     // filtri e paginazione: il riepilogo e' sempre dell'insieme filtrato, non della pagina
     const solo = await (await chiama('GET', '/righe?stato=differisce', { token: admin })).json() as { riepilogo: { righe: number }; righe: unknown[] };
     expect([solo.riepilogo.righe, solo.righe.length]).toEqual([1, 1]);
-    const senza = await (await chiama('GET', '/righe?senza_regola=1', { token: admin })).json() as { righe: { shipment_id: string; line_no: number }[] };
+    expect(solo.riepilogo).toMatchObject({ coincide: 1, differisce: 1, non_fatturato: 1, parziale: 1 });   // contatori fissi
+    const senza = await (await chiama('GET', '/righe?regole=senza', { token: admin })).json() as { righe: { shipment_id: string; line_no: number }[] };
     expect(senza.righe.map(x => `${x.shipment_id}/${x.line_no}`)).toEqual(['D1/2']);
+    const con = await (await chiama('GET', '/righe?regole=con', { token: admin })).json() as { righe: { shipment_id: string; line_no: number }[] };
+    expect(con.righe.map(x => `${x.shipment_id}/${x.line_no}`)).toEqual(['D3/1', 'D3/2', 'D1/1']);
     const pag = await (await chiama('GET', '/righe?limit=1&offset=2', { token: admin })).json() as { riepilogo: { righe: number }; righe: { shipment_id: string }[] };
     expect([pag.riepilogo.righe, pag.righe.map(x => x.shipment_id)]).toEqual([4, ['D1']]);
     expect((await chiama('GET', '/righe?limit=9999', { token: admin })).status).toBe(400);
