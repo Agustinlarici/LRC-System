@@ -1,14 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { Button } from '@/components/ui/Button';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { ErrorState } from '@/components/ui/ErrorState';
-import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import type { BufferLinea } from '@/types';
 
 type Combo = { modello: string; componente: string };
@@ -20,8 +16,6 @@ const EMPTY_FORM = {
 
 export default function BufferImpostazioniPage() {
   const toast = useToast();
-  const { confirm, dialog } = useConfirmDialog();
-  const [erroreElenco, setErroreElenco] = useState(false);
   const [linee, setLinee]           = useState<BufferLinea[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading]       = useState(true);
@@ -44,11 +38,10 @@ export default function BufferImpostazioniPage() {
 
   async function fetchLinee() {
     setLoading(true);
-    setErroreElenco(false);
     try {
       setLinee(await api.get<BufferLinea[]>('/api/buffer'));
     } catch {
-      setErroreElenco(true);
+      toast.error('Errore caricamento buffer');
     } finally {
       setLoading(false);
     }
@@ -106,12 +99,7 @@ export default function BufferImpostazioniPage() {
   }
 
   async function handleDelete(id: number, nome: string) {
-    if (!(await confirm({
-      title: `Eliminare il buffer "${nome}"?`,
-      message: 'L\'operazione non si può annullare.',
-      confirmLabel: 'Elimina',
-      danger: true,
-    }))) return;
+    if (!confirm(`Eliminare il buffer "${nome}"?`)) return;
     try {
       await api.delete(`/api/buffer/${id}`);
       resetForm();
@@ -124,30 +112,31 @@ export default function BufferImpostazioniPage() {
 
   return (
     <div>
-      <PageHeader
-        back={{ label: 'Buffer', href: '/buffer' }}
-        title="Impostazioni Buffer"
-        description="Buffer, soglie di colore e combinazioni"
-      />
-      {dialog}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Impostazioni Buffer</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Configura buffer, soglie colore e combinazioni</p>
+        </div>
+        <Link href="/buffer" className="btn-secondary text-sm">Torna ai buffer</Link>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* ── Form ── */}
         <div className="space-y-4">
           <div className="card">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-semibold text-ink-800">
+              <h2 className="text-base font-semibold text-gray-700">
                 {selectedId ? 'Modifica buffer' : 'Nuovo buffer'}
               </h2>
               {selectedId && (
-                <button onClick={resetForm} className="text-xs text-muted hover:text-ink-800">+ Nuovo</button>
+                <button onClick={resetForm} className="text-xs text-gray-400 hover:text-gray-600">+ Nuovo</button>
               )}
             </div>
 
             <form onSubmit={handleSave} className="space-y-3">
               <div>
-                <label className="label" htmlFor="buffer-nome">Nome buffer</label>
-                <input id="buffer-nome" className="input" placeholder="es. Buffer Linea 1"
+                <label className="label">Nome buffer</label>
+                <input className="input w-full" placeholder="es. Buffer Linea 1"
                   value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value }))} required />
               </div>
 
@@ -155,33 +144,33 @@ export default function BufferImpostazioniPage() {
               <div>
                 <label className="label">Fasi ({form.fasi.length} selezionate)</label>
                 {!fasiLoaded ? (
-                  <p className="text-xs text-muted py-2">Caricamento fasi...</p>
+                  <p className="text-xs text-gray-400 py-2">Caricamento fasi...</p>
                 ) : allFasi.length > 0 ? (
-                  <div className="max-h-40 overflow-y-auto border border-line rounded-ctl p-2 space-y-1">
+                  <div className="max-h-40 overflow-y-auto border border-gray-200 rounded-lg p-2 space-y-1">
                     {allFasi.map(fase => (
-                      <label key={fase} className="flex items-center gap-2 cursor-pointer hover:bg-stone-50 rounded px-1 py-0.5">
+                      <label key={fase} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5">
                         <input type="checkbox" checked={form.fasi.includes(fase)}
-                          onChange={() => toggleFase(fase)} className="accent-ink-900" />
-                        <span className="text-sm text-ink-800">{fase}</span>
+                          onChange={() => toggleFase(fase)} className="accent-blue-600" />
+                        <span className="text-sm text-gray-700">{fase}</span>
                       </label>
                     ))}
                   </div>
                 ) : (
                   <div className="flex gap-2">
-                    <input className="input flex-1 text-sm" placeholder="Scrivi una fase e premi +" aria-label="Fase"
+                    <input className="input flex-1 text-sm" placeholder="Scrivi una fase e premi +"
                       id="fase-manual"
                       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const v = (e.target as HTMLInputElement).value.trim(); if (v) { toggleFase(v); (e.target as HTMLInputElement).value = ''; } } }}
                     />
-                    <button type="button" aria-label="Aggiungi fase" className="btn-secondary shrink-0"
+                    <button type="button" className="btn-secondary text-sm shrink-0"
                       onClick={() => { const el = document.getElementById('fase-manual') as HTMLInputElement; const v = el.value.trim(); if (v) { toggleFase(v); el.value = ''; } }}>+</button>
                   </div>
                 )}
                 {form.fasi.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-1.5">
                     {form.fasi.map(f => (
-                      <span key={f} className="inline-flex items-center gap-1 text-xs bg-accent-soft text-accent-ink border border-accent rounded px-1.5 py-0.5">
+                      <span key={f} className="inline-flex items-center gap-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded px-1.5 py-0.5">
                         {f}
-                        <button type="button" onClick={() => toggleFase(f)} aria-label={`Rimuovi fase ${f}`} className="px-1 hover:text-danger">×</button>
+                        <button type="button" onClick={() => toggleFase(f)} className="hover:text-red-500">×</button>
                       </span>
                     ))}
                   </div>
@@ -191,13 +180,13 @@ export default function BufferImpostazioniPage() {
               {/* Soglie */}
               <div className="flex gap-3">
                 <div className="flex-1">
-                  <label className="label" htmlFor="soglia-verde">Soglia verde (min)</label>
-                  <input id="soglia-verde" type="number" className="input" min={1} value={form.soglia_verde}
+                  <label className="label">Soglia verde (min)</label>
+                  <input type="number" className="input w-full" min={1} value={form.soglia_verde}
                     onChange={e => setForm(p => ({ ...p, soglia_verde: parseInt(e.target.value) || 1 }))} required />
                 </div>
                 <div className="flex-1">
-                  <label className="label" htmlFor="soglia-giallo">Soglia giallo (min)</label>
-                  <input id="soglia-giallo" type="number" className="input" min={1} value={form.soglia_giallo}
+                  <label className="label">Soglia giallo (min)</label>
+                  <input type="number" className="input w-full" min={1} value={form.soglia_giallo}
                     onChange={e => setForm(p => ({ ...p, soglia_giallo: parseInt(e.target.value) || 1 }))} required />
                 </div>
               </div>
@@ -207,7 +196,7 @@ export default function BufferImpostazioniPage() {
                 <label className="label">Combinazioni Modello / Componente</label>
                 <div className="flex gap-2 mb-2">
                   {modelli.length > 0 ? (
-                    <select aria-label="Combinazione modello e componente" className="input flex-1 text-sm"
+                    <select className="input flex-1 text-sm"
                       value={`${newCombo.modello}||${newCombo.componente}`}
                       onChange={e => {
                         const [m, comp] = e.target.value.split('||');
@@ -220,25 +209,25 @@ export default function BufferImpostazioniPage() {
                     </select>
                   ) : (
                     <>
-                      <input className="input flex-1 text-sm" placeholder="Modello" aria-label="Modello"
+                      <input className="input flex-1 text-sm" placeholder="Modello"
                         value={newCombo.modello} onChange={e => setNewCombo(p => ({ ...p, modello: e.target.value }))} />
-                      <input className="input flex-1 text-sm" placeholder="Componente" aria-label="Componente"
+                      <input className="input flex-1 text-sm" placeholder="Componente"
                         value={newCombo.componente} onChange={e => setNewCombo(p => ({ ...p, componente: e.target.value }))} />
                     </>
                   )}
-                  <button type="button" onClick={addCombo} aria-label="Aggiungi combinazione" className="btn-secondary shrink-0">+</button>
+                  <button type="button" onClick={addCombo} className="btn-secondary text-sm shrink-0">+</button>
                 </div>
                 {form.combos.length > 0 ? (
                   <ul className="space-y-1">
                     {form.combos.map((c, i) => (
-                      <li key={i} className="flex items-center justify-between text-xs bg-stone-50 rounded px-2 py-1.5">
+                      <li key={i} className="flex items-center justify-between text-xs bg-gray-50 rounded px-2 py-1.5">
                         <span><span className="font-medium">{c.modello}</span> · {c.componente}</span>
-                        <button type="button" onClick={() => removeCombo(i)} aria-label={`Rimuovi ${c.modello} ${c.componente}`} className="ml-2 px-2 text-danger">×</button>
+                        <button type="button" onClick={() => removeCombo(i)} className="text-red-400 hover:text-red-600 ml-2">×</button>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-muted text-center py-2 bg-stone-50 rounded">Nessuna combinazione</p>
+                  <p className="text-xs text-gray-400 text-center py-2 bg-gray-50 rounded">Nessuna combinazione</p>
                 )}
               </div>
 
@@ -252,38 +241,39 @@ export default function BufferImpostazioniPage() {
         {/* ── Lista buffer ── */}
         <div className="lg:col-span-2">
           <div className="card">
-            <h2 className="text-base font-semibold text-ink-800 mb-3">Buffer configurati</h2>
+            <h2 className="text-base font-semibold text-gray-700 mb-3">Buffer configurati</h2>
             {loading ? (
               <div className="space-y-2">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full rounded-lg" />)}
               </div>
-            ) : erroreElenco ? (
-              <ErrorState onRetry={fetchLinee} />
             ) : linee.length === 0 ? (
-              <EmptyState title="Nessun buffer" hint="Il primo si crea con il modulo a sinistra." />
+              <p className="text-sm text-gray-400 text-center py-8">Nessun buffer ancora</p>
             ) : (
               <ul className="space-y-2">
                 {linee.map(linea => (
                   <li key={linea.id}
-                    className={`flex items-center justify-between gap-2 rounded-ctl border pr-2 transition-colors ${
-                      selectedId === linea.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-stone-50'
+                    className={`flex items-start justify-between px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
+                      selectedId === linea.id ? 'bg-blue-50 border-blue-200' : 'bg-gray-50 border-transparent hover:border-gray-200'
                     }`}
+                    onClick={() => selectLinea(linea)}
                   >
-                    <button type="button" onClick={() => selectLinea(linea)} aria-pressed={selectedId === linea.id}
-                      className="min-w-0 flex-1 px-3 py-2.5 text-left">
-                      <span className="font-medium text-sm text-ink-900">{linea.nome}</span>
-                      <span className="ml-2 text-xs text-muted">
+                    <div>
+                      <span className="font-medium text-sm">{linea.nome}</span>
+                      <span className="text-xs text-gray-400 ml-2">
                         {linea.fasi.length} {linea.fasi.length === 1 ? 'fase' : 'fasi'} · {linea.combos.length} combo
                       </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1 mt-1">
                         {linea.fasi.map(f => (
-                          <span key={f} className="rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">{f}</span>
+                          <span key={f} className="text-xs bg-gray-200 text-gray-600 rounded px-1.5 py-0.5">{f}</span>
                         ))}
-                      </span>
-                    </button>
-                    <Button variant="ghost" className="shrink-0 hover:!text-danger" onClick={() => handleDelete(linea.id, linea.nome)}>
+                      </div>
+                    </div>
+                    <button
+                      onClick={ev => { ev.stopPropagation(); handleDelete(linea.id, linea.nome); }}
+                      className="text-xs text-red-400 hover:text-red-600 px-2 py-1 rounded hover:bg-red-50 shrink-0 ml-2"
+                    >
                       Elimina
-                    </Button>
+                    </button>
                   </li>
                 ))}
               </ul>
