@@ -22,26 +22,28 @@ body {
 }
 
 /* ─── Componenti base (design tokens in tailwind.config.ts) ───────────────── */
+/* Nel layer "components": così le utility scritte nelle pagine (p-0, py-1.5…) hanno la precedenza. */
+@layer components {
 .btn-primary {
   @apply inline-flex items-center justify-center gap-1.5 bg-ink-800 hover:bg-ink-950 text-white
-         text-sm font-medium px-4 py-2 rounded-ctl transition-colors
+         text-sm font-medium px-4 py-[7px] rounded-ctl border border-transparent transition-colors
          disabled:opacity-50 disabled:cursor-not-allowed;
 }
 .btn-secondary {
   @apply inline-flex items-center justify-center gap-1.5 bg-white hover:bg-stone-50 text-ink-800
-         border border-line text-sm font-medium px-4 py-2 rounded-ctl transition-colors
+         border border-line text-sm font-medium px-4 py-[7px] rounded-ctl transition-colors
          disabled:opacity-50 disabled:cursor-not-allowed;
 }
 .btn-danger {
   @apply inline-flex items-center justify-center gap-1.5 bg-danger hover:bg-red-900 text-white
-         text-sm font-medium px-4 py-2 rounded-ctl transition-colors
+         text-sm font-medium px-4 py-[7px] rounded-ctl border border-transparent transition-colors
          disabled:opacity-50 disabled:cursor-not-allowed;
 }
 .card {
-  @apply bg-white rounded-card shadow-card p-6;
+  @apply bg-white rounded-card shadow-card p-5;
 }
 .input {
-  @apply w-full bg-stone-100/80 border border-transparent rounded-ctl px-3 py-2 text-sm
+  @apply w-full bg-stone-100/80 border border-transparent rounded-ctl px-3 py-[7px] text-sm
          placeholder:text-stone-400 transition-colors
          focus:outline-none focus:bg-white focus:border-accent focus:ring-4 focus:ring-accent/25;
 }
@@ -52,6 +54,17 @@ body {
 .badge-confirmed { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-soft text-success; }
 .badge-sent      { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info-soft text-info; }
 .badge-skipped   { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-600; }
+
+/* Menu a tendina nativi con la stessa freccia dei nostri filtri */
+html:not(.legacy-ui) select.input {
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23636369'%3E%3Cpath d='M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1rem;
+}
+}
 
 /* ─── Microinterazioni ─────────────────────────────────────────────────────────
    Brevi (< 200 ms), solo dove c'è un mouse (hover) e mai se l'utente ha chiesto

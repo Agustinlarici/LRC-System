@@ -203,8 +203,11 @@ export const ImportExcelButton = forwardRef<ImportExcelHandle, Props>(function I
 
   const hasIssue = result && (result.errors > 0 || result.skipped > 0 || !!result.warnings);
 
+  const idle = hideButton && !running && !result;
+
   return (
-    <div className="inline-flex flex-col items-start gap-1.5">
+    // Senza bottone e senza messaggi non deve occupare spazio (l'attributo `hidden` lo esclude anche da space-y-*)
+    <div hidden={idle} className={idle ? 'hidden' : 'inline-flex flex-col items-start gap-1.5'}>
       <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
       {!hideButton && <div className="flex items-center gap-2">
         <button

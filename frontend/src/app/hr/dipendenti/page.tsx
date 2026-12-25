@@ -316,11 +316,11 @@ export default function DipendentiPage() {
   });
 
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
-  const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, fGruppo.length, fMese, fGiorno,
+  const extraCount = [fSesso.length, fNazionalita.length, fTipoNaz.length, fMansione.length, fLivello.length, fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, fGruppo.length, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
   // Quanti filtri sono attivi (ogni campo/menu conta uno). Il «normale» è solo Stato = attivo: non conta.
-  const nFiltri = [fNominativo, fMatricola, fMansione.length, fResp.length, fManager.length, fSesso.length, fCategoria.length,
-    fNazionalita.length, fTipoNaz.length, fLivello.length, fTipoContratto.length, funzioneFilter.length, repartoFilter.length, plantFilter.length,
+  const nFiltri = [fNominativo, fMatricola, fResp.length, fManager.length, fCategoria.length,
+    fTipoContratto.length, funzioneFilter.length, repartoFilter.length, plantFilter.length,
     societaFilter.length, tagFilter.length, inProvaFilter, avvisoFilter, !(statoFilter.length === 1 && statoFilter[0] === 'attivo')]
     .filter(Boolean).length + extraCount;
   const hasFilters = nFiltri > 0;
@@ -1068,19 +1068,14 @@ export default function DipendentiPage() {
         </div>
         {showFilters && (
         <>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 px-4 py-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-3 px-4 py-3">
           <input value={fNominativo} onChange={e => setFNominativo(e.target.value)} placeholder="Nome e cognome" className={`input text-sm min-w-0 ${fNominativo ? '!border-accent ring-2 ring-accent/40' : ''}`} />
           <input value={fMatricola} onChange={e => setFMatricola(e.target.value)} placeholder="Matricola" className={`input text-sm min-w-0 ${fMatricola ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-          <MultiSelectDropdown options={['M', 'F'].filter(v => sessoDisponibili.has(v) || fSesso.includes(v)).map(v => ({ value: v, label: v }))} selected={fSesso} onChange={setFSesso} allLabel="Sesso" className={`w-full min-w-0 ${hl(fSesso)}`} />
           <MultiSelectDropdown options={categorie.map(v => ({ value: v, label: v }))} selected={fCategoria} onChange={setFCategoria} allLabel="Categoria" className={`w-full min-w-0 ${hl(fCategoria)}`} />
           <MultiSelectDropdown options={companiesShown.map(c => ({ value: String(c.id), label: c.name }))} selected={societaFilter} onChange={setSocietaFilter} allLabel="Società contratto" className={`w-full min-w-0 ${hl(societaFilter)}`} />
-          <MultiSelectDropdown options={nazionalita.map(v => ({ value: v, label: v.toUpperCase() }))} selected={fNazionalita} onChange={setFNazionalita} allLabel="Nazionalità" className={`w-full min-w-0 ${hl(fNazionalita)}`} />
-          <MultiSelectDropdown options={['ITALIANO', 'UE', 'EXTRA UE'].map(v => ({ value: v, label: tipoNazLabel(v) }))} selected={fTipoNaz} onChange={setFTipoNaz} allLabel="Extra UE / Italia" className={`w-full min-w-0 ${hl(fTipoNaz)}`} />
           <MultiSelectDropdown options={funzioni.map(v => ({ value: v, label: v }))} selected={funzioneFilter} onChange={setFunzioneFilter} allLabel="Funzione" className={`w-full min-w-0 ${hl(funzioneFilter)}`} />
           <MultiSelectDropdown options={departmentsShown.map(d => ({ value: String(d.id), label: d.name }))} selected={repartoFilter} onChange={setRepartoFilter} allLabel="Reparto" className={`w-full min-w-0 ${hl(repartoFilter)}`} />
           <MultiSelectDropdown options={plantsShown.map(p => ({ value: String(p.id), label: p.name }))} selected={plantFilter} onChange={setPlantFilter} allLabel="Plant" className={`w-full min-w-0 ${hl(plantFilter)}`} />
-          <MultiSelectDropdown options={mansioni.map(v => ({ value: v, label: v }))} selected={fMansione} onChange={setFMansione} allLabel="Mansione" className={`w-full min-w-0 ${hl(fMansione)}`} />
-          <MultiSelectDropdown options={livelli.map(v => ({ value: v, label: v }))} selected={fLivello} onChange={setFLivello} allLabel="Livello" className={`w-full min-w-0 ${hl(fLivello)}`} />
           <MultiSelectDropdown options={manager.map(v => ({ value: v, label: v }))} selected={fManager} onChange={setFManager} allLabel="Manager" className={`w-full min-w-0 ${hl(fManager)}`} />
           <MultiSelectDropdown options={responsabili.map(v => ({ value: v, label: v }))} selected={fResp} onChange={setFResp} allLabel="Responsabile" className={`w-full min-w-0 ${hl(fResp)}`} />
           <MultiSelectDropdown options={tipiContratto.map(v => ({ value: v, label: v }))} selected={fTipoContratto} onChange={setFTipoContratto} allLabel="Tipo contratto" className={`w-full min-w-0 ${hl(fTipoContratto)}`} />
@@ -1098,6 +1093,11 @@ export default function DipendentiPage() {
           <MultiSelectDropdown options={statiShown} selected={statoFilter} onChange={setStatoFilter} allLabel="Stato" className={`w-full min-w-0 ${hl(statoFilter)}`} />
           {showExtraFilters && (
             <>
+              <MultiSelectDropdown options={['M', 'F'].filter(v => sessoDisponibili.has(v) || fSesso.includes(v)).map(v => ({ value: v, label: v }))} selected={fSesso} onChange={setFSesso} allLabel="Sesso" className={`w-full min-w-0 ${hl(fSesso)}`} />
+              <MultiSelectDropdown options={nazionalita.map(v => ({ value: v, label: v.toUpperCase() }))} selected={fNazionalita} onChange={setFNazionalita} allLabel="Nazionalità" className={`w-full min-w-0 ${hl(fNazionalita)}`} />
+              <MultiSelectDropdown options={['ITALIANO', 'UE', 'EXTRA UE'].map(v => ({ value: v, label: tipoNazLabel(v) }))} selected={fTipoNaz} onChange={setFTipoNaz} allLabel="Extra UE / Italia" className={`w-full min-w-0 ${hl(fTipoNaz)}`} />
+              <MultiSelectDropdown options={mansioni.map(v => ({ value: v, label: v }))} selected={fMansione} onChange={setFMansione} allLabel="Mansione" className={`w-full min-w-0 ${hl(fMansione)}`} />
+              <MultiSelectDropdown options={livelli.map(v => ({ value: v, label: v }))} selected={fLivello} onChange={setFLivello} allLabel="Livello" className={`w-full min-w-0 ${hl(fLivello)}`} />
               <input value={fEmail} onChange={e => setFEmail(e.target.value)} placeholder="Email" className={`input text-sm min-w-0 ${fEmail ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <input value={fIndirizzo} onChange={e => setFIndirizzo(e.target.value)} placeholder="Indirizzo" className={`input text-sm min-w-0 ${fIndirizzo ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <input value={fCitta} onChange={e => setFCitta(e.target.value)} placeholder="Città" className={`input text-sm min-w-0 ${fCitta ? '!border-accent ring-2 ring-accent/40' : ''}`} />

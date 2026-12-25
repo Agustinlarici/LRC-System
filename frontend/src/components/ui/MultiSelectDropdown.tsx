@@ -81,24 +81,24 @@ export function MultiSelectDropdown({ options, selected, onChange, allLabel = 'T
       <button
         ref={buttonRef}
         type="button" onClick={() => (open ? closeMenu() : openMenu())}
-        className={`input text-sm text-left flex items-center justify-between gap-2 w-full ${isAll ? 'text-gray-400' : ''}`}
+        className={`input text-sm text-left flex items-center justify-between gap-2 w-full ${isAll ? 'text-muted' : ''}`}
       >
         <span className="truncate">{summary}</span>
-        <span className="text-gray-400 text-xs shrink-0">▾</span>
+        <span className="text-muted text-xs shrink-0">▾</span>
       </button>
       {open && pos && createPortal(
         <>
           <div className="fixed inset-0 z-[60]" onClick={closeMenu} />
           <div
             style={{ top: pos.top, left: pos.left, minWidth: pos.width }}
-            className="fixed z-[70] bg-white border border-gray-200 rounded-lg shadow-lg py-1 w-56 max-h-64 overflow-y-auto text-sm"
+            className="fixed z-[70] bg-white border border-line rounded-ctl shadow-float py-1 w-56 max-h-64 overflow-y-auto text-sm"
           >
-            <label className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-50 cursor-pointer font-medium border-b border-gray-100 mb-1">
+            <label className="flex items-center gap-2 px-3 py-1.5 hover:bg-stone-50 cursor-pointer font-medium border-b border-line mb-1">
               <input type="checkbox" checked={isAll} onChange={toggleAll} />
               {allLabel}
             </label>
             {options.map(o => (
-              <label key={o.value} className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-50 cursor-pointer">
+              <label key={o.value} className="flex items-center gap-2 px-3 py-1.5 hover:bg-stone-50 cursor-pointer">
                 <input type="checkbox" checked={isAll || selected.includes(o.value)} onChange={() => toggle(o.value)} />
                 <span className="truncate">{o.label}</span>
               </label>
