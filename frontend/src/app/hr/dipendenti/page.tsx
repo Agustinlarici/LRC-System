@@ -316,12 +316,12 @@ export default function DipendentiPage() {
   });
 
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
-  const extraCount = [fSesso.length, fNazionalita.length, fTipoNaz.length, fMansione.length, fLivello.length, fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, fGruppo.length, fMese, fGiorno,
+  const extraCount = [fSesso.length, fNazionalita.length, fTipoNaz.length, fMansione.length, fLivello.length, fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, avvisoFilter, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
   // Quanti filtri sono attivi (ogni campo/menu conta uno). Il «normale» è solo Stato = attivo: non conta.
   const nFiltri = [fNominativo, fMatricola, fResp.length, fManager.length, fCategoria.length,
     fTipoContratto.length, funzioneFilter.length, repartoFilter.length, plantFilter.length,
-    societaFilter.length, tagFilter.length, inProvaFilter, avvisoFilter, !(statoFilter.length === 1 && statoFilter[0] === 'attivo')]
+    societaFilter.length, tagFilter.length, inProvaFilter, fGruppo.length, !(statoFilter.length === 1 && statoFilter[0] === 'attivo')]
     .filter(Boolean).length + extraCount;
   const hasFilters = nFiltri > 0;
   function resetFilters() {
@@ -1085,11 +1085,7 @@ export default function DipendentiPage() {
             {(provaSi || inProvaFilter === 'si') && <option value="si" className="text-ink-900">Sì</option>}
             {(provaNo || inProvaFilter === 'no') && <option value="no" className="text-ink-900">No</option>}
           </select>
-          <select value={avvisoFilter} onChange={e => setAvvisoFilter(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${avvisoFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Errori import</option>
-            {(avvisoSi || avvisoFilter === 'si') && <option value="si" className="text-ink-900">Con errori</option>}
-            {(avvisoNo || avvisoFilter === 'no') && <option value="no" className="text-ink-900">Senza errori</option>}
-          </select>
+          <MultiSelectDropdown options={gruppiOrari.map(v => ({ value: v, label: v }))} selected={fGruppo} onChange={setFGruppo} allLabel="Gruppo orario" className={`w-full min-w-0 ${hl(fGruppo)}`} />
           <MultiSelectDropdown options={statiShown} selected={statoFilter} onChange={setStatoFilter} allLabel="Stato" className={`w-full min-w-0 ${hl(statoFilter)}`} />
           {showExtraFilters && (
             <>
@@ -1103,7 +1099,11 @@ export default function DipendentiPage() {
               <input value={fCitta} onChange={e => setFCitta(e.target.value)} placeholder="Città" className={`input text-sm min-w-0 ${fCitta ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <MultiSelectDropdown options={province.map(v => ({ value: v, label: v }))} selected={fProv} onChange={setFProv} allLabel="Provincia" className={`w-full min-w-0 ${hl(fProv)}`} />
               <input value={fCap} onChange={e => setFCap(e.target.value)} placeholder="CAP" className={`input text-sm min-w-0 ${fCap ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-              <MultiSelectDropdown options={gruppiOrari.map(v => ({ value: v, label: v }))} selected={fGruppo} onChange={setFGruppo} allLabel="Gruppo orario" className={`w-full min-w-0 ${hl(fGruppo)}`} />
+              <select value={avvisoFilter} onChange={e => setAvvisoFilter(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${avvisoFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
+                <option value="">Errori import</option>
+                {(avvisoSi || avvisoFilter === 'si') && <option value="si" className="text-ink-900">Con errori</option>}
+                {(avvisoNo || avvisoFilter === 'no') && <option value="no" className="text-ink-900">Senza errori</option>}
+              </select>
               <select value={fOstiSync} onChange={e => setFOstiSync(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${fOstiSync ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
                 <option value="">Sincronizzato con Osti</option>
                 <option value="si" className="text-ink-900">Sincronizzati con Osti</option>
