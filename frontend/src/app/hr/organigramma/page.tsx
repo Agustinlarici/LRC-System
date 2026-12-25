@@ -8,6 +8,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Segmented } from '@/components/ui/Segmented';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -132,7 +134,7 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
   if (node.grid) {
     return (
       <li>
-        <div className="org-node inline-grid bg-stone-200 border-2 border-line rounded-md shadow-sm overflow-hidden gap-px" style={{ gridTemplateColumns: `repeat(${Math.min(GRID_COLS, node.people.length)}, 78px)` }}>
+        <div className="org-node inline-grid bg-stone-200 border-2 border-line rounded-md shadow-sm overflow-hidden gap-px" style={{ gridTemplateColumns: `repeat(${Math.min(GRID_COLS, node.people.length)}, 88px)` }}>
           {node.people.map(p => {
             const isMatch = matches.has(p.id);
             const isSelected = selectedId === p.id;
@@ -143,12 +145,12 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
                 title={p.mansione ?? undefined}
                 className={`flex flex-col items-center gap-0.5 px-1 py-1.5 cursor-pointer bg-white hover:bg-stone-50 ${isSelected ? 'ring-2 ring-inset ring-accent/40' : ''}`}
               >
-                <EmployeeAvatar id={p.id} nome={p.nome} cognome={p.cognome} photoVersion={p.photo_version} className="w-7 h-7 text-[10px]" background={colorFor(p)} outline={isSelected ? '2px solid #3b82f6' : isMatch ? '2px solid #F2C879' : undefined} />
+                <EmployeeAvatar id={p.id} nome={p.nome} cognome={p.cognome} photoVersion={p.photo_version} className="w-7 h-7 text-xs" background={colorFor(p)} outline={isSelected ? '2px solid rgb(var(--accent))' : isMatch ? '2px solid #F2C879' : undefined} />
                 <div className="text-center leading-tight w-full">
-                  <p className={`text-[11px] font-medium break-words ${isMatch ? 'text-warning' : 'text-ink-800'}`}>{p.cognome}</p>
-                  <p className="text-[10px] text-muted break-words">{p.nome}</p>
+                  <p className={`text-xs font-medium break-words ${isMatch ? 'text-warning' : 'text-ink-800'}`}>{p.cognome}</p>
+                  <p className="text-xs text-muted break-words">{p.nome}</p>
                 </div>
-                {p.stato !== 'attivo' && <span className="text-[10px] text-warning font-medium">{p.stato}</span>}
+                {p.stato !== 'attivo' && <span className="text-xs text-warning font-medium">{p.stato}</span>}
               </div>
             );
           })}
@@ -160,8 +162,8 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
   if (node.mansione !== undefined) {
     return (
       <li>
-        <div className="org-node inline-flex flex-col bg-white border-2 border-line rounded-md shadow-sm w-[130px] text-left">
-          <p className="text-[10px] font-semibold text-muted uppercase tracking-wide px-2 py-1 border-b border-line bg-stone-50 rounded-t break-words">
+        <div className="org-node inline-flex flex-col bg-white border-2 border-line rounded-md shadow-sm w-[150px] text-left">
+          <p className="text-xs font-semibold text-muted uppercase tracking-wide px-2 py-1 border-b border-line bg-stone-50 rounded-t break-words">
             {node.mansione} <span className="text-muted font-normal">({node.people.length})</span>
           </p>
           <div className="py-1">
@@ -173,8 +175,8 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
                   onClick={() => onSelect(p.id)}
                   className={`flex items-center gap-1.5 px-2 py-0.5 cursor-pointer hover:bg-stone-50 ${isSelected ? 'bg-accent-soft' : ''}`}
                 >
-                  <EmployeeAvatar id={p.id} nome={p.nome} cognome={p.cognome} photoVersion={p.photo_version} className="w-5 h-5 text-[8px]" background={colorFor(p)} />
-                  <span className={`text-[11px] leading-tight break-words ${matches.has(p.id) ? 'text-warning font-medium' : 'text-ink-800'}`}>
+                  <EmployeeAvatar id={p.id} nome={p.nome} cognome={p.cognome} photoVersion={p.photo_version} className="w-5 h-5 text-xs" background={colorFor(p)} />
+                  <span className={`text-xs leading-tight break-words ${matches.has(p.id) ? 'text-warning font-medium' : 'text-ink-800'}`}>
                     {p.cognome} {p.nome}
                   </span>
                 </div>
@@ -197,7 +199,7 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
         <div
           title={node.people.map(p => p.mansione).filter(Boolean).join(' · ') || undefined}
           className={`org-node inline-flex bg-white border-2 border-line rounded-md shadow-sm transition-all hover:shadow-md
-            ${isCluster ? '' : 'flex-col items-center px-1 py-1.5 w-[78px] gap-0.5'}`}
+            ${isCluster ? '' : 'flex-col items-center px-1 py-1.5 w-[88px] gap-0.5'}`}
         >
           {node.people.map((p, i) => {
             const isMatch = matches.has(p.id);
@@ -207,15 +209,15 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
                 key={p.id}
                 onClick={() => onSelect(p.id)}
                 className={`flex flex-col items-center gap-0.5 cursor-pointer rounded
-                  ${isCluster ? `px-1 py-1.5 w-[78px] ${i > 0 ? 'border-l border-line' : ''}` : ''}
+                  ${isCluster ? `px-1 py-1.5 w-[88px] ${i > 0 ? 'border-l border-line' : ''}` : ''}
                   ${isSelected ? 'ring-2 ring-accent/40' : ''}`}
               >
-                <EmployeeAvatar id={p.id} nome={p.nome} cognome={p.cognome} photoVersion={p.photo_version} className="w-7 h-7 text-[10px]" background={colorFor(p)} outline={isSelected ? '2px solid #3b82f6' : isMatch ? '2px solid #F2C879' : undefined} />
+                <EmployeeAvatar id={p.id} nome={p.nome} cognome={p.cognome} photoVersion={p.photo_version} className="w-7 h-7 text-xs" background={colorFor(p)} outline={isSelected ? '2px solid rgb(var(--accent))' : isMatch ? '2px solid #F2C879' : undefined} />
                 <div className="text-center leading-tight w-full">
-                  <p className={`text-[11px] font-medium break-words ${isMatch ? 'text-warning' : 'text-ink-800'}`}>{p.cognome}</p>
-                  <p className="text-[10px] text-muted break-words">{p.nome}</p>
+                  <p className={`text-xs font-medium break-words ${isMatch ? 'text-warning' : 'text-ink-800'}`}>{p.cognome}</p>
+                  <p className="text-xs text-muted break-words">{p.nome}</p>
                 </div>
-                {p.stato !== 'attivo' && <span className="text-[10px] text-warning font-medium">{p.stato}</span>}
+                {p.stato !== 'attivo' && <span className="text-xs text-warning font-medium">{p.stato}</span>}
               </div>
             );
           })}
@@ -225,7 +227,7 @@ function OrgCard({ node, colorFor, expanded, toggle, matches, selectedId, onSele
           <button
             onClick={(e) => { e.stopPropagation(); toggle(nodeId); }}
             title={isOpen ? 'Comprimi' : `Espandi (${childrenCount})`}
-            className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 z-20 w-6 h-6 rounded-full bg-white border border-stone-300 text-[11px] font-medium cursor-pointer
+            className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 z-20 w-6 h-6 rounded-full bg-white border border-stone-300 text-xs font-medium cursor-pointer
               flex items-center justify-center text-muted hover:border-accent hover:text-accent-ink shadow-sm transition-colors"
           >
             {isOpen ? '−' : childrenCount}
@@ -249,10 +251,10 @@ function PersonButton({ person, color, onSelect, prefix }: { person: HrOrgNode; 
   return (
     <button onClick={() => onSelect(person.id)} className="btn-secondary text-xs flex items-center gap-2 w-full text-left">
       {prefix && <span className="text-stone-300">{prefix}</span>}
-      <EmployeeAvatar id={person.id} nome={person.nome} cognome={person.cognome} photoVersion={person.photo_version} className="w-7 h-7 text-[10px]" background={color} />
+      <EmployeeAvatar id={person.id} nome={person.nome} cognome={person.cognome} photoVersion={person.photo_version} className="w-7 h-7 text-xs" background={color} />
       <span className="min-w-0">
         <span className="block text-ink-800">{person.cognome} {person.nome}</span>
-        {person.mansione && <span className="block text-[11px] text-muted">{person.mansione}</span>}
+        {person.mansione && <span className="block text-xs text-muted">{person.mansione}</span>}
       </span>
     </button>
   );
@@ -419,17 +421,16 @@ export default function OrganigrammaPage() {
     <div className="space-y-4">
       <style>{`@media print { @page { size: landscape; margin: 8mm; } }`}</style>
       {photoZoom && selected?.photo_version && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 cursor-zoom-out d-print-none" onClick={() => setPhotoZoom(false)}>
-          <button type="button" onClick={() => setPhotoZoom(false)} aria-label="Chiudi"
-            className="absolute top-4 right-4 text-white/80 hover:text-white text-3xl leading-none w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10">×</button>
+        <Modal onClose={() => setPhotoZoom(false)} z="z-50 d-print-none !bg-ink-950/80 cursor-zoom-out" className="relative !w-auto cursor-default">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`${BACKEND}/api/hr/employees/${selected.id}/photo?v=${selected.photo_version}`}
             alt={`${selected.cognome} ${selected.nome}`}
-            className="max-w-full max-h-full rounded-ctl shadow-2xl object-contain"
-            onClick={e => e.stopPropagation()}
+            className="max-w-full max-h-[90vh] rounded-ctl shadow-float object-contain"
           />
-        </div>
+          <button type="button" onClick={() => setPhotoZoom(false)} aria-label="Chiudi"
+            className="absolute top-2 right-2 text-white text-3xl leading-none w-10 h-10 flex items-center justify-center rounded-full bg-ink-950/60 hover:bg-ink-950">×</button>
+        </Modal>
       )}
       <PageHeader
         back={{ label: 'Risorse Umane', href: '/hr' }}
@@ -441,34 +442,40 @@ export default function OrganigrammaPage() {
         </>}
       />
 
-      <div className="card !p-3 flex items-center gap-2 flex-wrap d-print-none">
-        <input type="text" placeholder="Cerca una persona…" value={search} onChange={e => setSearch(e.target.value)} className="input text-sm w-64 h-9 py-0" />
-        <select value={funzioneFilter} onChange={e => setFunzioneFilter(e.target.value)} className="input text-sm w-auto min-w-[11rem] h-9 py-0">
-          <option value="">Tutte le funzioni</option>
-          {funzioni.map(f => <option key={f} value={f}>{f}</option>)}
-        </select>
-        <button onClick={() => setLevel(99)} className="btn-secondary text-xs h-9 py-0">Espandi tutto</button>
-        <button onClick={() => setLevel(1)} className="btn-secondary text-xs h-9 py-0">Comprimi tutto</button>
-        <div className="flex items-center gap-1">
-          <button onClick={() => setLevel(Math.max(1, shownLevel - 1))} disabled={shownLevel <= 1} title="Comprimi un livello" className="btn-secondary text-xs h-9 py-0 disabled:opacity-40">− Livello</button>
-          <span className="text-xs text-muted tabular-nums px-1">{shownLevel} / {maxLevel}</span>
-          <button onClick={() => setLevel(Math.min(maxLevel, shownLevel + 1))} disabled={shownLevel >= maxLevel} title="Espandi un livello in più" className="btn-secondary text-xs h-9 py-0 disabled:opacity-40">+ Livello</button>
-        </div>
-
-        {funzioni.length > 0 && (
-          <div className="flex items-center gap-3 flex-wrap ml-auto text-[11px] text-muted">
-            {funzioni.map(f => (
-              <span key={f} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: deptColorMap.get(f) }} />
-                {f}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
       <div>
-        <div className="card overflow-x-auto overflow-y-hidden py-6 org-print-area">
+        <div className="card !p-0 overflow-x-auto overflow-y-hidden org-print-area">
+          {/* sticky: filtri e comandi restano fermi quando l'albero scorre in orizzontale */}
+          <div className="sticky left-0 border-b border-line d-print-none">
+            <FilterBar active={[search.trim(), funzioneFilter].filter(Boolean).length} onReset={() => { setSearch(''); setFunzioneFilter(''); }}>
+              <input type="search" placeholder="Cerca una persona…" aria-label="Cerca una persona" value={search} onChange={e => setSearch(e.target.value)} className="input text-sm" />
+              <select aria-label="Funzione aziendale" value={funzioneFilter} onChange={e => setFunzioneFilter(e.target.value)} className="input text-sm">
+                <option value="">Tutte le funzioni</option>
+                {funzioni.map(f => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </FilterBar>
+            <div className="flex items-center gap-2 flex-wrap px-4 pb-3">
+              <button onClick={() => setLevel(99)} className="btn-secondary text-xs h-9 py-0">Espandi tutto</button>
+              <button onClick={() => setLevel(1)} className="btn-secondary text-xs h-9 py-0">Comprimi tutto</button>
+              <div className="flex items-center gap-1">
+                <button onClick={() => setLevel(Math.max(1, shownLevel - 1))} disabled={shownLevel <= 1} title="Comprimi un livello" className="btn-secondary text-xs h-9 py-0 disabled:opacity-40">− Livello</button>
+                <span className="text-xs text-muted tabular-nums px-1">{shownLevel} / {maxLevel}</span>
+                <button onClick={() => setLevel(Math.min(maxLevel, shownLevel + 1))} disabled={shownLevel >= maxLevel} title="Espandi un livello in più" className="btn-secondary text-xs h-9 py-0 disabled:opacity-40">+ Livello</button>
+              </div>
+
+              {funzioni.length > 0 && (
+                <div className="flex items-center gap-3 flex-wrap ml-auto text-xs text-muted">
+                  {funzioni.map(f => (
+                    <span key={f} className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: deptColorMap.get(f) }} />
+                      {f}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="h-6 d-print-none" />
           {loading ? (
             <SkeletonTable rows={8} cols={6} />
           ) : tree.length === 0 ? (
@@ -481,6 +488,7 @@ export default function OrganigrammaPage() {
               ))}
             </ul>
           )}
+          <div className="h-6 d-print-none" />
         </div>
 
         {selected && (
@@ -506,7 +514,7 @@ export default function OrganigrammaPage() {
 
               {coCapi.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-medium text-muted uppercase tracking-wide mb-1.5">Co-responsabile</p>
+                  <p className="text-xs font-medium text-muted uppercase tracking-wide mb-1.5">Co-responsabile</p>
                   <div className="space-y-1">
                     {coCapi.map(s => <PersonButton key={s.id} person={s} color={colorFor(s)} onSelect={setSelectedId} />)}
                   </div>
@@ -515,7 +523,7 @@ export default function OrganigrammaPage() {
 
               {superiors.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-medium text-muted uppercase tracking-wide mb-1.5">Catena superiori</p>
+                  <p className="text-xs font-medium text-muted uppercase tracking-wide mb-1.5">Catena superiori</p>
                   <div className="space-y-1">
                     {superiors.map(s => <PersonButton key={s.id} person={s} color={colorFor(s)} onSelect={setSelectedId} prefix="↑" />)}
                   </div>
@@ -524,7 +532,7 @@ export default function OrganigrammaPage() {
 
               {colleagues.length > 0 && (
                 <div>
-                  <p className="text-[11px] font-medium text-muted uppercase tracking-wide mb-1.5">
+                  <p className="text-xs font-medium text-muted uppercase tracking-wide mb-1.5">
                     Colleghi ({colleagues.length})
                   </p>
                   <div className="space-y-1">
@@ -534,7 +542,7 @@ export default function OrganigrammaPage() {
               )}
 
               <div>
-                <p className="text-[11px] font-medium text-muted uppercase tracking-wide mb-1.5">
+                <p className="text-xs font-medium text-muted uppercase tracking-wide mb-1.5">
                   Team diretto ({directReports.length})
                 </p>
                 {directReports.length === 0 ? (

@@ -17,6 +17,7 @@ import { ColumnHeader, type SortDir } from './ColumnHeader';
 import { ImportCapiModal, GestisciCapiModal, type Capo } from './CapiModals';
 import { StatTile } from '@/components/ui/StatTile';
 import { ActionMenu } from '@/components/ui/ActionMenu';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -44,7 +45,7 @@ const fmtData = (iso: string) => iso.split('-').reverse().join('/');
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Casella arrotondata, un po' più grande del default; il segno di spunta è un SVG sul fondo
-const CHECK = "h-5 w-5 cursor-pointer appearance-none rounded-lg border-2 border-stone-400 bg-white bg-center bg-no-repeat transition-colors checked:border-ink-900 checked:bg-ink-900 checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M3.5 8.5l3 3 6-7%22/></svg>')] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const CHECK = "h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-stone-400 bg-white bg-center bg-no-repeat transition-colors checked:border-ink-900 checked:bg-ink-900 checked:bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><path d=%22M3.5 8.5l3 3 6-7%22/></svg>')] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 const LETTER_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL'];
 
@@ -423,6 +424,70 @@ export function VestiarioView({ tab }: { tab: Tab }) {
   const scegliStato = (v: StatoConsegna) => { setStatoSel(v); setSoloSenzaTaglie(false); };
   const cell = (n: number) => (n > 0 ? n : <span className="text-stone-300">·</span>);
 
+  // Barra dei filtri: sta dentro la card della tabella (o da sola sopra le card del riepilogo)
+  const filtri = (
+    <div className="border-b border-line">
+      <FilterBar>
+        <input type="search" className="input" value={cerca} onChange={e => setCerca(e.target.value)} placeholder="Nome o cognome" aria-label="Nome o cognome" />
+        <div role="group" aria-label="Funzione">
+          <MultiSelectDropdown className="w-full" options={funzioneOptions} selected={funzioneSel} onChange={setFunzioneSel} allLabel="Tutte le funzioni" />
+        </div>
+        {tab === 'persone' && (
+          <select className="input" aria-label="Ordina per" value={ordine} onChange={e => { setOrdine(e.target.value as OrdinePersone); setColSort(null); }}>
+            <option value="nome">Ordina: cognome</option>
+            <option value="funzione">Ordina: funzione</option>
+            <option value="vecchie">Consegna più vecchia</option>
+            <option value="recenti">Consegna più recente</option>
+          </select>
+        )}
+        {tab === 'riepilogo' && (
+          <select className="input" aria-label="Dividi per" value={dividi} onChange={e => setDividi(e.target.value as Dividi)}>
+            <option value="">Solo totali</option>
+            <option value="funzione">Dividi per funzione</option>
+            <option value="responsabile">Dividi per responsabile</option>
+          </select>
+        )}
+        <button type="button" onClick={() => setPiuFiltri(v => !v)} aria-expanded={piuFiltri} className="btn-secondary text-sm">
+          Più filtri{nNascosti > 0 && <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent-ink">{nNascosti}</span>}
+        </button>
+        {piuFiltri && (<>
+          <div role="group" aria-label="Responsabile">
+            <MultiSelectDropdown className="w-full" options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
+          </div>
+          <div role="group" aria-label="Manager">
+            <MultiSelectDropdown className="w-full" options={managerOptions} selected={managerSel} onChange={setManagerSel} allLabel="Tutti i manager" />
+          </div>
+          <div role="group" aria-label="Plant">
+            <MultiSelectDropdown className="w-full" options={plantOptions} selected={plantSel} onChange={setPlantSel} allLabel="Tutti i plant" />
+          </div>
+          <div role="group" aria-label="Società contratto">
+            <MultiSelectDropdown className="w-full" options={societaOptions} selected={societaSel} onChange={setSocietaSel} allLabel="Tutte le società" />
+          </div>
+          <div role="group" aria-label="Tipo contratto">
+            <MultiSelectDropdown className="w-full" options={contrattoOptions} selected={contrattoSel} onChange={setContrattoSel} allLabel="Tutti i tipi" />
+          </div>
+          <div role="group" aria-label="Sesso">
+            <MultiSelectDropdown className="w-full" options={[{ value: 'M', label: 'M' }, { value: 'F', label: 'F' }]} selected={sessoSel} onChange={setSessoSel} allLabel="Tutti i sessi" />
+          </div>
+          <input type="number" min={0} className="input" value={minGiorni} onChange={e => setMinGiorni(e.target.value)} placeholder="Consegnato da più di (giorni)" aria-label="Consegnato da più di (giorni)" />
+        </>)}
+      </FilterBar>
+      {(chips.length > 0 || statoSel || soloSenzaTaglie) && (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
+          {chips.map(c => (
+            <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-stone-100 py-0.5 pl-2.5 pr-1 text-xs text-stone-700">
+              {c.label}
+              <button type="button" onClick={c.clear} aria-label={`Togli filtro: ${c.label}`} className="rounded-full p-0.5 text-muted hover:bg-stone-200 hover:text-ink-900">
+                <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
+            </span>
+          ))}
+          <button type="button" onClick={azzeraTutto} className="text-xs text-accent-ink hover:underline">Azzera tutto</button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -435,87 +500,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
         </>}
       />
 
-      <div className="card space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-64">
-            <label className="label">Nome o cognome</label>
-            <input type="search" className="input" value={cerca} onChange={e => setCerca(e.target.value)} placeholder="es. rossi mario" />
-          </div>
-          <div className="w-56">
-            <label className="label">Funzione</label>
-            <MultiSelectDropdown options={funzioneOptions} selected={funzioneSel} onChange={setFunzioneSel} allLabel="Tutte le funzioni" />
-          </div>
-          <button type="button" onClick={() => setPiuFiltri(v => !v)} aria-expanded={piuFiltri} className="btn-secondary text-sm">
-            Più filtri{nNascosti > 0 && <span className="ml-1.5 rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent-ink">{nNascosti}</span>}
-          </button>
-          {tab === 'persone' && (
-            <div className="w-52 sm:ml-auto">
-              <label className="label">Ordina per</label>
-              <select className="input" value={ordine} onChange={e => { setOrdine(e.target.value as OrdinePersone); setColSort(null); }}>
-                <option value="nome">Cognome</option>
-                <option value="funzione">Funzione</option>
-                <option value="vecchie">Consegna più vecchia</option>
-                <option value="recenti">Consegna più recente</option>
-              </select>
-            </div>
-          )}
-          {tab === 'riepilogo' && (
-            <div className="w-48 sm:ml-auto">
-              <label className="label">Dividi per</label>
-              <select className="input" value={dividi} onChange={e => setDividi(e.target.value as Dividi)}>
-                <option value="">Nessuno (solo totali)</option>
-                <option value="funzione">Funzione</option>
-                <option value="responsabile">Responsabile</option>
-              </select>
-            </div>
-          )}
-        </div>
-        {piuFiltri && (
-          <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
-            <div className="w-56">
-              <label className="label">Responsabile</label>
-              <MultiSelectDropdown options={respOptions} selected={respSel} onChange={setRespSel} allLabel="Tutti i responsabili" />
-            </div>
-            <div className="w-56">
-              <label className="label">Manager</label>
-              <MultiSelectDropdown options={managerOptions} selected={managerSel} onChange={setManagerSel} allLabel="Tutti i manager" />
-            </div>
-            <div className="w-56">
-              <label className="label">Plant</label>
-              <MultiSelectDropdown options={plantOptions} selected={plantSel} onChange={setPlantSel} allLabel="Tutti i plant" />
-            </div>
-            <div className="w-56">
-              <label className="label">Società contratto</label>
-              <MultiSelectDropdown options={societaOptions} selected={societaSel} onChange={setSocietaSel} allLabel="Tutte le società" />
-            </div>
-            <div className="w-56">
-              <label className="label">Tipo contratto</label>
-              <MultiSelectDropdown options={contrattoOptions} selected={contrattoSel} onChange={setContrattoSel} allLabel="Tutti i tipi" />
-            </div>
-            <div className="w-40">
-              <label className="label">Sesso</label>
-              <MultiSelectDropdown options={[{ value: 'M', label: 'M' }, { value: 'F', label: 'F' }]} selected={sessoSel} onChange={setSessoSel} allLabel="Tutti" />
-            </div>
-            <div className="w-60">
-              <label className="label">Consegnato da più di (giorni)</label>
-              <input type="number" min={0} className="input" value={minGiorni} onChange={e => setMinGiorni(e.target.value)} placeholder="es. 365 = oltre un anno fa" />
-            </div>
-          </div>
-        )}
-        {(chips.length > 0 || statoSel || soloSenzaTaglie) && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-            {chips.map(c => (
-              <span key={c.key} className="inline-flex items-center gap-1 rounded-full bg-stone-100 py-0.5 pl-2.5 pr-1 text-xs text-stone-700">
-                {c.label}
-                <button type="button" onClick={c.clear} aria-label={`Togli filtro: ${c.label}`} className="rounded-full p-0.5 text-muted hover:bg-stone-200 hover:text-ink-900">
-                  <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
-              </span>
-            ))}
-            <button type="button" onClick={azzeraTutto} className="text-xs text-accent-ink hover:underline">Azzera tutto</button>
-          </div>
-        )}
-      </div>
+      {tab === 'riepilogo' && <div className="card !p-0">{filtri}</div>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tessere.map(t => (
@@ -525,184 +510,196 @@ export function VestiarioView({ tab }: { tab: Tab }) {
 
       <Tabs tabs={TABS} value={tab} onChange={t => router.push(TAB_HREF[t])} labels={{ riepilogo: 'Riepilogo', persone: 'Persone e consegne' }} />
 
-      {loading ? (
-        <SkeletonTable rows={6} cols={5} />
-      ) : rows.length === 0 ? (
-        <div className="card"><EmptyState title="Nessun dipendente" hint="Cambia i filtri per vedere altri risultati."
-          action={(chips.length > 0 || statoSel || soloSenzaTaglie) && <button type="button" className="btn-secondary" onClick={azzeraTutto}>Azzera tutto</button>} /></div>
-      ) : tab === 'riepilogo' ? (
-        capi.length === 0 && gilet.size === 0 ? (
-          <div className="card"><EmptyState title="Nessun capo" hint="Importa un Excel con le taglie per creare capi e colori."
-            action={<button type="button" className="btn-primary" onClick={() => setModal('import')}>Importa Excel</button>} /></div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
-            {nGilet > 0 && (
-              <div className="card !p-0">
-                <div className="flex items-baseline justify-between gap-3 px-4 py-3">
-                  <h2 className="font-semibold text-ink-900">Gilet</h2>
-                  <span className="whitespace-nowrap text-sm text-muted">{nGilet} da ordinare</span>
-                </div>
-                <p className="border-t border-line px-4 py-2 text-xs text-muted">Chi ha il gilet non conta negli altri capi.</p>
-              </div>
-            )}
-            {riepilogoCapi.map(k => (
-              <div key={k.id} className="card overflow-x-auto !p-0">
-                <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
-                  <h2 className="font-semibold text-ink-900">{k.nome}{k.colore && <span className="ml-2 font-normal text-muted">{k.colore}</span>}</h2>
-                  <span className="whitespace-nowrap text-sm text-muted">{k.totale} da ordinare</span>
-                </div>
-                {k.sizes.length === 0 ? (
-                  <EmptyState title="Nessuna taglia" />
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
-                        <th className="px-4 py-2 font-medium">Taglia</th>
-                        {groupCols.map(g => <th key={g} className="px-3 py-2 text-right font-medium">{g}</th>)}
-                        <th className="px-4 py-2 text-right font-medium">Totale</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {k.sizes.map(([taglia, v]) => (
-                        <tr key={taglia} className="border-b border-line last:border-0">
-                          <td className="px-4 py-2 font-medium text-ink-900">{taglia}</td>
-                          {groupCols.map(g => <td key={g} className="px-3 py-2 text-right tabular-nums">{cell(v.byGroup.get(g) ?? 0)}</td>)}
-                          <td className="px-4 py-2 text-right font-semibold tabular-nums text-ink-900">{v.tot}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            ))}
+      {tab === 'riepilogo' ? (
+        loading ? (
+          <SkeletonTable rows={6} cols={5} />
+        ) : rows.length === 0 ? (
+          <div className="card">
+            <EmptyState title="Nessun dipendente" hint="Cambia i filtri per vedere altri risultati."
+              action={(chips.length > 0 || statoSel || soloSenzaTaglie) && <button type="button" className="btn-secondary" onClick={azzeraTutto}>Azzera tutto</button>} />
           </div>
+        ) : (
+          capi.length === 0 && gilet.size === 0 ? (
+            <div className="card"><EmptyState title="Nessun capo" hint="Importa un Excel con le taglie per creare capi e colori."
+              action={<button type="button" className="btn-primary" onClick={() => setModal('import')}>Importa Excel</button>} /></div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+              {nGilet > 0 && (
+                <div className="card !p-0">
+                  <div className="flex items-baseline justify-between gap-3 px-4 py-3">
+                    <h2 className="font-semibold text-ink-900">Gilet</h2>
+                    <span className="whitespace-nowrap text-sm text-muted">{nGilet} da ordinare</span>
+                  </div>
+                  <p className="border-t border-line px-4 py-2 text-xs text-muted">Chi ha il gilet non conta negli altri capi.</p>
+                </div>
+              )}
+              {riepilogoCapi.map(k => (
+                <div key={k.id} className="card overflow-x-auto !p-0">
+                  <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
+                    <h2 className="font-semibold text-ink-900">{k.nome}{k.colore && <span className="ml-2 font-normal text-muted">{k.colore}</span>}</h2>
+                    <span className="whitespace-nowrap text-sm text-muted">{k.totale} da ordinare</span>
+                  </div>
+                  {k.sizes.length === 0 ? (
+                    <EmptyState title="Nessuna taglia" />
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                          <th className="px-4 py-2 font-medium">Taglia</th>
+                          {groupCols.map(g => <th key={g} className="px-3 py-2 text-right font-medium">{g}</th>)}
+                          <th className="px-4 py-2 text-right font-medium">Totale</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {k.sizes.map(([taglia, v]) => (
+                          <tr key={taglia} className="border-b border-line last:border-0">
+                            <td className="px-4 py-2 font-medium text-ink-900">{taglia}</td>
+                            {groupCols.map(g => <td key={g} className="px-3 py-2 text-right tabular-nums">{cell(v.byGroup.get(g) ?? 0)}</td>)}
+                            <td className="px-4 py-2 text-right font-semibold tabular-nums text-ink-900">{v.tot}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
         )
       ) : (
-        <div className="card overflow-x-auto !p-0">
-          {manage && (
-            <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
-              {selVisibili.length > 0 ? (
-                <>
-                  <span className="self-center text-sm font-medium text-ink-900">{selVisibili.length} {selVisibili.length === 1 ? 'selezionato' : 'selezionati'}</span>
-                  <div className="w-44">
-                    <label className="label">Data di consegna</label>
-                    <input type="date" className="input" value={dataSel} max={oggi()} onChange={e => setDataSel(e.target.value)} />
-                  </div>
-                  <button onClick={() => void azioneConsegna(false)} disabled={saving || !dataSel} className="btn-primary text-sm">
-                    Segna come consegnato
+        <div className="card !p-0">
+          {filtri}
+          {loading ? (
+            <SkeletonTable rows={6} cols={5} />
+          ) : rows.length === 0 ? (
+            <EmptyState title="Nessun dipendente" hint="Cambia i filtri per vedere altri risultati."
+              action={(chips.length > 0 || statoSel || soloSenzaTaglie) && <button type="button" className="btn-secondary" onClick={azzeraTutto}>Azzera tutto</button>} />
+          ) : (<>
+            {manage && (
+              <div className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3">
+                {selVisibili.length > 0 ? (
+                  <>
+                    <span className="self-center text-sm font-medium text-ink-900">{selVisibili.length} {selVisibili.length === 1 ? 'selezionato' : 'selezionati'}</span>
+                    <div className="w-44">
+                      <label className="label">Data di consegna</label>
+                      <input type="date" className="input" value={dataSel} max={oggi()} onChange={e => setDataSel(e.target.value)} />
+                    </div>
+                    <button onClick={() => void azioneConsegna(false)} disabled={saving || !dataSel} className="btn-primary text-sm">
+                      Segna come consegnato
+                    </button>
+                    <button onClick={() => void azioneConsegna(true)} disabled={saving} className="btn-secondary text-sm">
+                      Annulla consegna
+                    </button>
+                    <button onClick={() => setSel(new Set())} className="text-sm text-accent-ink hover:underline">Deseleziona</button>
+                  </>
+                ) : (
+                  <span className="self-center text-sm text-muted">Seleziona le persone per segnare o annullare una consegna.</span>
+                )}
+                {capi.length > 0 && (
+                  <button onClick={() => setModificaTaglie(v => !v)} className={`${modificaTaglie ? 'btn-primary' : 'btn-secondary'} text-sm sm:ml-auto`}>
+                    {modificaTaglie ? 'Fine modifica' : 'Modifica taglie e gilet'}
                   </button>
-                  <button onClick={() => void azioneConsegna(true)} disabled={saving} className="btn-secondary text-sm">
-                    Annulla consegna
-                  </button>
-                  <button onClick={() => setSel(new Set())} className="text-sm text-accent-ink hover:underline">Deseleziona</button>
-                </>
-              ) : (
-                <span className="self-center text-sm text-muted">Seleziona le persone per segnare o annullare una consegna.</span>
-              )}
-              {capi.length > 0 && (
-                <button onClick={() => setModificaTaglie(v => !v)} className={`${modificaTaglie ? 'btn-primary' : 'btn-secondary'} text-sm sm:ml-auto`}>
-                  {modificaTaglie ? 'Fine modifica' : 'Modifica taglie e gilet'}
+                )}
+                {errore && <span className="text-sm text-danger">{errore}</span>}
+              </div>
+            )}
+            {(colFiltrati || colSort) && (
+              <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm text-muted">
+                {colFiltrati && <span>Filtri di colonna attivi: {righePersone.length} di {rows.length} persone</span>}
+                <button type="button" className="text-accent-ink hover:underline" onClick={() => { setColFiltri({}); setColSort(null); }}>
+                  Azzera filtri e ordine delle colonne
                 </button>
-              )}
-              {errore && <span className="text-sm text-danger">{errore}</span>}
-            </div>
-          )}
-          {(colFiltrati || colSort) && (
-            <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm text-muted">
-              {colFiltrati && <span>Filtri di colonna attivi: {righePersone.length} di {rows.length} persone</span>}
-              <button type="button" className="text-accent-ink hover:underline" onClick={() => { setColFiltri({}); setColSort(null); }}>
-                Azzera filtri e ordine delle colonne
-              </button>
-            </div>
-          )}
-          {righePersone.length === 0 ? (
-            <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone."
-              action={<button type="button" className="btn-secondary" onClick={() => { azzeraTutto(); setColFiltri({}); setColSort(null); }}>Azzera i filtri</button>} />
-          ) : (
-            <div className="max-h-[70vh] overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-stone-50">
-                <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
-                  {manage && (
-                    <th className="w-14 p-0">
-                      <label className="flex cursor-pointer items-center justify-center px-4 py-3">
-                        <input type="checkbox" className={CHECK} checked={tuttiSel} onChange={toggleTutti} aria-label="Seleziona tutti" />
-                      </label>
-                    </th>
-                  )}
-                  <ColumnHeader label="Dipendente" className="!px-4" {...hd('nome')} />
-                  <ColumnHeader label="Funzione" {...hd('funzione', true)} />
-                  <ColumnHeader label="Responsabile" {...hd('resp', true)} />
-                  <ColumnHeader label="Gilet" {...hd('gilet', true)} />
-                  {capi.map(k => <ColumnHeader key={k.id} label={k.nome} sub={k.colore && <span className="block text-[10px] normal-case tracking-normal">{k.colore}</span>} {...hd(`capo:${k.id}`, true)} />)}
-                  <ColumnHeader label="Non consegnare" {...hd('escluso', true)} />
-                  <ColumnHeader label="Consegnato il" {...hd('consegna', true)} />
-                  <ColumnHeader label="Giorni" align="right" {...hd('giorni')} />
-                </tr>
-              </thead>
-              <tbody>
-                {righePersone.map(e => {
-                  const c = consegnaOf.get(e.id);
-                  const escl = esclusi.has(e.id);
-                  return (
-                    <tr key={e.id} className={`border-b border-line/60 last:border-0 ${escl ? 'bg-stone-400/60 text-stone-800 hover:bg-stone-400/70' : 'hover:bg-stone-50'}`}>
-                      {manage && (
-                        <td className="p-0">
-                          <label className="flex cursor-pointer items-center justify-center px-4 py-3">
-                            <input type="checkbox" className={CHECK} checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} aria-label={`Seleziona ${e.cognome} ${e.nome}`} />
-                          </label>
-                        </td>
-                      )}
-                      <td className="px-4 py-2.5">
-                        <Link href={`/hr/dipendenti/${e.id}`} className="font-medium text-ink-900 hover:text-accent-ink">{e.cognome} {e.nome}</Link>
-                      </td>
-                      <td className="px-3 py-2">{e.funzione_aziendale ?? '—'}</td>
-                      <td className="px-3 py-2">{respOf(e) === SENZA_RESP ? '—' : respOf(e)}</td>
-                      <td className="px-3 py-2">
-                        {manage && modificaTaglie ? (
-                          <select
-                            className="input !w-20 !px-2 !py-1 text-sm" value={gilet.has(e.id) ? 'si' : 'no'}
-                            aria-label={`Gilet di ${e.cognome} ${e.nome}`}
-                            onChange={ev => void salvaFlag('/api/hr/vestiario/gilet', 'gilet', e.id, ev.target.value === 'si')}
-                          >
-                            <option value="no">No</option>
-                            <option value="si">Sì</option>
-                          </select>
-                        ) : (gilet.has(e.id) ? 'SI' : <span className={escl ? 'text-stone-500' : 'text-stone-300'}>·</span>)}
-                      </td>
-                      {capi.map(k => {
-                        const taglia = tagliaOf.get(`${e.id}:${k.id}`) ?? '';
-                        return (
-                          <td key={k.id} className="px-3 py-2">
-                            {manage && modificaTaglie ? (
-                              <select
-                                className="input !w-20 !px-2 !py-1 text-sm" value={taglia}
-                                aria-label={`Taglia ${k.nome} ${k.colore} di ${e.cognome} ${e.nome}`}
-                                onChange={ev => void salvaTaglia(e.id, k.id, ev.target.value)}
-                              >
-                                <option value="">—</option>
-                                {LETTER_ORDER.map(t => <option key={t} value={t}>{t}</option>)}
-                              </select>
-                            ) : (taglia ? <span className="inline-flex min-w-8 justify-center rounded-ctl bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-ink-900">{taglia}</span> : <span className="text-stone-300">·</span>)}
+              </div>
+            )}
+            {righePersone.length === 0 ? (
+              <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone."
+                action={<button type="button" className="btn-secondary" onClick={() => { azzeraTutto(); setColFiltri({}); setColSort(null); }}>Azzera i filtri</button>} />
+            ) : (
+              <div className="max-h-[70vh] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 z-10 bg-stone-50">
+                  <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                    {manage && (
+                      <th className="w-14 p-0">
+                        <label className="flex cursor-pointer items-center justify-center px-4 py-3">
+                          <input type="checkbox" className={CHECK} checked={tuttiSel} onChange={toggleTutti} aria-label="Seleziona tutti" />
+                        </label>
+                      </th>
+                    )}
+                    <ColumnHeader label="Dipendente" className="!px-4" {...hd('nome')} />
+                    <ColumnHeader label="Funzione" {...hd('funzione', true)} />
+                    <ColumnHeader label="Responsabile" {...hd('resp', true)} />
+                    <ColumnHeader label="Gilet" {...hd('gilet', true)} />
+                    {capi.map(k => <ColumnHeader key={k.id} label={k.nome} sub={k.colore && <span className="block text-xs normal-case tracking-normal">{k.colore}</span>} {...hd(`capo:${k.id}`, true)} />)}
+                    <ColumnHeader label="Non consegnare" {...hd('escluso', true)} />
+                    <ColumnHeader label="Consegnato il" {...hd('consegna', true)} />
+                    <ColumnHeader label="Giorni" align="right" {...hd('giorni')} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {righePersone.map(e => {
+                    const c = consegnaOf.get(e.id);
+                    const escl = esclusi.has(e.id);
+                    return (
+                      <tr key={e.id} className={`border-b border-line/60 last:border-0 ${escl ? 'bg-stone-400/60 text-stone-800 hover:bg-stone-400/70' : 'hover:bg-stone-50'}`}>
+                        {manage && (
+                          <td className="p-0">
+                            <label className="flex cursor-pointer items-center justify-center px-4 py-3">
+                              <input type="checkbox" className={CHECK} checked={sel.has(e.id)} onChange={() => toggleSel(e.id)} aria-label={`Seleziona ${e.cognome} ${e.nome}`} />
+                            </label>
                           </td>
-                        );
-                      })}
-                      <td className="px-3 py-2">
-                        <input
-                          type="checkbox" className="h-5 w-5" checked={escl} disabled={!(manage && modificaTaglie)}
-                          aria-label={`Non consegnare a ${e.cognome} ${e.nome}`}
-                          onChange={ev => void salvaFlag('/api/hr/vestiario/esclusi', 'escluso', e.id, ev.target.checked)}
-                        />
-                      </td>
-                      <td className="px-3 py-2">{c ? <StatusBadge tone="success">{fmtData(c.consegnato_il)}</StatusBadge> : escl ? <StatusBadge tone="neutral">Non consegnare</StatusBadge> : <StatusBadge tone="warning">Da consegnare</StatusBadge>}</td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-ink-900">{c ? c.giorni : <span className="text-stone-300">·</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            </div>
-          )}
+                        )}
+                        <td className="px-4 py-2.5">
+                          <Link href={`/hr/dipendenti/${e.id}`} className="font-medium text-ink-900 hover:text-accent-ink">{e.cognome} {e.nome}</Link>
+                        </td>
+                        <td className="px-3 py-2">{e.funzione_aziendale ?? '—'}</td>
+                        <td className="px-3 py-2">{respOf(e) === SENZA_RESP ? '—' : respOf(e)}</td>
+                        <td className="px-3 py-2">
+                          {manage && modificaTaglie ? (
+                            <select
+                              className="input !w-20 !px-2 !py-1 text-sm" value={gilet.has(e.id) ? 'si' : 'no'}
+                              aria-label={`Gilet di ${e.cognome} ${e.nome}`}
+                              onChange={ev => void salvaFlag('/api/hr/vestiario/gilet', 'gilet', e.id, ev.target.value === 'si')}
+                            >
+                              <option value="no">No</option>
+                              <option value="si">Sì</option>
+                            </select>
+                          ) : (gilet.has(e.id) ? 'SI' : <span className={escl ? 'text-stone-500' : 'text-stone-300'}>·</span>)}
+                        </td>
+                        {capi.map(k => {
+                          const taglia = tagliaOf.get(`${e.id}:${k.id}`) ?? '';
+                          return (
+                            <td key={k.id} className="px-3 py-2">
+                              {manage && modificaTaglie ? (
+                                <select
+                                  className="input !w-20 !px-2 !py-1 text-sm" value={taglia}
+                                  aria-label={`Taglia ${k.nome} ${k.colore} di ${e.cognome} ${e.nome}`}
+                                  onChange={ev => void salvaTaglia(e.id, k.id, ev.target.value)}
+                                >
+                                  <option value="">—</option>
+                                  {LETTER_ORDER.map(t => <option key={t} value={t}>{t}</option>)}
+                                </select>
+                              ) : (taglia ? <span className="inline-flex min-w-8 justify-center rounded-ctl bg-stone-100 px-1.5 py-0.5 text-xs font-semibold text-ink-900">{taglia}</span> : <span className="text-stone-300">·</span>)}
+                            </td>
+                          );
+                        })}
+                        <td className="px-3 py-2">
+                          <input
+                            type="checkbox" className="h-5 w-5" checked={escl} disabled={!(manage && modificaTaglie)}
+                            aria-label={`Non consegnare a ${e.cognome} ${e.nome}`}
+                            onChange={ev => void salvaFlag('/api/hr/vestiario/esclusi', 'escluso', e.id, ev.target.checked)}
+                          />
+                        </td>
+                        <td className="px-3 py-2">{c ? <StatusBadge tone="success">{fmtData(c.consegnato_il)}</StatusBadge> : escl ? <StatusBadge tone="neutral">Non consegnare</StatusBadge> : <StatusBadge tone="warning">Da consegnare</StatusBadge>}</td>
+                        <td className="px-3 py-2 text-right font-semibold tabular-nums text-ink-900">{c ? c.giorni : <span className="text-stone-300">·</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              </div>
+            )}
+          </>)}
         </div>
       )}
       {modal === 'import' && <ImportCapiModal onClose={() => setModal(null)} onDone={() => { setModal(null); void loadCapi(); }} />}

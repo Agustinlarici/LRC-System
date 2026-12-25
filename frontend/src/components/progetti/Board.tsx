@@ -55,7 +55,7 @@ export function Board({ tasks, phases, reload }: { tasks: PTask[]; phases: Phase
                 return (
                   <div key={t.id} draggable onDragStart={e => { setDragId(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(t.id)); }}
                     onDragEnd={() => { setDragId(null); setOver(null); }}
-                    className={`mb-2 flex cursor-grab flex-col gap-1.5 rounded-2xl bg-white px-3 py-2.5 shadow-card active:cursor-grabbing ${dragId === t.id ? 'opacity-45' : ''}`}>
+                    className={`mb-2 flex cursor-grab flex-col gap-1.5 rounded-card bg-white px-3 py-2.5 shadow-card active:cursor-grabbing ${dragId === t.id ? 'opacity-45' : ''}`}>
                     <div className="break-words text-sm font-medium text-ink-900">{t.title}</div>
                     {t.status_note && (s === 'in_attesa' || s === 'bloccata') && (
                       <div className="text-xs text-muted">{s === 'in_attesa' ? 'da' : 'perché'} {t.status_note}</div>
@@ -68,7 +68,7 @@ export function Board({ tasks, phases, reload }: { tasks: PTask[]; phases: Phase
                     </div>
                     <div className="flex items-center justify-between">
                       {t.assigned_name
-                        ? <span title={t.assigned_name} className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-accent-soft text-[10px] font-semibold text-accent-ink">{initials(t.assigned_name)}</span>
+                        ? <span title={t.assigned_name} className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink">{initials(t.assigned_name)}</span>
                         : <span />}
                       {ci < COLS.length - 1 && (
                         <button type="button" title={`Sposta a «${TASK_LABEL[COLS[ci + 1]]}»`} aria-label={`Sposta a ${TASK_LABEL[COLS[ci + 1]]}`}

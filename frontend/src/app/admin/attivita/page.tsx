@@ -210,7 +210,7 @@ function HeatMap({ heat }: { heat: Moduli['heat'] }) {
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[560px]">
-        <div className="ml-10 mb-1 grid grid-cols-24 gap-0.5 text-[10px] text-muted" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
+        <div className="ml-10 mb-1 grid grid-cols-24 gap-0.5 text-xs text-muted" style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}>
           {Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center">{h % 3 === 0 ? h : ''}</span>)}
         </div>
         {grid.map((row, d) => (

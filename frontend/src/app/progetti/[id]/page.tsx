@@ -21,7 +21,7 @@ import { StatTile } from '@/components/ui/StatTile';
 import { Segmented } from '@/components/ui/Segmented';
 
 const DOT: Record<string, string> = {
-  avanzamento: 'bg-green-600', problema: 'bg-red-600', decisione: 'bg-accent', nota: 'bg-stone-400',
+  avanzamento: 'bg-success', problema: 'bg-danger', decisione: 'bg-accent', nota: 'bg-stone-400',
 };
 
 function ticketLine(r: TimelineRow): string {

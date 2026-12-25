@@ -8,7 +8,7 @@ import { daysFromToday, fmtShort, isoPlusDays, type PhaseRow, type ProjectRow, t
 
 type Tone = 'ok' | 'bad' | 'cur' | 'fut';
 const TRACK: Record<Tone, string> = { ok: 'bg-success-soft', bad: 'bg-danger-soft', cur: 'bg-accent-soft', fut: 'bg-stone-200' };
-const FILL: Record<Tone, string> = { ok: 'bg-green-600', bad: 'bg-red-600', cur: 'bg-accent-ink', fut: 'bg-stone-400' };
+const FILL: Record<Tone, string> = { ok: 'bg-success', bad: 'bg-danger', cur: 'bg-accent-ink', fut: 'bg-stone-400' };
 
 function phaseDays(ph: PhaseRow) {
   const due = ph.due_date ? daysFromToday(ph.due_date) : null;
@@ -45,8 +45,8 @@ function Header({ min, max }: { min: number; max: number }) {
   const pos = (n: number) => ((n - min) / (max - min)) * 100;
   return (
     <div className="relative h-7">
-      {ticks.map(n => <span key={n} className="absolute top-1.5 -translate-x-1/2 text-[11px] text-stone-400" style={{ left: `${pos(n)}%` }}>{fmtShort(isoPlusDays(n))}</span>)}
-      <span className="absolute top-0 z-[4] -translate-x-1/2 rounded-full bg-accent-ink px-2 text-[11px] font-semibold text-white" style={{ left: `${pos(0)}%` }}>oggi</span>
+      {ticks.map(n => <span key={n} className="absolute top-1.5 -translate-x-1/2 text-xs text-stone-400" style={{ left: `${pos(n)}%` }}>{fmtShort(isoPlusDays(n))}</span>)}
+      <span className="absolute top-0 z-[4] -translate-x-1/2 rounded-full bg-accent-ink px-2 text-xs font-semibold text-white" style={{ left: `${pos(0)}%` }}>oggi</span>
     </div>
   );
 }
@@ -56,8 +56,8 @@ function Legend() {
   return (
     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
       <span className="inline-flex items-center gap-1.5">{dot('bg-accent-ink')}Fase in corso</span>
-      <span className="inline-flex items-center gap-1.5">{dot('bg-green-600')}Completata</span>
-      <span className="inline-flex items-center gap-1.5">{dot('bg-red-600')}Scaduta</span>
+      <span className="inline-flex items-center gap-1.5">{dot('bg-success')}Completata</span>
+      <span className="inline-flex items-center gap-1.5">{dot('bg-danger')}Scaduta</span>
       <span className="inline-flex items-center gap-1.5">{dot('bg-stone-400')}Futura</span>
       <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[2px] bg-ink-700" />Scadenza di un&apos;attività</span>
     </div>
@@ -106,7 +106,7 @@ export function ProjectGantt({ phases, tasks, deadline }: { phases: PhaseRow[]; 
                       {mine.map(x => {
                         const dd = daysFromToday(x.due_date!);
                         return <i key={x.id} title={`${x.title} · ${fmtShort(x.due_date)}`}
-                          className={`absolute top-9 z-[2] h-[9px] w-[9px] -translate-x-1/2 rotate-45 rounded-[2px] ${x.status === 'fatta' ? 'bg-green-600' : dd < 0 ? 'bg-red-600' : 'bg-ink-700'}`}
+                          className={`absolute top-9 z-[2] h-[9px] w-[9px] -translate-x-1/2 rotate-45 rounded-[2px] ${x.status === 'fatta' ? 'bg-success' : dd < 0 ? 'bg-danger' : 'bg-ink-700'}`}
                           style={{ left: `${pos(dd)}%` }} />;
                       })}
                     </div>
@@ -124,7 +124,7 @@ export function ProjectGantt({ phases, tasks, deadline }: { phases: PhaseRow[]; 
                     {looseDated.map(x => {
                       const dd = daysFromToday(x.due_date!);
                       return <i key={x.id} title={`${x.title} · ${fmtShort(x.due_date)}`}
-                        className={`absolute top-[22px] z-[2] h-[9px] w-[9px] -translate-x-1/2 rotate-45 rounded-[2px] ${x.status === 'fatta' ? 'bg-green-600' : dd < 0 ? 'bg-red-600' : 'bg-ink-700'}`}
+                        className={`absolute top-[22px] z-[2] h-[9px] w-[9px] -translate-x-1/2 rotate-45 rounded-[2px] ${x.status === 'fatta' ? 'bg-success' : dd < 0 ? 'bg-danger' : 'bg-ink-700'}`}
                         style={{ left: `${pos(dd)}%` }} />;
                     })}
                   </div>
@@ -169,7 +169,7 @@ export function PortfolioGantt({ projects }: { projects: ProjectRow[] }) {
                 <div key={p.id} className="grid grid-cols-[210px_1fr] items-center border-t border-stone-100">
                   <div className="min-w-0 py-1.5 pr-3">
                     <Link href={`/progetti/${p.id}`} className="flex items-center gap-2 hover:underline">
-                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.health.tone === 'danger' ? 'bg-red-600' : p.health.tone === 'warning' ? 'bg-amber-500' : p.health.tone === 'success' ? 'bg-green-600' : 'bg-stone-400'}`} />
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.health.tone === 'danger' ? 'bg-danger' : p.health.tone === 'warning' ? 'bg-warning' : p.health.tone === 'success' ? 'bg-success' : 'bg-stone-400'}`} />
                       <b className="truncate font-medium text-ink-900">{p.name}</b>
                     </Link>
                     <span className="text-xs text-muted">scade {fmtShort(p.effective_due)} · {p.health.label}</span>

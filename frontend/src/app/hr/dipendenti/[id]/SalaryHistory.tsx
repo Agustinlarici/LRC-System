@@ -53,7 +53,7 @@ export function SalaryHistory({ employeeId, canManageSalary }: { employeeId: num
     <div className="card border-warning/30 bg-warning-soft/30">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <p className="text-sm font-medium text-muted">Dati retributivi <span className="text-[10px] text-warning font-normal">(riservato)</span></p>
+          <p className="text-sm font-medium text-muted">Dati retributivi <span className="text-xs text-warning font-normal">(riservato)</span></p>
           {latest && <p className="text-xs text-muted mt-0.5">Attuale: {latest.livello_retributivo ?? '—'} · {fmtCurrency(latest.retribuzione_annua_lorda)}/anno</p>}
         </div>
         {canManageSalary && <button onClick={() => setShowForm(s => !s)} className="btn-secondary text-sm">{showForm ? 'Chiudi' : '+ Modifica dati retributivi'}</button>}
@@ -66,12 +66,12 @@ export function SalaryHistory({ employeeId, canManageSalary }: { employeeId: num
             <div>
               <label className="label">Nuovo livello retributivo</label>
               <input className="input" value={form.livello_retributivo} onChange={e => setForm(f => ({ ...f, livello_retributivo: e.target.value }))} />
-              <p className="text-[11px] text-muted mt-0.5">Attuale: {latest?.livello_retributivo ?? '—'}</p>
+              <p className="text-xs text-muted mt-0.5">Attuale: {latest?.livello_retributivo ?? '—'}</p>
             </div>
             <div>
               <label className="label">Nuova retribuzione annua lorda (€)</label>
               <input type="number" step="0.01" className="input" value={form.retribuzione_annua_lorda} onChange={e => setForm(f => ({ ...f, retribuzione_annua_lorda: e.target.value }))} />
-              <p className="text-[11px] text-muted mt-0.5">Attuale: {latest ? fmtCurrency(latest.retribuzione_annua_lorda) : '—'}</p>
+              <p className="text-xs text-muted mt-0.5">Attuale: {latest ? fmtCurrency(latest.retribuzione_annua_lorda) : '—'}</p>
             </div>
             <div className="col-span-3"><label className="label">Note</label><input className="input" value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} /></div>
           </div>
@@ -88,7 +88,7 @@ export function SalaryHistory({ employeeId, canManageSalary }: { employeeId: num
       ) : (
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-[11px] text-muted uppercase tracking-wide">
+            <tr className="text-left text-xs text-muted uppercase tracking-wide">
               <th className="font-medium py-1">Decorrenza</th><th className="font-medium py-1">Livello</th><th className="font-medium py-1 text-right">Retribuzione annua</th><th className="font-medium py-1">Note</th>
             </tr>
           </thead>

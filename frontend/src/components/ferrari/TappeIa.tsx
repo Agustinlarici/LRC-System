@@ -24,7 +24,7 @@ function Icona({ stato, n }: { stato: StatoTappa; n: number }) {
     case 'attenzione': return <IconaAvviso />;
     case 'errore': return <IconaChiudi />;
     case 'saltato': return <IconaTrattino />;
-    default: return <span className="text-[10px] font-semibold">{n}</span>;
+    default: return <span className="text-xs font-semibold">{n}</span>;
   }
 }
 
@@ -41,8 +41,8 @@ export function TappeIa({ tappe }: { tappe: Tappa[] }) {
             </span>
             <span className={`h-0.5 flex-1 ${i === tappe.length - 1 ? 'opacity-0' : t.stato === 'fatto' ? 'bg-success' : 'bg-line'}`} />
           </div>
-          <span className={`mt-1 text-[11px] leading-tight ${TESTO[t.stato]}`}>{t.etichetta}</span>
-          {t.dettaglio && <span className="mt-0.5 max-w-[7rem] truncate text-[10px] leading-tight text-muted">{t.dettaglio}</span>}
+          <span className={`mt-1 text-xs leading-tight ${TESTO[t.stato]}`}>{t.etichetta}</span>
+          {t.dettaglio && <span className="mt-0.5 max-w-[7rem] truncate text-xs leading-tight text-muted">{t.dettaglio}</span>}
         </li>
       ))}
     </ol>

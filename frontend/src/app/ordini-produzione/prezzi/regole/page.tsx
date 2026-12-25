@@ -10,6 +10,8 @@ import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 // Regole di prezzo (prova): articolo + condizioni sui valori dei componenti (es. Colore = ROSSO) → prezzo. I prezzi di tutte le regole che
 // coincidono si sommano, come nella fatturazione di oggi. Non c'è testo da cercare: si usano i valori che già leggono le regole di Ordini produzione.
@@ -24,6 +26,7 @@ function Editor({ regola, componenti, puoModificare, onSalva, onElimina }: {
   const [prezzo, setPrezzo] = useState(regola ? String(regola.prezzo) : '');
   const [errore, setErrore] = useState<string | null>(null);
   const [occupato, setOccupato] = useState(false);
+  const { confirm, dialog } = useConfirmDialog();
   const set = (x: Partial<RegolaPrezzoInput>) => setR(v => ({ ...v, ...x }));
   const setCond = (i: number, c: Partial<Condizione>) => set({ condizioni: r.condizioni.map((x, j) => (j === i ? { ...x, ...c } : x)) });
   const esegui = async (f: () => Promise<void>) => {
@@ -60,9 +63,10 @@ function Editor({ regola, componenti, puoModificare, onSalva, onElimina }: {
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
         <label className="flex items-center gap-2"><input type="checkbox" checked={r.attiva} disabled={!puoModificare} onChange={e => set({ attiva: e.target.checked })} /> Attiva</label>
         <div className="flex-1" />
-        {puoModificare && onElimina && <button type="button" className="btn-secondary" disabled={occupato} onClick={() => { if (window.confirm('Eliminare la regola?')) void esegui(onElimina); }}>Elimina</button>}
+        {puoModificare && onElimina && <button type="button" className="btn-secondary" disabled={occupato} onClick={async () => { if (await confirm({ title: 'Eliminare la regola?', confirmLabel: 'Elimina', danger: true })) void esegui(onElimina); }}>Elimina</button>}
         {puoModificare && <button type="button" className="btn-primary" disabled={occupato || !valido || !r.nome.trim()} onClick={() => void esegui(() => onSalva({ ...r, prezzo: num }))}>Salva</button>}
       </div>
+      {dialog}
     </div>
   );
 }
@@ -110,16 +114,19 @@ export default function RegolePrezzoPage() {
         </>)} />
       <Errore messaggio={errore} />
       <OrdiniNav />
-      <div className="d-print-none mb-4"><input className="input !w-72" placeholder="Cerca (articolo, componente, valore)…" value={q} onChange={e => setQ(e.target.value)} /></div>
       {aperta === 'nuova' && (
         <div className="card mb-4 overflow-hidden !p-0">
           <Editor regola={null} componenti={nomi} puoModificare={puoModificare} onSalva={async v => { await prezziApi.crea(v); setAperta(null); await carica(); }} />
         </div>
       )}
-      {!regole ? <div className="card"><EmptyState title="Carico…" /></div>
-        : filtrate.length === 0 ? <div className="card"><EmptyState title="Nessuna regola di prezzo" action={puoModificare && <button type="button" className="btn-primary" onClick={() => setAperta('nuova')}>Nuova regola di prezzo</button>} /></div>
+      <div className="card overflow-hidden !p-0">
+        <FilterBar className="border-b border-line">
+          <input className="input col-span-2" placeholder="Cerca (articolo, componente, valore)…" aria-label="Cerca nelle regole di prezzo" value={q} onChange={e => setQ(e.target.value)} />
+        </FilterBar>
+      {!regole ? <div><EmptyState title="Carico…" /></div>
+        : filtrate.length === 0 ? <div><EmptyState title="Nessuna regola di prezzo" action={puoModificare && <button type="button" className="btn-primary" onClick={() => setAperta('nuova')}>Nuova regola di prezzo</button>} /></div>
           : (
-            <div className="card overflow-hidden !p-0">
+            <div>
               {filtrate.map(r => (
                 <div key={r.id} className="border-t border-line first:border-t-0">
                   <button type="button" className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-stone-50" onClick={() => setAperta(aperta === r.id ? null : r.id)}>
@@ -139,6 +146,7 @@ export default function RegolePrezzoPage() {
               ))}
             </div>
           )}
+      </div>
     </div>
   );
 }

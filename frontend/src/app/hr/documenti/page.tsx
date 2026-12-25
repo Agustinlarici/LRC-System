@@ -310,7 +310,7 @@ function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChang
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="text-sm font-medium text-ink-800">
                       {d.name}
-                      <span className="ml-2 text-[10px] font-medium uppercase tracking-wide text-muted">{d.kind === 'modello' ? 'Modello' : 'Consultazione'}</span>
+                      <span className="ml-2 text-xs font-medium uppercase tracking-wide text-muted">{d.kind === 'modello' ? 'Modello' : 'Consultazione'}</span>
                     </p>
                     <p className="text-xs mt-1 text-muted">
                       {d.has_file

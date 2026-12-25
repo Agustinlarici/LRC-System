@@ -268,7 +268,7 @@ function Donut({ data, colorFor, onSelect, active }: { data: Count[]; colorFor: 
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span className="text-base font-semibold text-ink-800 leading-none">{total}</span>
-          <span className="text-[9px] text-muted mt-0.5 leading-none">persone</span>
+          <span className="text-xs text-muted mt-0.5 leading-none">persone</span>
         </div>
       </div>
       <div className="flex-1 min-w-0 flex flex-col gap-0.5">
@@ -335,8 +335,8 @@ function MultiFilter({ label, options, value, onChange }: {
     <div className="relative">
       <button type="button" onClick={() => setOpen(o => !o)}
         className={`text-sm px-3 py-1.5 rounded-ctl border flex items-center gap-1.5 ${value.length ? 'bg-accent-soft border-accent text-accent-ink' : 'bg-white border-stone-300 text-muted'} hover:border-accent`}>
-        {label}{value.length > 0 && <span className="bg-ink-800 text-white text-[10px] rounded-full px-1.5">{value.length}</span>}
-        <span className="text-[10px]">▾</span>
+        {label}{value.length > 0 && <span className="bg-ink-800 text-white text-xs rounded-full px-1.5">{value.length}</span>}
+        <span className="text-xs">▾</span>
       </button>
       {open && (
         <>
@@ -550,8 +550,8 @@ export function AnalisiOrganico({ view = 'main' }: { view?: 'main' | 'mansioni' 
           <button type="button" onClick={() => setShowFilters(s => !s)}
             className={`text-sm px-3 py-1.5 rounded-ctl border flex items-center gap-1.5 transition-colors ${showFilters || activeFilters.length ? 'bg-accent-soft border-accent text-accent-ink' : 'bg-white border-stone-300 text-muted hover:border-accent'}`}>
             Filtri
-            {activeFilters.length > 0 && <span className="bg-ink-800 text-white text-[10px] rounded-full px-1.5">{activeFilters.length}</span>}
-            <span className="text-[10px]">{showFilters ? '▴' : '▾'}</span>
+            {activeFilters.length > 0 && <span className="bg-ink-800 text-white text-xs rounded-full px-1.5">{activeFilters.length}</span>}
+            <span className="text-xs">{showFilters ? '▴' : '▾'}</span>
           </button>
           {activeFilters.map(dim => (
             <button key={dim} type="button" onClick={() => setFilters(f => ({ ...f, [dim]: [] }))} title="Rimuovi filtro"

@@ -11,6 +11,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // «Ordini produzione»: sezione nuova, separata da «Programma produzione (schede)» (che resta com'è finché questa non e' finita).
 // Prima pagina: catalogo dei componenti per modello (un codice articolo = un componente). Il programma propone leggendo gli ordini;
@@ -25,6 +27,7 @@ export default function CatalogoPage() {
   const [occupato, setOccupato] = useState(false);
   const [nuovo, setNuovo] = useState({ modello: '', codice: '', nome: '' });
   const [modifica, setModifica] = useState<{ id: number; modello: string; nome: string } | null>(null);
+  const { confirm, dialog } = useConfirmDialog();
 
   const carica = useCallback(async () => {
     try { setDati(await catalogoApi.elenco(modello)); setErrore(null); } catch (e) { setErrore((e as Error).message); }
@@ -95,11 +98,13 @@ export default function CatalogoPage() {
       {info && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{info}</div>}
 
       {dati && dati.modelli.length > 0 && (
-        <div className="d-print-none mb-4">
-          <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
-            <option value="">Tutti i modelli</option>
-            {dati.modelli.map(m => <option key={m.modello} value={m.modello}>{m.modello} ({m.n})</option>)}
-          </select>
+        <div className="card d-print-none mb-4 !p-0">
+          <FilterBar>
+            <select className="input" aria-label="Modello" value={modello} onChange={e => setModello(e.target.value)}>
+              <option value="">Tutti i modelli</option>
+              {dati.modelli.map(m => <option key={m.modello} value={m.modello}>{m.modello} ({m.n})</option>)}
+            </select>
+          </FilterBar>
         </div>
       )}
 
@@ -174,7 +179,7 @@ export default function CatalogoPage() {
                           <>
                             <button className="btn-secondary mr-1 !py-0.5 text-xs" onClick={() => setModifica({ id: v.id, modello: v.modello, nome: v.nome })}>Modifica</button>
                             <button className="btn-secondary !py-0.5 text-xs" disabled={occupato}
-                              onClick={() => { if (confirm(`Eliminare ${v.codice_articolo} (${v.nome}) dal catalogo?`)) void esegui(() => catalogoApi.elimina(v.id)); }}>Elimina</button>
+                              onClick={async () => { if (await confirm({ title: `Eliminare ${v.codice_articolo} (${v.nome}) dal catalogo?`, confirmLabel: 'Elimina', danger: true })) void esegui(() => catalogoApi.elimina(v.id)); }}>Elimina</button>
                           </>
                         )}
                       </td>
@@ -198,6 +203,7 @@ export default function CatalogoPage() {
           ))}</tbody></table>
         </details>
       )}
+      {dialog}
     </div>
   );
 }

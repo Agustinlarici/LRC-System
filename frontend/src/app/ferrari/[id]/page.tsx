@@ -146,7 +146,7 @@ export default function SchedaPage() {
       <Errore messaggio={errore} />
 
       {f.stato === 'QUARANTENA' && (
-        <div className="card border-red-300 bg-danger-soft text-danger mb-6">
+        <div className="card border-danger/30 bg-danger-soft text-danger mb-6">
           <h2 className="font-semibold mb-1">File in quarantena</h2>
           <p className="text-sm">{f.quarantena_motivo}</p>
           <p className="text-xs mt-2">Non viene analizzato. Chiedi a Ferrari un file corretto o avvisa l&apos;IT.</p>
@@ -212,7 +212,7 @@ export default function SchedaPage() {
             <span className="font-semibold text-ink-900">{risolti} / {items.length}</span> elementi rivisti
             {items.length > 0 && (
               <span className="inline-block align-middle ml-2 w-32 h-2 bg-stone-100 rounded-full overflow-hidden">
-                <span className="block h-full bg-green-500" style={{ width: `${(risolti / items.length) * 100}%` }} />
+                <span className="block h-full bg-success" style={{ width: `${(risolti / items.length) * 100}%` }} />
               </span>
             )}
           </div>
@@ -337,10 +337,10 @@ function Dato({ t, v }: { t: string; v: string | null | undefined }) {
 
 function Legenda() {
   return (
-    <span className="text-[11px] text-muted flex items-center gap-2 ml-auto">
+    <span className="text-xs text-muted flex items-center gap-2 ml-auto">
       <span className="px-1 rounded bg-accent-soft text-accent-ink">riconosciuto</span>
-      <span className="px-1 rounded bg-amber-200 text-amber-950">sconosciuto</span>
-      <span className="px-1 rounded bg-red-200 text-red-900">immagini / segnaposto</span>
+      <span className="px-1 rounded bg-warning-soft text-warning">sconosciuto</span>
+      <span className="px-1 rounded bg-danger-soft text-danger">immagini / segnaposto</span>
     </span>
   );
 }
@@ -361,8 +361,8 @@ function Opzione({ o, esito, ia, children }: {
       </div>
 
       {o.unita.map((u, i) => (
-        <div key={i} className="mt-2 rounded-md border border-yellow-300 bg-warning-soft px-3 py-2">
-          <div className="text-[11px] text-warning/80 mb-0.5">
+        <div key={i} className="mt-2 rounded-ctl border border-warning/30 bg-warning-soft px-3 py-2">
+          <div className="text-xs text-warning/80 mb-0.5">
             {POSTO[u.origine]}{u.origine === 'blocco' && ` · riga ${u.righe[0]}${u.righe.length > 1 ? `–${u.righe[u.righe.length - 1]}` : ''}`}
           </div>
           <div className="text-sm leading-relaxed text-ink-900"><TestoEvidenziato u={u} /></div>
@@ -372,7 +372,7 @@ function Opzione({ o, esito, ia, children }: {
       {ia && ia.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
           <span className="font-semibold text-success mr-1">IA:</span>
-          {ia.map((c, i) => <span key={i} className="px-1.5 py-0.5 rounded bg-success-soft text-success border border-emerald-200" title={c.frammento}>{c.tipo}: {c.valore}</span>)}
+          {ia.map((c, i) => <span key={i} className="px-1.5 py-0.5 rounded bg-success-soft text-success border border-success/30" title={c.frammento}>{c.tipo}: {c.valore}</span>)}
         </div>
       )}
       {children}
@@ -385,9 +385,9 @@ function TestoEvidenziato({ u }: { u: UnitaTesto }) {
   const marche: Marca[] = [
     ...u.componenti.map((c: ComponenteVm) => ({
       start: c.start, end: c.end, title: `${c.tipo}: ${c.valore}`,
-      cls: c.tipo === 'RIFERIMENTO_IMMAGINI' || c.tipo === 'PLACEHOLDER' ? 'bg-red-200 text-red-900' : 'bg-accent-soft text-accent-ink',
+      cls: c.tipo === 'RIFERIMENTO_IMMAGINI' || c.tipo === 'PLACEHOLDER' ? 'bg-danger-soft text-danger' : 'bg-accent-soft text-accent-ink',
     })),
-    ...u.residuo.map(r => ({ start: r.start, end: r.end, title: 'Non riconosciuto', cls: 'bg-amber-200 text-amber-950' })),
+    ...u.residuo.map(r => ({ start: r.start, end: r.end, title: 'Non riconosciuto', cls: 'bg-warning-soft text-warning' })),
   ].sort((a, b) => a.start - b.start);
 
   const parti: React.ReactNode[] = [];

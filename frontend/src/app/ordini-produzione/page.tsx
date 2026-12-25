@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { SigleDaConfermare } from '@/components/ordini-produzione/SigleDaConfermare';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 type Filtro = 'tutte' | 'da_controllare' | 'solo_scheda';
 const FILTRI: { v: Filtro; l: string }[] = [{ v: 'tutte', l: 'Tutte' }, { v: 'da_controllare', l: 'Da controllare' }, { v: 'solo_scheda', l: 'Solo scheda' }];
@@ -160,7 +161,7 @@ export default function CommessePage() {
 
   const puntoIa = !ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-warning' : 'bg-success';
   const altro: ActionMenuItem[] = [
-    { label: 'Elaborazione IA', href: '/ferrari/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
+    { label: 'Elaborazione IA', href: '/ferrari/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-xs font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
     ...(puoCaricare ? [{ label: 'Revisione e impostazioni', href: '/ferrari/impostazioni', title: 'Sigle da decidere, revisione e modifiche dalla PC IA (finché i due sistemi convivono)' }] : []),
     ...(puoCaricare && cartella?.config.percorso ? [{ label: inCorso ? 'Lettura cartella…' : 'Leggi cartella', disabled: inCorso, title: `Legge ${cartella.config.percorso}`, onClick: () => void leggiCartella() }] : []),
   ];
@@ -214,13 +215,14 @@ export default function CommessePage() {
 
       {t && <SigleDaConfermare voci={t.daConfermare ?? []} puoGestire={puoCaricare} onCambia={() => void carica(modello, q.trim())} />}
 
+      <div className="card !p-0">
       {t && t.modelli.length > 0 && (
-        <div className="card d-print-none mb-4 flex flex-wrap items-center gap-2 !py-3">
-          <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
+        <FilterBar className="border-b border-line" active={[q, filtro !== 'tutte'].filter(Boolean).length} onReset={() => { setFiltro('tutte'); setQ(''); }}>
+          <select className="input" aria-label="Modello" value={modello} onChange={e => setModello(e.target.value)}>
             {t.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>
-          <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filtra per stato">
+          <input className="input" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
+          <div className="col-span-full flex flex-wrap gap-1 xl:col-span-4" role="group" aria-label="Filtra per stato">
             {FILTRI.map(f => (
               <button key={f.v} type="button" aria-pressed={filtro === f.v} onClick={() => setFiltro(f.v)}
                 className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${filtro === f.v ? 'bg-ink-800 text-white' : 'bg-stone-100 text-muted hover:text-ink-900'}`}>
@@ -228,7 +230,7 @@ export default function CommessePage() {
               </button>
             ))}
           </div>
-          <details className="relative ml-auto">
+          <details className="relative self-center justify-self-end">
             <summary className="flex h-7 w-7 cursor-pointer list-none items-center justify-center rounded-full border border-line text-sm font-semibold text-muted hover:text-ink-900" aria-label="Cosa vogliono dire gli stati">?</summary>
             <div className="absolute right-0 z-30 mt-2 w-80 max-w-[85vw] space-y-1 rounded-card border border-line bg-white p-4 text-xs text-ink-700 shadow-float">
               <p><b>Da controllare:</b> scheda e nota ordine non coincidono, una delle due dice qualcosa che l’altra non dice, oppure VM e IA leggono diverso. Clic sullo stato per vedere dove.</p>
@@ -237,11 +239,11 @@ export default function CommessePage() {
               <p><b>Solo scheda:</b> niente da confrontare (ordini non arrivati o nessuna regola).</p>
             </div>
           </details>
-        </div>
+        </FilterBar>
       )}
 
       {!t || tutte.length === 0 ? (
-        <div className="card">
+        <div>
           <EmptyState
             title={t ? 'Nessuna scheda' : 'Carico…'}
             hint={t ? (puoCaricare ? 'Carica una o più schede Excel: il programma le legge da solo (le stesse di «Programma produzione (schede)»).' : 'Non ci sono ancora schede.') : undefined}
@@ -249,7 +251,7 @@ export default function CommessePage() {
           />
         </div>
       ) : (
-        <div className="card overflow-x-auto !p-0">
+        <div className="overflow-x-auto rounded-b-card">
           <table className="w-full text-sm">
             <thead>
               {raggruppata && (
@@ -286,7 +288,7 @@ export default function CommessePage() {
                           : stato === 'solo_scheda' ? <span title={st?.n_ordini ? `Ordini arrivati (${st.n_ordini}), niente da confrontare` : 'Ordini non ancora arrivati'}><StatusBadge tone="neutral">Solo scheda</StatusBadge></span>
                           : problemi > 0 ? <Link href={dove}><StatusBadge tone="warning">Da controllare ({problemi})</StatusBadge></Link>
                           : <button type="button" onClick={() => apriIa(r.commessa)}><StatusBadge tone="warning">Da controllare</StatusBadge></button>}
-                        {iaDiversa(r) && <button type="button" className="rounded-full border border-line px-1.5 text-[11px] font-semibold text-warning hover:bg-stone-50" title="VM e IA leggono diverso: vedi il confronto" onClick={() => apriIa(r.commessa)}>IA ≠</button>}
+                        {iaDiversa(r) && <button type="button" className="rounded-full border border-line px-1.5 text-xs font-semibold text-warning hover:bg-stone-50" title="VM e IA leggono diverso: vedi il confronto" onClick={() => apriIa(r.commessa)}>IA ≠</button>}
                         {inIa && <span className="text-xs text-muted" title="Analisi con IA in corso o in attesa">IA…</span>}
                       </span>
                     </td>
@@ -299,6 +301,7 @@ export default function CommessePage() {
           </table>
         </div>
       )}
+      </div>
       {dialog}
       {confronto && <ConfrontoIaDialog commessa={confronto.commessa} jobId={confronto.jobId} sigle={termini} onChiudi={() => setConfronto(null)} />}
       {tutte.length > 0 && termini.length === 0 && <p className="mt-3 text-sm text-muted">Le colonne sono le sigle che leggono le regole (pagina Regole, «Nella scheda»): finché non ci sono regole attive per questo modello si vedono solo commessa e stato.</p>}

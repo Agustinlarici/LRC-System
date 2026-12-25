@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import type { ProdSheetRow } from '@/types';
 import { SheetTable } from '../_components/SheetTable';
 import { FilterField } from '../_components/FilterField';
+import { FilterBar } from '@/components/ui/FilterBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -71,7 +72,8 @@ export default function ProduzioneTuttoPage() {
     [rows],
   );
 
-  const hasActiveFilters = !!(fCommessa || fCodice || fOrigine || fStato || fColore || fCaratt || fMax !== DEFAULT_MAX);
+  const activeFilters = [fCommessa, fCodice, fOrigine, fStato, fColore, fCaratt].filter(Boolean).length + (fMax !== DEFAULT_MAX ? 1 : 0);
+  const hasActiveFilters = activeFilters > 0;
 
   function resetFiltri() {
     setFCommessa(''); setFCodice(''); setFOrigine(''); setFStato(''); setFColore(''); setFCaratt(''); setFMax(DEFAULT_MAX);
@@ -130,16 +132,11 @@ export default function ProduzioneTuttoPage() {
 
       <div className="bg-white rounded-card shadow-card overflow-hidden print:shadow-none print:rounded-none print:overflow-visible">
         {!loading && !error && (
-          <div className="d-print-none p-5 border-b border-line">
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <p className="text-sm text-muted">
-                <span className="font-semibold text-ink-900">{filteredRows.length}</span> di {rows.length} caricati
-              </p>
-              {hasActiveFilters && (
-                <Button variant="ghost" onClick={resetFiltri}>Cancella filtri</Button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="d-print-none border-b border-line">
+            <p className="px-4 pt-3 text-sm text-muted">
+              <span className="font-semibold text-ink-900">{filteredRows.length}</span> di {rows.length} caricati
+            </p>
+            <FilterBar active={activeFilters} onReset={resetFiltri}>
               <FilterField label="Commessa">
                 <input value={fCommessa} onChange={e => setFCommessa(e.target.value)} placeholder="Es. FL12345" className="input" />
               </FilterField>
@@ -174,7 +171,7 @@ export default function ProduzioneTuttoPage() {
                   title="Numero massimo di righe da mostrare/stampare — vuoto = nessun limite"
                   className="input text-center font-semibold !bg-accent-soft" />
               </FilterField>
-            </div>
+            </FilterBar>
           </div>
         )}
 

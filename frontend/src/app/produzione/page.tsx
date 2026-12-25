@@ -42,7 +42,7 @@ export default function ProduzionePage() {
             <Button href="/produzione/impostazioni" className="group-gear"><IconSettings className="gear h-4 w-4" />Impostazioni</Button>
             <Button
               href="/produzione/conflitti"
-              className={hasUrgentDup ? '!bg-danger-soft !text-danger !border-transparent hover:!bg-red-200' : ''}
+              className={hasUrgentDup ? '!bg-danger-soft !text-danger !border-transparent hover:!brightness-95' : ''}
             >
               Duplicati
             </Button>

@@ -21,7 +21,7 @@ export function TicketPriority({ priority }: { priority: string }) {
   return <StatusBadge tone={PRIORITY_TONES[priority]}>{PRIORITY_LABELS[priority] ?? priority}</StatusBadge>;
 }
 
-export const TH = 'px-4 py-3 text-left text-[11px] font-medium uppercase tracking-wider text-muted';
+export const TH = 'px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted';
 export const TD = 'px-4 py-2.5';
 export const TR_LINK = 'border-t border-stone-100 hover:bg-stone-50 cursor-pointer transition-colors';
 

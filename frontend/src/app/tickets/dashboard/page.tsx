@@ -15,6 +15,7 @@ import {
   TH, TD, TR_LINK,
 } from '../shared';
 import { MultiSelectFilter } from '@/components/ui/MultiSelectFilter';
+import { FilterBar } from '@/components/ui/FilterBar';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts';
@@ -491,6 +492,10 @@ export default function TicketDashboard() {
     </div>
   );
 
+  const statusDiDefault = filterStatus.size === OPEN_STATUSES.length && OPEN_STATUSES.every(st => filterStatus.has(st));
+  const resetFilters = () => {
+    setFilterStatus(new Set()); setFilterPriority(new Set()); setFilterAssigned(new Set()); setFilterQ('');
+  };
   const mine = user?.id.toString() ?? '';
   const assignedScope = filterAssigned.size === 0 ? 'tutti'
     : filterAssigned.size === 1 && filterAssigned.has(mine) ? 'miei' : '';
@@ -561,14 +566,19 @@ export default function TicketDashboard() {
 
       {/* Filtri e tabella nella stessa card */}
       <div className="card !p-0">
-      <div className="flex flex-wrap items-center gap-3 p-4">
+      <FilterBar
+        active={[!statusDiDefault, filterPriority.size, filterAssigned.size, filterQ].filter(Boolean).length}
+        onReset={() => { resetFilters(); setFilterStatus(new Set(OPEN_STATUSES)); }}
+      >
         {user && (
-          <Segmented
-            label="Ticket da mostrare"
-            options={[{ value: 'miei', label: 'I miei ticket' }, { value: 'tutti', label: 'Tutti' }]}
-            value={assignedScope}
-            onChange={v => setFilterAssigned(v === 'miei' ? new Set([mine]) : new Set())}
-          />
+          <div className="col-span-2">
+            <Segmented
+              label="Ticket da mostrare"
+              options={[{ value: 'miei', label: 'I miei ticket' }, { value: 'tutti', label: 'Tutti' }]}
+              value={assignedScope}
+              onChange={v => setFilterAssigned(v === 'miei' ? new Set([mine]) : new Set())}
+            />
+          </div>
         )}
         <input
           type="search"
@@ -576,30 +586,36 @@ export default function TicketDashboard() {
           value={filterQ}
           onChange={e => setFilterQ(e.target.value)}
           placeholder="Cerca per numero, titolo, richiedente…"
-          className="input !w-auto min-w-48 flex-1"
+          className="input col-span-2"
         />
-        <MultiSelectFilter
-          label="Stato"
-          options={STATUS_OPTIONS}
-          selected={filterStatus}
-          onChange={setFilterStatus}
-          optionLabel={s => STATUS_LABELS[s] ?? s}
-        />
-        <MultiSelectFilter
-          label="Priorità"
-          options={PRIORITY_OPTIONS}
-          selected={filterPriority}
-          onChange={setFilterPriority}
-          optionLabel={p => PRIORITY_LABELS[p] ?? p}
-        />
-        <MultiSelectFilter
-          label="Operatore"
-          options={['null', ...itUsers.map(u => u.id.toString())]}
-          selected={filterAssigned}
-          onChange={setFilterAssigned}
-          optionLabel={id => id === 'null' ? 'Non assegnato' : (itUsers.find(u => u.id.toString() === id)?.display_name ?? id)}
-        />
-      </div>
+        <div className="[&>div>button]:h-full [&>div>button]:min-h-10 [&>div>button]:w-full [&>div>button]:text-sm">
+          <MultiSelectFilter
+            label="Stato"
+            options={STATUS_OPTIONS}
+            selected={filterStatus}
+            onChange={setFilterStatus}
+            optionLabel={s => STATUS_LABELS[s] ?? s}
+          />
+        </div>
+        <div className="[&>div>button]:h-full [&>div>button]:min-h-10 [&>div>button]:w-full [&>div>button]:text-sm">
+          <MultiSelectFilter
+            label="Priorità"
+            options={PRIORITY_OPTIONS}
+            selected={filterPriority}
+            onChange={setFilterPriority}
+            optionLabel={p => PRIORITY_LABELS[p] ?? p}
+          />
+        </div>
+        <div className="[&>div>button]:h-full [&>div>button]:min-h-10 [&>div>button]:w-full [&>div>button]:text-sm">
+          <MultiSelectFilter
+            label="Operatore"
+            options={['null', ...itUsers.map(u => u.id.toString())]}
+            selected={filterAssigned}
+            onChange={setFilterAssigned}
+            optionLabel={id => id === 'null' ? 'Non assegnato' : (itUsers.find(u => u.id.toString() === id)?.display_name ?? id)}
+          />
+        </div>
+      </FilterBar>
 
       {/* Table */}
       <div className="overflow-x-auto border-t border-line">
@@ -612,9 +628,7 @@ export default function TicketDashboard() {
             title="Nessun ticket trovato"
             hint="Prova a cambiare i filtri."
             action={(filterStatus.size || filterPriority.size || filterAssigned.size || filterQ) ? (
-              <button type="button" className="btn-secondary" onClick={() => {
-                setFilterStatus(new Set()); setFilterPriority(new Set()); setFilterAssigned(new Set()); setFilterQ('');
-              }}>Azzera filtri</button>
+              <button type="button" className="btn-secondary" onClick={resetFilters}>Azzera filtri</button>
             ) : undefined}
           />
         ) : (

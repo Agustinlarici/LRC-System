@@ -175,7 +175,7 @@ export function GestisciCapiModal({ capi, onClose, onChanged }: { capi: Capo[]; 
         <p className="text-sm text-muted">Nessun capo: importa un Excel per crearli.</p>
       ) : (
         <div className="space-y-2">
-          <div className="grid grid-cols-[1fr_9rem_auto] gap-2 text-[11px] font-medium uppercase tracking-wide text-muted">
+          <div className="grid grid-cols-[1fr_9rem_auto] gap-2 text-xs font-medium uppercase tracking-wide text-muted">
             <span>Capo</span><span>Colore</span><span />
           </div>
           {capi.map(k => {

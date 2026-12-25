@@ -12,6 +12,7 @@ import { Errore, EsitoDot, StatoBadge } from '@/components/ferrari/Comuni';
 import { IconaDestra, IconaSinistra } from '@/components/ferrari/Icone';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 const PAGINA = 50;
 
@@ -89,7 +90,7 @@ export default function SchedePage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-6">
           {STATI.map(s => (
             <button key={s.value} onClick={() => { setStato(stato === s.value ? '' : s.value); setPagina(0); }}
-              className={`text-left rounded-card border p-3 transition-colors ${stato === s.value ? 'border-blue-500 bg-accent-soft' : 'border-line bg-white hover:bg-stone-50'}`}>
+              className={`text-left rounded-card border p-3 transition-colors ${stato === s.value ? 'border-accent bg-accent-soft' : 'border-line bg-white hover:bg-stone-50'}`}>
               <div className="text-2xl font-bold text-ink-900">{conta(s.value)}</div>
               <div className="text-xs text-muted">{s.label}</div>
             </button>
@@ -100,7 +101,7 @@ export default function SchedePage() {
       {riepilogo && (riepilogo.proposte.codici + riepilogo.proposte.componenti > 0 || riepilogo.ia_in_ritardo > 0) && (
         <div className="mb-6 flex flex-wrap gap-3 text-sm">
           {riepilogo.proposte.codici + riepilogo.proposte.componenti > 0 && (
-            <Link href="/ferrari/conoscenza" className="rounded-ctl bg-warning-soft border border-amber-200 text-warning px-3 py-2 hover:bg-warning-soft">
+            <Link href="/ferrari/conoscenza" className="rounded-ctl bg-warning-soft border border-warning/30 text-warning px-3 py-2 hover:bg-warning-soft">
               {riepilogo.proposte.codici + riepilogo.proposte.componenti} regole proposte aspettano l&apos;approvazione del supervisore
             </Link>
           )}
@@ -117,7 +118,7 @@ export default function SchedePage() {
           onDragOver={e => { e.preventDefault(); setTrascina(true); }}
           onDragLeave={() => setTrascina(false)}
           onDrop={e => { e.preventDefault(); setTrascina(false); invia(Array.from(e.dataTransfer.files)); }}
-          className={`mb-6 rounded-card border-2 border-dashed p-6 text-center transition-colors ${trascina ? 'border-blue-500 bg-accent-soft' : 'border-line bg-white'}`}
+          className={`mb-6 rounded-card border-2 border-dashed p-6 text-center transition-colors ${trascina ? 'border-accent bg-accent-soft' : 'border-line bg-white'}`}
         >
           <p className="text-sm text-ink-700 mb-3">Trascina qui gli Excel di Ferrari (.xls / .xlsx) oppure</p>
           <input ref={inputRef} type="file" multiple accept=".xls,.xlsx" className="hidden"
@@ -148,8 +149,10 @@ export default function SchedePage() {
         </div>
       )}
 
-      <form className="flex flex-wrap items-end gap-3 mb-4" onSubmit={e => { e.preventDefault(); setQApplicata(q.trim()); setPagina(0); }}>
-        <div className="flex-1 min-w-[220px]">
+      <div className="bg-white rounded-card border border-line">
+      <form onSubmit={e => { e.preventDefault(); setQApplicata(q.trim()); setPagina(0); }}>
+        <FilterBar className="border-b border-line" active={[q, stato, esito].filter(Boolean).length} onReset={() => { setQ(''); setQApplicata(''); setStato(''); setEsito(''); setPagina(0); }}>
+        <div className="col-span-2">
           <label className="label">Cerca</label>
           <input className="input" placeholder="Commessa, matricola, modello, nome file…" value={q} onChange={e => setQ(e.target.value)} />
         </div>
@@ -169,10 +172,11 @@ export default function SchedePage() {
             <option value="ROSSO">Rosso</option>
           </select>
         </div>
-        <button className="btn-secondary" type="submit">Cerca</button>
+        <button className="btn-secondary self-end justify-self-start" type="submit">Cerca</button>
+        </FilterBar>
       </form>
 
-      <div className="bg-white rounded-card border border-line overflow-x-auto">
+      <div className="overflow-x-auto rounded-b-card">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-stone-50 text-muted">
@@ -201,8 +205,8 @@ export default function SchedePage() {
                 <td className="py-2 px-4">{r.paese ?? '—'}{r.mercato_codice ? <span className="text-muted"> ({r.mercato_codice})</span> : null}</td>
                 <td className="py-2 px-4">
                   <StatoBadge stato={r.stato} />
-                  {r.campione && r.stato === 'IN_REVISIONE' && <div className="text-[11px] text-muted mt-0.5">a campione</div>}
-                  {r.stato === 'QUARANTENA' && <div className="text-[11px] text-danger mt-0.5 max-w-[220px] truncate" title={r.quarantena_motivo ?? ''}>{r.quarantena_motivo}</div>}
+                  {r.campione && r.stato === 'IN_REVISIONE' && <div className="text-xs text-muted mt-0.5">a campione</div>}
+                  {r.stato === 'QUARANTENA' && <div className="text-xs text-danger mt-0.5 max-w-[220px] truncate" title={r.quarantena_motivo ?? ''}>{r.quarantena_motivo}</div>}
                 </td>
                 <td className="py-2 px-4"><EsitoDot esito={r.esito} /></td>
                 <td className="py-2 px-4 text-right">
@@ -215,6 +219,7 @@ export default function SchedePage() {
             ))}
           </tbody>
         </table>
+      </div>
       </div>
 
       {nPagine > 1 && (

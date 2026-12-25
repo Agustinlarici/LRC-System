@@ -10,6 +10,8 @@ interface PromptOptions {
   message?: string;
   label: string;
   placeholder?: string;
+  /** Testo già scritto nel campo (per modificare un valore esistente) */
+  defaultValue?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   /** Se presente mostra un terzo bottone che risponde SKIP_ALL (es. per chiudere una serie di richieste) */
@@ -27,7 +29,7 @@ export function usePromptDialog() {
 
   const ask = useCallback((o: PromptOptions) => new Promise<PromptResult>(resolve => {
     resolver.current = resolve;
-    setValue('');
+    setValue(o.defaultValue ?? '');
     setOpts(o);
   }), []);
 
@@ -40,6 +42,9 @@ export function usePromptDialog() {
   const dialog = opts && (
     <div className="fixed inset-0 bg-ink-950/40 flex items-center justify-center z-[100] p-4" onClick={() => close(null)}>
       <form
+        role="dialog"
+        aria-modal="true"
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } }}
         className="bg-white rounded-card shadow-float w-full max-w-md p-6 space-y-4"
         onClick={e => e.stopPropagation()}
         onSubmit={e => { e.preventDefault(); close(value.trim() || null); }}

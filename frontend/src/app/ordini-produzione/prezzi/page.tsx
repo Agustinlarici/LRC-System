@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 // «Ordini produzione» → Prezzi (prova): per ogni riga di despacho, il prezzo della fatturazione ATTUALE e quello calcolato dai valori dei
 // componenti (regole di prezzo di questa sezione). Serve solo a confrontare: la fatturazione di oggi non si tocca.
@@ -65,14 +66,6 @@ export default function PrezziPage() {
         <p>«Diverso» = i due prezzi non coincidono; «senza dati» = la riga non ha un componente (ordini non ancora arrivati o articolo fuori dal catalogo).</p>
       </ComeFunziona>
 
-      <div className="d-print-none mb-4 flex flex-wrap items-end gap-3">
-        <label className="text-sm">Dal<input type="date" className="input !w-40" value={from} onChange={e => setFrom(e.target.value)} /></label>
-        <label className="text-sm">Al<input type="date" className="input !w-40" value={to} onChange={e => setTo(e.target.value)} /></label>
-        <label className="text-sm">Commessa<input className="input !w-40" value={commessa} onChange={e => setCommessa(e.target.value)} placeholder="…" /></label>
-        <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={tutte} onChange={e => setTutte(e.target.checked)} /> Mostra anche le righe uguali</label>
-        {occupato && <span className="pb-2 text-sm text-muted">Calcolo…</span>}
-      </div>
-
       {r && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
@@ -84,11 +77,19 @@ export default function PrezziPage() {
         </div>
       )}
 
+      <div className="card !p-0">
+        <FilterBar className="border-b border-line">
+          <label className="text-sm">Dal<input type="date" className="input" value={from} onChange={e => setFrom(e.target.value)} /></label>
+          <label className="text-sm">Al<input type="date" className="input" value={to} onChange={e => setTo(e.target.value)} /></label>
+          <label className="text-sm">Commessa<input className="input" value={commessa} onChange={e => setCommessa(e.target.value)} placeholder="…" /></label>
+          <label className="col-span-2 flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={tutte} onChange={e => setTutte(e.target.checked)} /> Mostra anche le righe uguali</label>
+          {occupato && <span className="self-end pb-2 text-sm text-muted">Calcolo…</span>}
+        </FilterBar>
       {!dati || dati.righe.length === 0 ? (
-        <div className="card"><EmptyState title={dati ? (tutte ? 'Nessuna riga' : 'Nessuna differenza') : 'Carico…'}
+        <div><EmptyState title={dati ? (tutte ? 'Nessuna riga' : 'Nessuna differenza') : 'Carico…'}
           hint={dati ? 'Se tutto risulta «senza dati» controlla che gli ordini siano arrivati, che i componenti siano nel catalogo e che le regole di Ordini produzione e quelle di prezzo siano attive.' : undefined} /></div>
       ) : (
-        <div className="card overflow-x-auto !p-0">
+        <div className="overflow-x-auto rounded-b-card">
           <table className="w-full text-sm">
             <thead><tr>
               <th className={th}>Despacho</th><th className={th}>Data</th><th className={th}>Commessa</th><th className={th}>Articolo</th><th className={`${th} text-right`}>Qtà</th>
@@ -116,6 +117,7 @@ export default function PrezziPage() {
           </table>
         </div>
       )}
+      </div>
     </div>
   );
 }

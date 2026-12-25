@@ -304,13 +304,13 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
                     setProvaTolta(spostata);
                     setInProva(spostata ? false : !!employee.in_prova);
                   }} />
-                  {provaTolta && <p className="text-[11px] text-warning mt-1">Data spostata più avanti: «In prova» è stato tolto. Se serve, riattivalo qui sopra prima di salvare.</p>}
-                  <p className="text-[11px] text-muted mt-1">Con stato Cessato, se vuota verrà usata la data di oggi. Una data futura con stato Attivo indica la scadenza del contratto.</p>
+                  {provaTolta && <p className="text-xs text-warning mt-1">Data spostata più avanti: «In prova» è stato tolto. Se serve, riattivalo qui sopra prima di salvare.</p>}
+                  <p className="text-xs text-muted mt-1">Con stato Cessato, se vuota verrà usata la data di oggi. Una data futura con stato Attivo indica la scadenza del contratto.</p>
                   <label className="flex items-center gap-2 mt-2 text-sm text-ink-800 cursor-pointer">
                     <input type="checkbox" checked={cessBloccata} onChange={e => setCessBloccata(e.target.checked)} />
                     Non sincronizzare con Osti
                   </label>
-                  <p className="text-[11px] text-muted mt-1">Attivo: la sync di Osti non cambia più questa data né lo stato (resta quella inserita qui).</p>
+                  <p className="text-xs text-muted mt-1">Attivo: la sync di Osti non cambia più questa data né lo stato (resta quella inserita qui).</p>
                 </div>
               </div>
             </div>
@@ -363,7 +363,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
 
           {fullManage && (
             <div>
-              <p className="text-sm font-semibold text-gray-700 mb-2">Domicilio</p>
+              <p className="text-sm font-semibold text-ink-700 mb-2">Domicilio</p>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div><label className="label">Indirizzo<OstiMark /></label><input className="input" maxLength={255} value={form.domicilio_indirizzo} onChange={e => set('domicilio_indirizzo', e.target.value)} /></div>
                 <div><label className="label">Città<OstiMark /></label><input className="input" maxLength={100} value={form.domicilio_citta} onChange={e => set('domicilio_citta', e.target.value)} /></div>

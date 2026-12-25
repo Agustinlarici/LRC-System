@@ -11,6 +11,7 @@ import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 const TONO: Record<Origine, Tone> = { 'scheda+nota': 'success', 'piu info scheda': 'brand', 'solo scheda': 'neutral', 'manca in nota': 'warning', 'solo nota': 'warning', 'non coincide': 'danger', default: 'info' };
 
@@ -71,23 +72,24 @@ function Contenuto() {
       <PageHeader title="Componenti" description="Cosa ha ogni commessa, da scheda e nota ordine" />
       <Errore messaggio={errore} />
       <OrdiniNav />
-      <div className="card d-print-none mb-4 flex flex-wrap items-center gap-3 !py-3">
+      <SigleIaIgnorate puoGestire={puoGestire} onCambia={() => void carica(modello, q.trim())} />
+      <div className="card !p-0">
+      <FilterBar className="border-b border-line">
         {modelli.length > 0 && (
-          <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
+          <select className="input" aria-label="Modello" value={modello} onChange={e => setModello(e.target.value)}>
             {modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>
         )}
-        <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
-        <select className="input !w-auto" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtra per stato">
+        <input className="input" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} />
+        <select className="input" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtra per stato">
           {FILTRI.map(f => <option key={f.v} value={f.v}>{f.l}</option>)}
         </select>
-        <span className="text-sm text-muted">{righe.length} componenti</span>
-      </div>
-      <SigleIaIgnorate puoGestire={puoGestire} onCambia={() => void carica(modello, q.trim())} />
+        <span className="self-center text-sm text-muted">{righe.length} componenti</span>
+      </FilterBar>
       {!dati || righe.length === 0 ? (
-        <div className="card"><EmptyState title={dati ? 'Nessun componente' : 'Carico…'} hint={dati ? 'Servono schede caricate, componenti approvati nel Catalogo e regole assegnate ai componenti (pagina Regole).' : undefined} /></div>
+        <div><EmptyState title={dati ? 'Nessun componente' : 'Carico…'} hint={dati ? 'Servono schede caricate, componenti approvati nel Catalogo e regole assegnate ai componenti (pagina Regole).' : undefined} /></div>
       ) : (
-        <div className="card overflow-x-auto !p-0">
+        <div className="overflow-x-auto rounded-b-card">
           <table className="w-full text-sm">
             <thead><tr><th className={th}>Commessa</th><th className={th}>Componente</th><th className={th}>Codice</th><th className={th}>Cosa ha</th></tr></thead>
             <tbody>
@@ -137,6 +139,7 @@ function Contenuto() {
           </table>
         </div>
       )}
+      </div>
     </div>
   );
 }

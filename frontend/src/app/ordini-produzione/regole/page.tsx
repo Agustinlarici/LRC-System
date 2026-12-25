@@ -16,6 +16,8 @@ import { useToast } from '@/components/ui/Toast';
 import { ExcelImportButton } from '@/app/produzione/_components/ExcelImportButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // «Ordini produzione» → Regole: una riga = una regola con i due motori di oggi.
 //  · Scheda (come «Programma produzione schede»): sigle + cosa leggo (valore / descrizione / solo se c'è / colori e, se non ce ne sono, il testo).
@@ -137,6 +139,7 @@ export default function RegolePage() {
       && (!p || (r.nota?.passi ?? []).some(x => x.cerca.some(w => w.toUpperCase().includes(p)))) && (!e || r.etichetta.toLowerCase().includes(e)));
   }, [regole, fComp, fSigla, fParola, fEtich, fSenza, fUnLato, senzaComponente]);
 
+  const { confirm, dialog } = useConfirmDialog();
   const cell = 'input !px-1.5 !py-1 !text-xs';
   const filtro = 'input !px-2.5 !py-1.5 !text-xs font-normal min-w-[6.5rem]';
   const set = (p: Partial<Bozza>) => setNuova(b => ({ ...b, ...p }));
@@ -209,19 +212,21 @@ export default function RegolePage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-4 text-sm text-muted">
-            <span>{filtrate.length === regole.length ? regole.length : `${filtrate.length} di ${regole.length}`} regole</span>
-            <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={fSenza} onChange={e => setFSenza(e.target.checked)} />Solo senza componente</label>
+          <div className="rounded-card bg-white shadow-card">
+          <FilterBar className="border-b border-line text-sm text-muted" active={[fComp, fEtich, fSigla, fParola, fSenza, fUnLato].filter(Boolean).length}
+            onReset={() => { setFComp(''); setFEtich(''); setFSigla(''); setFParola(''); setFSenza(false); setFUnLato(false); }}>
+            <span className="self-center">{filtrate.length === regole.length ? regole.length : `${filtrate.length} di ${regole.length}`} regole</span>
+            <label className="col-span-2 flex items-center gap-2 text-ink"><input type="checkbox" checked={fSenza} onChange={e => setFSenza(e.target.checked)} />Solo senza componente</label>
             {nSenza > 0 && <StatusBadge tone="danger">{nSenza} attive senza componente</StatusBadge>}
-            <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={fUnLato} onChange={e => setFUnLato(e.target.checked)} />Solo con un lato solo (scheda o nota)</label>
+            <label className="col-span-2 flex items-center gap-2 text-ink"><input type="checkbox" checked={fUnLato} onChange={e => setFUnLato(e.target.checked)} />Solo con un lato solo (scheda o nota)</label>
             {nUnLato > 0 && <StatusBadge tone="warning">{nUnLato} attive con un lato solo</StatusBadge>}
-          </div>
-          {filtrate.length > RIGHE_MAX && <p className="text-sm text-muted">Mostrate le prime {RIGHE_MAX} di {filtrate.length}: usa i filtri per trovare le altre.</p>}
+          </FilterBar>
+          {filtrate.length > RIGHE_MAX && <p className="px-4 py-2 text-sm text-muted">Mostrate le prime {RIGHE_MAX} di {filtrate.length}: usa i filtri per trovare le altre.</p>}
 
-          <div className="overflow-x-auto rounded-card bg-white shadow-card">
+          <div className="overflow-x-auto rounded-b-card">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
                   <th className="px-3 py-2.5 text-left font-medium">Modello</th>
                   <th className="px-3 py-2.5 text-left font-medium">Componenti</th>
                   <th className="px-3 py-2.5 text-left font-medium">Etichetta</th>
@@ -304,7 +309,7 @@ export default function RegolePage() {
                         {puoModificare && (
                           <>
                             <button onClick={() => setEdit({ id: r.id, b: bozzaDa(r) })} className="mr-3 text-xs text-accent-ink">Modifica</button>
-                            <button onClick={() => { if (confirm('Eliminare questa regola?')) void esegui(() => regoleApi.elimina(r.id)); }} className="text-xs text-danger">Elimina</button>
+                            <button onClick={async () => { if (await confirm({ title: 'Eliminare questa regola?', confirmLabel: 'Elimina', danger: true })) void esegui(() => regoleApi.elimina(r.id)); }} className="text-xs text-danger">Elimina</button>
                           </>
                         )}
                       </td>
@@ -314,9 +319,11 @@ export default function RegolePage() {
               </tbody>
             </table>
           </div>
+          </div>
           <Valori puoModificare={puoModificare} />
         </div>
       )}
+      {dialog}
     </div>
   );
 }

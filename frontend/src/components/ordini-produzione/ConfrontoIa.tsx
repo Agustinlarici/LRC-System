@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { iaApi, TIPO_DISCREPANZA, type DettaglioJob } from '@/lib/ferrari-ia';
 import { iaSigleApi } from '@/lib/ordini-produzione';
+import { Modal } from '@/components/ui/Modal';
 
 // Differenze tra la lettura della VM (per codice di sigla) e quella della IA, per una commessa. Sola lettura: i dati li calcola il backend
 // (modulo ferrari/ia); qui si mostrano soltanto, aperti dalla riga della commessa.
@@ -30,8 +31,8 @@ export function ConfrontoIaDialog({ commessa, jobId, sigle, onChiudi }: { commes
   const avvisi = (r?.avvisi ?? []).filter(x => tutte || serve(x.codice));
   const nascoste = (r?.discrepanze.length ?? 0) - differenze.length + (r?.avvisi?.length ?? 0) - avvisi.length;
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClick={onChiudi}>
-      <div className="max-h-[85vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-card bg-white p-6 shadow-xl" role="dialog" aria-label={`Confronto VM e IA, commessa ${commessa}`} onClick={e => e.stopPropagation()}>
+    <Modal onClose={onChiudi} z="z-[100]" className="max-w-3xl">
+      <div className="max-h-[85vh] space-y-4 overflow-y-auto rounded-card bg-white p-6 shadow-float">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-medium text-ink">Commessa {commessa}: lettura VM e lettura IA</h2>
           <button type="button" className="btn-secondary text-sm" onClick={onChiudi}>Chiudi</button>
@@ -80,6 +81,6 @@ export function ConfrontoIaDialog({ commessa, jobId, sigle, onChiudi }: { commes
           </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

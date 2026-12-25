@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Modal } from '@/components/ui/Modal';
 
 export const MAX_NOTA_VISTA = 500;
 
@@ -10,14 +11,13 @@ export function NotaVistaDialog({ titolo, messaggio, iniziale, conferma, onConfe
 }) {
   const [nota, setNota] = useState(iniziale);
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" onClick={onAnnulla}>
+    <Modal onClose={onAnnulla} z="z-[100]" className="max-w-md">
       <form
-        className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl"
-        onClick={e => e.stopPropagation()}
+        className="space-y-4 rounded-card bg-white p-6 shadow-float"
         onSubmit={e => { e.preventDefault(); onConferma(nota.trim()); }}
       >
-        <h2 className="text-base font-medium text-gray-900">{titolo}</h2>
-        {messaggio && <p className="text-sm text-gray-500">{messaggio}</p>}
+        <h2 className="text-base font-medium text-ink-900">{titolo}</h2>
+        {messaggio && <p className="text-sm text-muted">{messaggio}</p>}
         <div>
           <label className="label" htmlFor="nota-vista">Cosa è successo? (facoltativo)</label>
           <textarea id="nota-vista" autoFocus className="input w-full" rows={4} maxLength={MAX_NOTA_VISTA} value={nota}
@@ -29,6 +29,6 @@ export function NotaVistaDialog({ titolo, messaggio, iniziale, conferma, onConfe
           <button type="submit" className="btn-primary text-sm">{conferma}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

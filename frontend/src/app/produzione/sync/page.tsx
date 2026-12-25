@@ -120,7 +120,7 @@ export default function ProduzioneSyncPage() {
       <div className="bg-white rounded-card shadow-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Tipo</th>
               <th className="py-2.5 px-4 text-left font-medium">Iniziato</th>
               <th className="py-2.5 px-4 text-right font-medium">Righe</th>

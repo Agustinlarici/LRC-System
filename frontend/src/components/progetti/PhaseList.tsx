@@ -65,7 +65,7 @@ function PhaseBlock({ title, phase, tasks, project, people, reload }: BlockProps
             className={`h-3.5 w-3.5 transition-transform ${closed ? '-rotate-90' : ''}`} aria-hidden><path d="M6 9l6 6 6-6" /></svg>
         </button>
         {phase ? (
-          <input className="min-w-0 flex-1 basis-36 rounded-lg border border-transparent bg-transparent px-1.5 py-0.5 text-base font-semibold text-ink-900 hover:bg-stone-100 focus:border-accent focus:bg-white focus:outline-none"
+          <input className="min-w-0 flex-1 basis-36 rounded-ctl border border-transparent bg-transparent px-1.5 py-0.5 text-base font-semibold text-ink-900 hover:bg-stone-100 focus:border-accent focus:bg-white focus:outline-none"
             aria-label="Nome della fase" value={name} maxLength={200}
             onChange={e => setName(e.target.value)}
             onBlur={() => { const n = name.trim(); if (n && n !== phase.name) run(() => api.patch(`/api/progetti/phases/${phase.id}`, { name: n })); else setName(phase.name); }} />
@@ -76,7 +76,7 @@ function PhaseBlock({ title, phase, tasks, project, people, reload }: BlockProps
         {overdue && <StatusBadge tone="danger">Scaduta</StatusBadge>}
         <div className="flex min-w-[120px] flex-1 basis-40 items-center gap-2.5">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100">
-            <div className={`h-full rounded-full ${complete ? 'bg-green-600' : 'bg-accent-ink'}`} style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full ${complete ? 'bg-success' : 'bg-accent-ink'}`} style={{ width: `${pct}%` }} />
           </div>
           <span className="text-xs tabular-nums text-muted">{done}/{total}</span>
         </div>

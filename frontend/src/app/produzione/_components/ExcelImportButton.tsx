@@ -61,7 +61,7 @@ export function ExcelImportButton({ endpoint, onDone, label = 'Carica Excel' }: 
           {result.skipped > 0 && <> · Saltate: <span className="text-warning">{result.skipped}</span></>}
           {result.warnings.length > 0 && (
             <details className="mt-0.5">
-              <summary className="cursor-pointer text-orange-600">{result.warnings.length} avvisi</summary>
+              <summary className="cursor-pointer text-warning">{result.warnings.length} avvisi</summary>
               <ul className="mt-1 space-y-0.5 max-h-32 overflow-y-auto">
                 {result.warnings.map((w, i) => <li key={i}>{w}</li>)}
               </ul>

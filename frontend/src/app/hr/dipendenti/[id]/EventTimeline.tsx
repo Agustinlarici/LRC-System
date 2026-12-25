@@ -107,7 +107,7 @@ export function EventTimeline({ employeeId, employee, departments, plants, allEm
                 </p>
               )}
               {ev.note && <p className="text-xs text-muted mt-0.5">{ev.note}</p>}
-              {ev.created_by_name && <p className="text-[10px] text-stone-300 mt-0.5">registrato da {ev.created_by_name}</p>}
+              {ev.created_by_name && <p className="text-xs text-stone-300 mt-0.5">registrato da {ev.created_by_name}</p>}
             </div>
           ))}
         </div>

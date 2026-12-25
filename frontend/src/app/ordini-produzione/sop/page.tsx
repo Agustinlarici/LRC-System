@@ -13,6 +13,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { Tabs } from '@/components/ui/Tabs';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 type Scheda = 'differenze' | 'colonne' | 'regole';
 const TONO: Record<TipoDifferenza, Tone> = { diverso: 'danger', solo_sop: 'warning', solo_vm: 'info' };
@@ -35,6 +37,7 @@ export default function OrdiniSopPage() {
   const [fCom, setFCom] = useState('');
   const [fStato, setFStato] = useState<'' | 'da_vedere' | 'viste'>('');
   const [limite, setLimite] = useState(PASSO);
+  const { confirm, dialog } = useConfirmDialog();
   // finestra della nota: quali differenze, cosa dice e cosa fa il bottone (segnare come viste o solo correggere la nota)
   const [dialogo, setDialogo] = useState<{ ds: DifferenzaSop[]; titolo: string; messaggio?: string; iniziale: string; conferma: string } | null>(null);
 
@@ -201,35 +204,35 @@ export default function OrdiniSopPage() {
               {tab === 'differenze' && (
                 <>
               <h2 className="mb-2 text-sm font-semibold text-ink-700">Differenze ({num(differenze.length)}{conf.troncato ? '+' : ''}) <span className="font-normal text-muted">· {num(daVedere)} da vedere, {num(conf.differenze.length - daVedere)} viste</span></h2>
-              <div className="d-print-none mb-3 flex flex-wrap items-center gap-2">
-                <input className="input !w-44" placeholder="Commessa…" value={fCom} onChange={e => { setFCom(e.target.value); setLimite(PASSO); }} />
-                <select className="input !w-auto" value={fCol} onChange={e => { setFCol(e.target.value); setLimite(PASSO); }}>
+              <div className="rounded-card border border-line bg-white">
+              <FilterBar className="border-b border-line" active={[fCom, fCol, fTipo, fStato].filter(Boolean).length} onReset={() => { setFCol(''); setFTipo(''); setFCom(''); setFStato(''); }}>
+                <input className="input" placeholder="Commessa…" value={fCom} onChange={e => { setFCom(e.target.value); setLimite(PASSO); }} />
+                <select className="input" value={fCol} onChange={e => { setFCol(e.target.value); setLimite(PASSO); }}>
                   <option value="">Tutte le colonne</option>{conf.colonne.filter(c => c.diverso + c.solo_sop + c.solo_vm > 0).map(c => <option key={c.colonna}>{c.colonna}</option>)}
                 </select>
-                <select className="input !w-auto" value={fTipo} onChange={e => { setFTipo(e.target.value); setLimite(PASSO); }}>
+                <select className="input" value={fTipo} onChange={e => { setFTipo(e.target.value); setLimite(PASSO); }}>
                   <option value="">Tutti i tipi</option>{(Object.keys(TIPO_DIFFERENZA) as TipoDifferenza[]).map(t => <option key={t} value={t}>{TIPO_DIFFERENZA[t]}</option>)}
                 </select>
-                <select className="input !w-auto" value={fStato} aria-label="Viste o da vedere" onChange={e => { setFStato(e.target.value as typeof fStato); setLimite(PASSO); }}>
+                <select className="input" value={fStato} aria-label="Viste o da vedere" onChange={e => { setFStato(e.target.value as typeof fStato); setLimite(PASSO); }}>
                   <option value="">Viste e da vedere</option><option value="da_vedere">Solo da vedere</option><option value="viste">Solo viste</option>
                 </select>
-                {(fCol || fTipo || fCom || fStato) && <button className="btn-secondary !py-1" onClick={() => { setFCol(''); setFTipo(''); setFCom(''); setFStato(''); }}>Azzera i filtri</button>}
                 {puoGestire && daSegnare.length > 0 && (
-                  <button className="btn-secondary ml-auto !py-1"
-                    onClick={() => {
+                  <button className="btn-secondary col-span-2 justify-self-end"
+                    onClick={async () => {
                       if (fStato !== 'viste') setDialogo({ ds: daSegnare, titolo: 'Segna come viste', messaggio: `${num(daSegnare.length)} differenze: la stessa nota vale per tutte.`, iniziale: '', conferma: `Segna come viste (${num(daSegnare.length)})` });
-                      else if (daSegnare.length <= 20 || confirm(`Rimettere da vedere ${num(daSegnare.length)} differenze?`)) void segna(daSegnare, false);
+                      else if (daSegnare.length <= 20 || await confirm({ title: `Rimettere da vedere ${num(daSegnare.length)} differenze?` })) void segna(daSegnare, false);
                     }}>
                     {fStato === 'viste' ? `Rimetti da vedere (${num(daSegnare.length)})` : `Segna come viste (${num(daSegnare.length)})`}
                   </button>
                 )}
-              </div>
+              </FilterBar>
               {differenze.length === 0 ? (
-                <div className="rounded-card border border-line bg-white">
+                <div>
                   <EmptyState title={conf.differenze.length === 0 ? 'Nessuna differenza: tutto quello che si può controllare coincide.' : 'Nessuna differenza con questi filtri.'}
                     action={conf.differenze.length > 0 && <button type="button" className="btn-secondary" onClick={() => { setFCol(''); setFTipo(''); setFCom(''); setFStato(''); }}>Azzera i filtri</button>} />
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-card border border-line bg-white">
+                <div className="overflow-x-auto rounded-b-card">
                   <table className="w-full text-sm">
                     <thead><tr className="border-b border-line bg-stone-50 text-left text-muted">
                       {puoGestire && <th className="w-10 px-4 py-2 font-medium" title="Vista">Vista</th>}<th className="px-4 py-2 font-medium">Commessa</th><th className="px-4 py-2 font-medium">Colonna</th><th className="px-4 py-2 font-medium">SOP</th><th className="px-4 py-2 font-medium">VM</th><th className="px-4 py-2 font-medium">Differenza</th>
@@ -257,6 +260,7 @@ export default function OrdiniSopPage() {
                   {differenze.length > limite && <div className="border-t border-line p-3 text-center"><button className="btn-secondary" onClick={() => setLimite(l => l + PASSO)}>Mostra altre {Math.min(PASSO, differenze.length - limite)}</button></div>}
                 </div>
               )}
+              </div>
               {conf.troncato && <p className="mt-2 text-xs text-warning">Troppe differenze: se ne mostrano le prime. Correggi le regole delle colonne con piu&apos; differenze e confronta di nuovo.</p>}
 
               {conf.non_caricate.length > 0 && (
@@ -272,6 +276,7 @@ export default function OrdiniSopPage() {
           )}
         </>
       )}
+      {dialog}
     </div>
   );
 }

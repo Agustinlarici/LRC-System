@@ -9,6 +9,7 @@ import { ValoriComp } from '@/components/ferrari/RegoleComponenti';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconSettings } from '@/components/icons/ModuleIcons';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 // «Per componente»: una riga per commessa, una colonna per componente. Quello che c'e' in ogni cella lo decidono le regole
 // (pagina Regole): passando sopra un valore si vede quale regola lo ha prodotto.
@@ -48,32 +49,34 @@ export default function PerComponentePage() {
 
       <VistaToggle />
 
+      {t && (
+      <div className="rounded-card border border-line bg-white print:border-0">
       {t && t.modelli.length > 0 && (
-        <div className="d-print-none mb-4 flex flex-wrap items-center gap-2">
-          <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
+        <FilterBar className="border-b border-line">
+          <select className="input" aria-label="Modello" value={modello} onChange={e => setModello(e.target.value)}>
             {t.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
           </select>
-          <input className="input !w-48" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
-          <span className="text-sm text-muted">{t.righe.length} commesse</span>
+          <input className="input" placeholder="Commessa…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
+          <span className="self-center text-sm text-muted">{t.righe.length} commesse</span>
           {puoModificare && t.regole_attive > 0 && t.non_coperte.length > 0 && (
-            <Link href="/ferrari/regole" className="text-xs text-muted hover:text-ink-900" title={t.non_coperte.map(x => `${x.sigla} (${x.schede})`).join(', ')}>
+            <Link href="/ferrari/regole" className="self-center text-xs text-muted hover:text-ink-900" title={t.non_coperte.map(x => `${x.sigla} (${x.schede})`).join(', ')}>
               {t.non_coperte.length} sigle senza regola
             </Link>
           )}
-        </div>
+        </FilterBar>
       )}
 
-      {!t ? null : t.modelli.length === 0 ? (
-        <div className="rounded-card border border-line bg-white"><EmptyState title="Non c'è ancora nessuna scheda" hint="Carica un Excel dalla pagina principale." action={<Link href="/ferrari" className="btn-secondary">Vai alla pagina principale</Link>} /></div>
+      {t.modelli.length === 0 ? (
+        <div><EmptyState title="Non c'è ancora nessuna scheda" hint="Carica un Excel dalla pagina principale." action={<Link href="/ferrari" className="btn-secondary">Vai alla pagina principale</Link>} /></div>
       ) : t.regole_attive === 0 ? (
-        <div className="rounded-card border border-line bg-white">
+        <div>
           <EmptyState title={`Nessuna regola per ${t.modello}`} hint="Le regole dicono cosa mettere in ogni componente a partire dalle sigle della scheda."
             action={<Link href="/ferrari/regole" className="btn-primary">{puoModificare ? 'Crea le regole' : 'Vedi le regole'}</Link>} />
         </div>
       ) : t.righe.length === 0 ? (
-        <div className="rounded-card border border-line bg-white"><EmptyState title="Nessuna commessa trovata" /></div>
+        <div><EmptyState title="Nessuna commessa trovata" /></div>
       ) : (
-        <div className="print-a4 overflow-auto max-h-[75vh] rounded-card border border-line bg-white print:max-h-none print:overflow-visible print:border-0">
+        <div className="print-a4 overflow-auto max-h-[75vh] rounded-b-card print:max-h-none print:overflow-visible">
           <table className="w-full text-sm operator-sheet">
             <thead>
               <tr className="border-b border-line bg-stone-50 text-muted">
@@ -97,6 +100,8 @@ export default function PerComponentePage() {
             </tbody>
           </table>
         </div>
+      )}
+      </div>
       )}
       <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } .d-print-none { display: none !important; } .operator-sheet { font-size: 8pt; } }`}</style>
     </div>

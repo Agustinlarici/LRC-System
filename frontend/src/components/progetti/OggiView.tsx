@@ -25,7 +25,7 @@ function Group({ title, tone, tasks, people, reload, limit }: GroupProps) {
   const shown = limit && !all ? tasks.slice(0, limit) : tasks;
   return (
     <section className="card">
-      <h2 className={`mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider ${color}`}>
+      <h2 className={`mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wider ${color}`}>
         {title}
         <span className="rounded-full bg-stone-100 px-2 text-xs normal-case tracking-normal text-stone-600 tabular-nums">{tasks.length}</span>
       </h2>

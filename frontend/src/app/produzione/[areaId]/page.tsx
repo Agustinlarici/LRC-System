@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import type { ProdArea, ProdSheetRow } from '@/types';
 import { SheetTable } from '../_components/SheetTable';
 import { FilterField } from '../_components/FilterField';
+import { FilterBar } from '@/components/ui/FilterBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -73,7 +74,8 @@ export default function ProduzioneAreaSheetPage() {
     [rows],
   );
 
-  const hasActiveFilters = !!(fCommessa || fCodice || fOrigine || fStato || fColore || fCaratt || fMax !== DEFAULT_MAX);
+  const activeFilters = [fCommessa, fCodice, fOrigine, fStato, fColore, fCaratt].filter(Boolean).length + (fMax !== DEFAULT_MAX ? 1 : 0);
+  const hasActiveFilters = activeFilters > 0;
 
   function resetFiltri() {
     setFCommessa(''); setFCodice(''); setFOrigine(''); setFStato(''); setFColore(''); setFCaratt(''); setFMax(DEFAULT_MAX);
@@ -99,9 +101,6 @@ export default function ProduzioneAreaSheetPage() {
     const max = parseInt(fMax, 10);
     return fMax.trim() && Number.isFinite(max) && max > 0 ? filtered.slice(0, max) : filtered;
   }, [rows, fCommessa, fCodice, fOrigine, fStato, fColore, fCaratt, fMax]);
-
-  const selectClass = 'input';
-  const inputClass  = 'input';
 
   if (loading) {
     return <SkeletonTable rows={10} cols={8} />;
@@ -131,57 +130,49 @@ export default function ProduzioneAreaSheetPage() {
       />
 
       <div className="bg-white rounded-card shadow-card overflow-hidden print:shadow-none print:rounded-none print:overflow-visible">
-      <div className="d-print-none p-5 border-b border-line">
-        {/* Filtri */}
-        <div>
-          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <p className="text-sm text-muted">
-              <span className="font-semibold text-ink-900">{filteredRows.length}</span> di {rows.length} righe
-            </p>
-            {hasActiveFilters && (
-              <Button variant="ghost" onClick={resetFiltri}>Cancella filtri</Button>
-            )}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-            <FilterField label="Commessa">
-              <input value={fCommessa} onChange={e => setFCommessa(e.target.value)} placeholder="Es. FL12345"
-                className={inputClass} />
-            </FilterField>
-            <FilterField label="Codice articolo">
-              <input value={fCodice} onChange={e => setFCodice(e.target.value)} placeholder="Es. 12345"
-                className={inputClass} />
-            </FilterField>
-            <FilterField label="Origine">
-              <select value={fOrigine} onChange={e => setFOrigine(e.target.value as typeof fOrigine)} className={selectClass}>
-                <option value="">Tutte</option>
-                <option value="confermato">Confermato</option>
-                <option value="forecast">Forecast</option>
-              </select>
-            </FilterField>
-            <FilterField label="Stato">
-              <select value={fStato} onChange={e => setFStato(e.target.value as typeof fStato)} className={selectClass}>
-                <option value="">Tutti</option>
-                <option value="attivo">Attivo</option>
-                <option value="spedito">Spedito</option>
-              </select>
-            </FilterField>
-            <FilterField label="Colore">
-              <select value={fColore} onChange={e => setFColore(e.target.value)} className={selectClass}>
-                <option value="">Tutti</option>
-                {coloriDisponibili.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </FilterField>
-            <FilterField label="Categoria / caratteristica">
-              <input value={fCaratt} onChange={e => setFCaratt(e.target.value)} placeholder="Es. Pelle nera"
-                className={inputClass} />
-            </FilterField>
-            <FilterField label="Righe da mostrare" highlight>
-              <input id="fMax" value={fMax} onChange={e => setFMax(e.target.value)} type="number" min={1} placeholder="Tutte"
-                title="Numero massimo di righe da mostrare/stampare — vuoto = tutte"
-                className="input text-center font-semibold !bg-accent-soft" />
-            </FilterField>
-          </div>
-        </div>
+      <div className="d-print-none border-b border-line">
+        <p className="px-4 pt-3 text-sm text-muted">
+          <span className="font-semibold text-ink-900">{filteredRows.length}</span> di {rows.length} righe
+        </p>
+        <FilterBar active={activeFilters} onReset={resetFiltri}>
+          <FilterField label="Commessa">
+            <input value={fCommessa} onChange={e => setFCommessa(e.target.value)} placeholder="Es. FL12345"
+              className="input" />
+          </FilterField>
+          <FilterField label="Codice articolo">
+            <input value={fCodice} onChange={e => setFCodice(e.target.value)} placeholder="Es. 12345"
+              className="input" />
+          </FilterField>
+          <FilterField label="Origine">
+            <select value={fOrigine} onChange={e => setFOrigine(e.target.value as typeof fOrigine)} className="input">
+              <option value="">Tutte</option>
+              <option value="confermato">Confermato</option>
+              <option value="forecast">Forecast</option>
+            </select>
+          </FilterField>
+          <FilterField label="Stato">
+            <select value={fStato} onChange={e => setFStato(e.target.value as typeof fStato)} className="input">
+              <option value="">Tutti</option>
+              <option value="attivo">Attivo</option>
+              <option value="spedito">Spedito</option>
+            </select>
+          </FilterField>
+          <FilterField label="Colore">
+            <select value={fColore} onChange={e => setFColore(e.target.value)} className="input">
+              <option value="">Tutti</option>
+              {coloriDisponibili.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </FilterField>
+          <FilterField label="Categoria / caratteristica">
+            <input value={fCaratt} onChange={e => setFCaratt(e.target.value)} placeholder="Es. Pelle nera"
+              className="input" />
+          </FilterField>
+          <FilterField label="Righe da mostrare" highlight>
+            <input id="fMax" value={fMax} onChange={e => setFMax(e.target.value)} type="number" min={1} placeholder="Tutte"
+              title="Numero massimo di righe da mostrare/stampare — vuoto = tutte"
+              className="input text-center font-semibold !bg-accent-soft" />
+          </FilterField>
+        </FilterBar>
       </div>
 
       {/* ── Contenuto stampabile — struttura identica a prima, a parte le
