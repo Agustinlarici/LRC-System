@@ -38,14 +38,14 @@ export function usePromptDialog() {
   }
 
   const dialog = opts && (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => close(null)}>
+    <div className="fixed inset-0 bg-ink-950/40 flex items-center justify-center z-[100] p-4" onClick={() => close(null)}>
       <form
-        className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4"
+        className="bg-white rounded-card shadow-float w-full max-w-md p-6 space-y-4"
         onClick={e => e.stopPropagation()}
         onSubmit={e => { e.preventDefault(); close(value.trim() || null); }}
       >
-        <h2 className="text-base font-medium text-gray-900">{opts.title}</h2>
-        {opts.message && <p className="text-sm text-gray-500">{opts.message}</p>}
+        <h2 className="text-base font-medium text-ink-900">{opts.title}</h2>
+        {opts.message && <p className="text-sm text-muted">{opts.message}</p>}
         <div>
           <label className="label">{opts.label}</label>
           <input autoFocus className="input" value={value} placeholder={opts.placeholder} onChange={e => setValue(e.target.value)} />
@@ -92,10 +92,10 @@ export function useChoiceDialog() {
   }
 
   const dialog = opts && (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => close(null)}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
-        <h2 className="text-base font-medium text-gray-900">{opts.title}</h2>
-        {opts.message && <p className="text-sm text-gray-500">{opts.message}</p>}
+    <div className="fixed inset-0 bg-ink-950/40 flex items-center justify-center z-[100] p-4" onClick={() => close(null)}>
+      <div className="bg-white rounded-card shadow-float w-full max-w-md p-6 space-y-4" onClick={e => e.stopPropagation()}>
+        <h2 className="text-base font-medium text-ink-900">{opts.title}</h2>
+        {opts.message && <p className="text-sm text-muted">{opts.message}</p>}
         <div className="flex flex-col gap-2 max-h-72 overflow-auto">
           {opts.options.map(o => (
             <button key={o.value} type="button" onClick={() => close(o.value)} className="btn-secondary text-sm text-left">{o.label}</button>
@@ -117,6 +117,8 @@ interface ConfirmOptions {
   message?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Azione distruttiva: bottone rosso e fuoco iniziale su «Annulla» */
+  danger?: boolean;
 }
 
 // Sostituisce window.confirm con una finestra del programma. Uso:
@@ -139,20 +141,20 @@ export function useConfirmDialog() {
   }
 
   const dialog = opts && (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => close(false)}>
+    <div className="fixed inset-0 bg-ink-950/40 flex items-center justify-center z-[100] p-4" onClick={() => close(false)}>
       <form
         role="dialog"
         aria-modal="true"
-        className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4"
+        className="bg-white rounded-card shadow-float w-full max-w-md p-6 space-y-4"
         onClick={e => e.stopPropagation()}
         onSubmit={e => { e.preventDefault(); close(true); }}
         onKeyDown={e => { if (e.key === 'Escape') close(false); }}
       >
-        <h2 className="text-base font-medium text-gray-900">{opts.title}</h2>
-        {opts.message && <p className="text-sm text-gray-500">{opts.message}</p>}
+        <h2 className="text-base font-medium text-ink-900">{opts.title}</h2>
+        {opts.message && <p className="text-sm text-muted">{opts.message}</p>}
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={() => close(false)} className="btn-secondary text-sm">{opts.cancelLabel ?? 'Annulla'}</button>
-          <button type="submit" autoFocus className="btn-primary text-sm">{opts.confirmLabel ?? 'Conferma'}</button>
+          <button type="button" autoFocus={opts.danger} onClick={() => close(false)} className="btn-secondary text-sm">{opts.cancelLabel ?? 'Annulla'}</button>
+          <button type="submit" autoFocus={!opts.danger} className={`${opts.danger ? 'btn-danger' : 'btn-primary'} text-sm`}>{opts.confirmLabel ?? 'Conferma'}</button>
         </div>
       </form>
     </div>
