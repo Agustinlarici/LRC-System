@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -58,8 +59,7 @@ export function ContrattiMancantiModal({ onClose, onDone }: { onClose: () => voi
 
   const nControllare = (rows ?? []).filter(r => r.problema).length;
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="bg-white rounded-card shadow-xl max-w-4xl max-h-[85vh] flex flex-col">
         <div className="px-5 py-4 border-b border-line">
           <h2 className="text-base font-medium text-ink-900">Persone senza contratti{rows ? ` (${rows.length})` : ''}</h2>
           <p className="text-sm text-muted">Ogni persona deve avere almeno un contratto. Si crea dalla scheda: inizio = data di assunzione, fine = data di cessazione (aperto se manca). Il tipo si ricava da «Tipologia contratto» (interinale, esterno, altrimenti STR); si può correggere poi dalla scheda.</p>
@@ -110,7 +110,6 @@ export function ContrattiMancantiModal({ onClose, onDone }: { onClose: () => voi
           <button type="button" onClick={onClose} className="btn-secondary text-sm">{esito ? 'Chiudi' : 'Annulla'}</button>
           {!esito && <button type="button" disabled={busy || sel.size === 0} onClick={crea} className="btn-primary text-sm">{busy ? 'Creo…' : `Crea contratti (${sel.size})`}</button>}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

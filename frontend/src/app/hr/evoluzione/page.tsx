@@ -109,6 +109,7 @@ export default function EvoluzioneAziendalePage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Evoluzione Aziendale"
         description="Com&apos;è cambiata l&apos;azienda nel tempo"
         actions={<>

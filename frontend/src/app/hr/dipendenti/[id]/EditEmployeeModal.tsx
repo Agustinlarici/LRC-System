@@ -6,6 +6,7 @@ import type { HrEmployee, HrDepartment, HrPlant, HrContractCompany, HrEmployeeTa
 import { PlantMultiSelect } from '../PlantMultiSelect';
 import { usePromptDialog, useConfirmDialog } from '@/components/ui/PromptDialog';
 import { OstiMark, OstiLegend } from '@/components/ui/OstiMark';
+import { Modal } from '@/components/ui/Modal';
 
 // Il set di stati validi è stato ridotto a questi 3: "aspettativa" e "malattia" restano
 // nel database solo per chi li aveva già (nessuna migrazione automatica, vedi migrate-hr-tags.sql),
@@ -221,8 +222,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
 
   return (
     <>
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-5xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="bg-white rounded-card shadow-xl max-w-5xl max-h-[90vh] overflow-hidden">
         <div className="max-h-[90vh] overflow-y-auto p-6">
         <h2 className="text-base font-medium text-ink-900 mb-1">Modifica dipendente</h2>
         <OstiLegend className="mb-2" />
@@ -409,8 +409,7 @@ export function EditEmployeeModal({ employee, departments, plants, companies, ta
           </div>
         </form>
         </div>
-      </div>
-    </div>
+    </Modal>
     {dialog}
     {confirmDialog}
     </>

@@ -9,6 +9,7 @@ import { MultiSelectDropdown } from '@/components/ui/MultiSelectDropdown';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -245,6 +246,7 @@ export default function ScadenzePage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Scadenze"
         description="Contratti in scadenza: chi è in avviso o già scaduto, per regola"
         actions={manage && <button onClick={() => setShowRules(true)} className="btn-secondary text-sm">Gestisci regole di avviso</button>}
@@ -284,8 +286,7 @@ export default function ScadenzePage() {
       </div>
 
       {showRules && manage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowRules(false)}>
-          <div className="card w-full max-w-6xl max-h-[95vh] overflow-y-auto space-y-4 relative" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => setShowRules(false)} className="card max-w-6xl max-h-[95vh] overflow-y-auto space-y-4 relative">
             <button type="button" onClick={() => setShowRules(false)} aria-label="Chiudi"
               className="absolute top-3 right-3 text-muted hover:text-ink-800 text-xl leading-none w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-100">×</button>
 
@@ -374,8 +375,7 @@ export default function ScadenzePage() {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       <div className="card p-0 overflow-hidden">

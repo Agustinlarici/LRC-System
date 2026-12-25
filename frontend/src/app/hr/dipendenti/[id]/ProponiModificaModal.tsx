@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { HrEmployee, HrDepartment } from '@/types';
+import { Modal } from '@/components/ui/Modal';
 
 // Campi che il capo può proporre di cambiare: HR approva o rifiuta ciascuno.
 const TEXT_FIELDS: { key: keyof HrEmployee & string; label: string }[] = [
@@ -53,8 +54,7 @@ export function ProponiModificaModal({ employee, departments, onClose, onSent }:
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-3xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="bg-white rounded-card shadow-xl max-w-3xl max-h-[90vh] overflow-hidden">
         <form onSubmit={submit} className="max-h-[90vh] overflow-y-auto p-6 space-y-4">
           <div>
             <h2 className="text-base font-medium text-ink-900">Proponi modifica — {employee.cognome} {employee.nome}</h2>
@@ -85,7 +85,6 @@ export function ProponiModificaModal({ employee, departments, onClose, onSent }:
             <button type="submit" className="btn-primary" disabled={busy}>Invia a HR</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

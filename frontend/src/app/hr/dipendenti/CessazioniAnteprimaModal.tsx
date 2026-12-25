@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { ImportIssue } from '@/components/ui/ImportExcelButton';
+import { Modal } from '@/components/ui/Modal';
 
 interface Props { voci: ImportIssue[]; onChoice: (scelte: Set<number> | null) => void }
 
@@ -19,8 +20,7 @@ export function CessazioniAnteprimaModal({ voci, onChoice }: Props) {
   const tuttiVisibili = visibili.length > 0 && visibili.every(x => sel.has(x.i));
   const toggleVisibili = () => setSel(s => { const n = new Set(s); visibili.forEach(x => tuttiVisibili ? n.delete(x.i) : n.add(x.i)); return n; });
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => onChoice(null)}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+    <Modal onClose={() => onChoice(null)} z="z-[100]" className="bg-white rounded-card shadow-xl max-w-4xl max-h-[85vh] flex flex-col">
         <div className="px-5 py-4 border-b border-line">
           <h2 className="text-base font-medium text-ink-900">Importa date di cessazione: anteprima</h2>
           <p className="text-sm text-muted">Nessuna scheda è stata ancora modificata. Spunta le persone «Impostata · …» da aggiornare (tutte spuntate all&apos;inizio); le altre restano come sono.</p>
@@ -50,7 +50,6 @@ export function CessazioniAnteprimaModal({ voci, onChoice }: Props) {
           <button type="button" onClick={() => onChoice(null)} className="btn-secondary text-sm">Annulla</button>
           <button type="button" disabled={sel.size === 0} onClick={() => onChoice(sel)} className="btn-primary text-sm">Applica ({sel.size})</button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

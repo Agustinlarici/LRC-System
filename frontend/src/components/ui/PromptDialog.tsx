@@ -148,7 +148,7 @@ export function useConfirmDialog() {
         className="bg-white rounded-card shadow-float w-full max-w-md p-6 space-y-4"
         onClick={e => e.stopPropagation()}
         onSubmit={e => { e.preventDefault(); close(true); }}
-        onKeyDown={e => { if (e.key === 'Escape') close(false); }}
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close(false); } }}
       >
         <h2 className="text-base font-medium text-ink-900">{opts.title}</h2>
         {opts.message && <p className="text-sm text-muted">{opts.message}</p>}

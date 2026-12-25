@@ -431,6 +431,7 @@ export default function OrganigrammaPage() {
         </div>
       )}
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Organigramma"
         actions={<>
           <div className="flex items-center rounded-ctl border border-stone-300 overflow-hidden text-xs" role="group" aria-label="Vista organigramma">

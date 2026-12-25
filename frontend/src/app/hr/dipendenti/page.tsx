@@ -23,6 +23,7 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MultiSelectDropdown } from '@/components/ui/MultiSelectDropdown';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -872,6 +873,7 @@ export default function DipendentiPage() {
   return (
     <div className="space-y-4" onClick={() => { if (tagMenuFor !== null) setTagMenuFor(null); if (showMore) { setShowMore(false); setShowAvanzate(false); } }}>
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Dipendenti"
         badge={!loading && (
           <span className="text-sm font-semibold text-accent-ink bg-accent-soft border border-accent rounded-full px-3 py-1">
@@ -974,8 +976,7 @@ export default function DipendentiPage() {
       />
 
       {missingAsk && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => answerMissing(null)}>
-          <div role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => answerMissing(null)} z="z-[100]" className="bg-white rounded-card shadow-float max-w-4xl max-h-[85vh] flex flex-col">
             <div className="px-5 py-4 border-b border-line">
               <h2 className="text-base font-medium">{missingAsk.length} persone del CSV non trovate in anagrafica</h2>
               <p className="text-sm text-muted mt-1">Le persone già abbinate sono importate in automatico. Qui correggi solo quelle che vuoi: collega a una scheda simile (il nome Team System resta salvato e la volta dopo si abbina da solo), crea una scheda nuova o «Non importare più». Quelle che lasci «in sospeso» non vengono importate e ricompaiono al prossimo import.</p>
@@ -1043,8 +1044,7 @@ export default function DipendentiPage() {
               <button type="button" onClick={() => answerMissing(null)} className="btn-secondary text-sm">Annulla import</button>
               <button type="button" onClick={() => answerMissing(missingChoice)} className="btn-primary text-sm">Conferma e importa</button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
       {manage && <ImportExcelButton ref={contractsRef} hideButton columns={CONTRACT_COLUMNS} processRows={importContracts} onDone={load} />}
       {manage && <ImportExcelButton ref={importRef} hideButton columns={IMPORT_COLUMNS} processRows={importRows} onDone={load} sources={{ 'osti-db': fetchOstiRows }} />}
@@ -1175,7 +1175,8 @@ export default function DipendentiPage() {
           </div>
         </div>
         <div ref={bodyScrollRef} onScroll={syncHeaderScroll} className="hr-table-scroll overflow-auto" style={{ maxHeight: bodyMaxHeight }}>
-        <div style={{ minWidth: TABLE_MIN_WIDTH }}>
+        {/* senza righe il contenuto non si allarga: il messaggio resta visibile */}
+        <div style={{ minWidth: !loading && visible.length === 0 ? undefined : TABLE_MIN_WIDTH }}>
           {loading ? (
             <SkeletonTable rows={8} cols={6} />
           ) : visible.length === 0 ? (
@@ -1286,11 +1287,10 @@ export default function DipendentiPage() {
       {confirmDialog}
 
       {showMatricole && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setShowMatricole(false)}>
-          <div className="bg-white rounded-card shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col" onClick={ev => ev.stopPropagation()}>
+        <Modal onClose={() => setShowMatricole(false)} className="bg-white rounded-card shadow-xl max-w-lg max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-3 border-b border-stone-100">
               <h2 className="text-base font-medium text-ink-900">Prossima matricola</h2>
-              <button onClick={() => setShowMatricole(false)} className="text-muted hover:text-muted text-lg leading-none">×</button>
+              <button onClick={() => setShowMatricole(false)} aria-label="Chiudi" className="text-muted hover:text-ink-800 text-lg leading-none px-2">×</button>
             </div>
             <div className="overflow-auto px-5 py-3">
               {!matricoleBands ? (
@@ -1321,8 +1321,7 @@ export default function DipendentiPage() {
               )}
               <p className="text-xs text-muted mt-3">Calcolata sull&apos;ultima matricola numerica di ogni plant, includendo i dipendenti cessati.</p>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {showNew && (

@@ -584,9 +584,7 @@ export function AnalisiOrganico({ view = 'main' }: { view?: 'main' | 'mansioni' 
                 </button>
               ))}
             </div>
-            {view === 'main'
-              ? <Link href="/hr/analisi/mansioni" className="btn-secondary text-sm py-1.5">Livelli per mansione →</Link>
-              : <Link href="/hr/analisi" className="btn-secondary text-sm py-1.5">← Analisi HR</Link>}
+            {view === 'main' && <Link href="/hr/analisi/mansioni" className="btn-secondary text-sm py-1.5">Livelli per mansione →</Link>}
             <button type="button" onClick={() => window.print()} className="btn-primary text-sm py-1.5">Stampa</button>
           </div>
         </div>

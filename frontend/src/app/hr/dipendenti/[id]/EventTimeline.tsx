@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { HrEmployee, HrEmployeeEvent, HrEventType, HrDepartment, HrPlant, HrDocument } from '@/types';
 import { useToast } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -264,8 +265,7 @@ function GenerateWordDialog({ employee, offer, onClose }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card w-full max-w-md max-h-[90vh] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="card max-w-md max-h-[90vh] overflow-y-auto space-y-3">
         <div>
           <p className="text-sm font-semibold text-ink-800">Evento registrato</p>
           <p className="text-xs text-muted mt-0.5">Vuoi generare il documento Word per {employee.cognome} {employee.nome}?</p>
@@ -300,7 +300,6 @@ function GenerateWordDialog({ employee, offer, onClose }: {
             {busy ? 'Generazione…' : 'Genera e scarica .docx'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

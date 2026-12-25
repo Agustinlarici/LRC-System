@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -57,6 +58,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function EmployeeDetailPage() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const params = useParams();
   const router = useRouter();
   const [prev, setPrev] = useState<string | null>(null);
@@ -121,7 +123,7 @@ export default function EmployeeDetailPage() {
   }
 
   async function removePhoto() {
-    if (!window.confirm('Rimuovere la foto?')) return;
+    if (!(await confirm({ title: 'Rimuovere la foto?', confirmLabel: 'Rimuovi', danger: true }))) return;
     setPhotoBusy(true);
     await fetch(`${BACKEND}/api/hr/employees/${id}/photo`, { method: 'DELETE', credentials: 'include' });
     await load();
@@ -326,6 +328,7 @@ export default function EmployeeDetailPage() {
           onSaved={() => { setShowEdit(false); load(); }}
         />
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -64,8 +65,7 @@ export function DiscrepanzeContrattiModal({ onClose, onDone }: { onClose: () => 
   const nAggiornabili = (rows ?? []).filter(r => r.azione).length;
   const nSel = Array.from(sel).filter(id => rows?.some(r => r.id === id && r.azione)).length;
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-5xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="bg-white rounded-card shadow-xl max-w-5xl max-h-[85vh] flex flex-col">
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line">
           <div>
             <h2 className="text-base font-medium text-ink-900">Date non coerenti con i contratti{rows ? ` (${rows.length})` : ''}</h2>
@@ -126,7 +126,6 @@ export function DiscrepanzeContrattiModal({ onClose, onDone }: { onClose: () => 
             <button type="button" disabled={busy || nSel === 0} onClick={aggiorna} className="btn-primary text-sm">{busy ? 'Aggiorno…' : `Aggiorna (${nSel})`}</button>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

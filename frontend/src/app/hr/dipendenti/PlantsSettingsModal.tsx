@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { HrPlant } from '@/types';
 import { useToast } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -35,8 +36,7 @@ export function PlantsSettingsModal({ plants, onClose, onChanged }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="bg-white rounded-card shadow-xl max-w-lg max-h-[90vh] overflow-hidden">
         <div className="max-h-[90vh] overflow-y-auto p-6">
           <h2 className="text-base font-medium text-ink-900 mb-1">Plant</h2>
           <p className="text-sm text-muted mb-4">I plant disattivati non si possono scegliere per i nuovi dipendenti; chi li ha già li mantiene.</p>
@@ -55,7 +55,6 @@ export function PlantsSettingsModal({ plants, onClose, onChanged }: Props) {
             <button type="button" onClick={onClose} className="btn-secondary text-sm">Chiudi</button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

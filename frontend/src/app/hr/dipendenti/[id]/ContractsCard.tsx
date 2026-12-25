@@ -1,10 +1,13 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { useToast } from '@/components/ui/Toast';
 import { useEffect, useState } from 'react';
 import type { HrEmployeeContract } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { fmtMatricola } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -25,6 +28,8 @@ function days(from: string, to: string): number {
 }
 
 export function ContractsCard({ employeeId }: { employeeId: number }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const toast = useToast();
   const { canManage } = useAuth();
   const manage = canManage('hr');
   const [items, setItems] = useState<HrEmployeeContract[] | null>(null);
@@ -65,9 +70,9 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
 
   async function remove(c: HrEmployeeContract) {
     const periodo = `${fmtDate(c.data_inizio)} → ${c.data_fine ? fmtDate(c.data_fine) : 'indeterminato'}`;
-    if (!window.confirm(`Eliminare il contratto ${periodo}?\nL'azione non si può annullare.`)) return;
+    if (!(await confirm({ title: `Eliminare il contratto ${periodo}?`, message: "L'azione non si può annullare.", confirmLabel: 'Elimina', danger: true }))) return;
     const res = await fetch(`${BACKEND}/api/hr/contracts/${c.id}`, { method: 'DELETE', credentials: 'include' });
-    if (!res.ok) { window.alert((await res.json().catch(() => ({}))).message ?? 'Eliminazione rifiutata'); return; }
+    if (!res.ok) { toast.error((await res.json().catch(() => ({}))).message ?? 'Eliminazione rifiutata'); return; }
     setReload(n => n + 1);
   }
 
@@ -149,8 +154,8 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
         </tbody>
       </table>
       {edit && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => setEdit(null)}>
-          <form onSubmit={save} role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => setEdit(null)} z="z-[100]" className="bg-white rounded-card shadow-float max-w-md p-5 space-y-3">
+          <form onSubmit={save}>
             <h2 className="text-base font-medium">Modifica contratto</h2>
             <p className="text-xs text-muted">Quello che salvi qui resta: le prossime sincronizzazioni (interinali, Osti) non lo sovrascrivono.</p>
             <div><label className="label">Tipo</label>
@@ -171,8 +176,9 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
               <button type="submit" disabled={saving} className="btn-primary text-sm">{saving ? 'Salvo…' : 'Salva'}</button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }
