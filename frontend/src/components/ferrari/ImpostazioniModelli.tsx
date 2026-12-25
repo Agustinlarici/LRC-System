@@ -75,7 +75,7 @@ export function ImpostazioniModelli({ onCambia }: { onCambia?: () => void }) {
           : 'Crea il primo modello: da quelli che crei imparo come sono fatti i nomi e riconosco i prossimi.'}
       </p>
       {g.noti.length > 0 && (
-        <table className="w-full max-w-xl text-sm rounded-card border border-line bg-white">
+        <table className="w-full text-sm rounded-card border border-line bg-white">
           <thead><tr>{['Modello', 'Schede', 'Formato', ''].map((h, i) => <th key={i} className="px-3 py-2 text-left font-semibold border-b border-line">{h}</th>)}</tr></thead>
           <tbody>
             {g.noti.map(m => (

@@ -196,7 +196,7 @@ export default function ProduzioneAreaSheetPage() {
           </p>
         </div>
 
-        <SheetTable rows={filteredRows} />
+        <SheetTable rows={filteredRows} emptyAction={hasActiveFilters && <Button onClick={resetFiltri}>Cancella filtri</Button>} />
 
       </div>
       </div>

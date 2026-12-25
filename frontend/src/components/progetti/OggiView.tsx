@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { TaskRow } from './TaskRow';
 import { todayISO, type PTask, type Person } from '@/lib/progetti';
+import { Segmented } from '@/components/ui/Segmented';
 
 interface GroupProps {
   title: string;
@@ -95,19 +96,12 @@ export function OggiView({ onCount }: { onCount?: (late: number) => void }) {
         <button type="submit" disabled={!title.trim()} className="btn-primary">Aggiungi</button>
       </form>
 
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <span>Mostra:</span>
-        {(['mie', 'tutte'] as const).map(s => (
-          <button key={s} type="button" aria-pressed={scope === s} onClick={() => setScope(s)}
-            className={`rounded-full border px-3 py-0.5 text-xs font-medium transition-colors ${
-              scope === s ? 'border-ink-800 bg-ink-800 text-white' : 'border-line bg-white text-ink-800 hover:bg-stone-50'}`}>
-            {s === 'mie' ? 'Le mie' : 'Di tutti'}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Di chi sono le attività" value={scope} onChange={setScope}
+        options={[{ value: 'mie', label: 'Le mie' }, { value: 'tutte', label: 'Di tutti' }]} />
 
       {tasks.length === 0 ? (
-        <div className="card"><EmptyState title="Nessuna attività aperta" hint="Aggiungi la prima qui sopra, oppure aprila da un progetto." /></div>
+        <div className="card"><EmptyState title="Nessuna attività aperta" hint="Aggiungi la prima qui sopra, oppure aprila da un progetto."
+          action={scope === 'mie' && <button type="button" className="btn-secondary" onClick={() => setScope('tutte')}>Mostra quelle di tutti</button>} /></div>
       ) : (
         <div className="space-y-6">
           {/* Riga 1: ciò che scade, dal più urgente al più lontano, una colonna accanto all'altra */}

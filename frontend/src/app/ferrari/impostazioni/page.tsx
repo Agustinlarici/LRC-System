@@ -95,10 +95,10 @@ export default function ImpostazioniPage() {
       ) : (
         <>
           {tab === 'sigle' && <ImpostazioniSigle onCambia={(c: ConfigSigle) => setCont(c as unknown as Contatori)} />}
-          {tab === 'modelli' && <div className="max-w-3xl"><ImpostazioniModelli onCambia={contatori} /></div>}
-          {tab === 'componenti' && <div className="max-w-3xl"><ComponentiGestione /></div>}
-          {tab === 'categorie' && <div className="max-w-3xl"><CategorieGestione /></div>}
-          {tab === 'cartella' && <div className="max-w-3xl"><ImpostazioniCartella /></div>}
+          {tab === 'modelli' && <ImpostazioniModelli onCambia={contatori} />}
+          {tab === 'componenti' && <ComponentiGestione />}
+          {tab === 'categorie' && <CategorieGestione />}
+          {tab === 'cartella' && <ImpostazioniCartella />}
           {tab === 'avanzate' && (
             <div className="space-y-4">
               <ImpostazioniIa />

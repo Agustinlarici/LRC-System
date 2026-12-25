@@ -224,7 +224,10 @@ export default function OrdiniSopPage() {
                 )}
               </div>
               {differenze.length === 0 ? (
-                <p className="rounded-card border border-line bg-white px-4 py-8 text-center text-sm text-muted">{conf.differenze.length === 0 ? 'Nessuna differenza: tutto quello che si può controllare coincide.' : 'Nessuna differenza con questi filtri.'}</p>
+                <div className="rounded-card border border-line bg-white">
+                  <EmptyState title={conf.differenze.length === 0 ? 'Nessuna differenza: tutto quello che si può controllare coincide.' : 'Nessuna differenza con questi filtri.'}
+                    action={conf.differenze.length > 0 && <button type="button" className="btn-secondary" onClick={() => { setFCol(''); setFTipo(''); setFCom(''); setFStato(''); }}>Azzera i filtri</button>} />
+                </div>
               ) : (
                 <div className="overflow-x-auto rounded-card border border-line bg-white">
                   <table className="w-full text-sm">

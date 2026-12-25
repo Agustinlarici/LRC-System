@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -115,9 +116,9 @@ export default function DocumentiPage() {
           )}
 
           {modelli.length === 0 && consultazione.length === 0 ? (
-            <div className="card text-center py-12">
-              <p className="text-sm text-muted">Nessun documento pronto.</p>
-              {manage && <p className="text-xs text-muted mt-1">Usa &quot;Gestisci documenti&quot; per caricare i modelli.</p>}
+            <div className="card">
+              <EmptyState title="Nessun documento pronto" hint={manage ? 'Carica i modelli da «Gestisci documenti».' : undefined}
+                action={manage && <button type="button" className="btn-secondary" onClick={() => setShowConfig(true)}>Gestisci documenti</button>} />
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { STATI, fmtData, type Esito, type FileRiga, type StatoFile } from '@/lib/ferrari';
 import { Errore, EsitoDot, StatoBadge } from '@/components/ferrari/Comuni';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface Risultati {
   file: { id: number; filename: string; stato: StatoFile; esito: Esito | null; commessa: string | null; modello: string | null; caricato_at: string }[];
@@ -166,7 +167,7 @@ export default function ConsultaPage() {
                     <td className="py-1.5 text-muted">{fmtData(f.caricato_at)}</td>
                   </tr>
                 ))}
-                {schede.length === 0 && <tr><td className="py-4 text-center text-muted">Nessuna scheda</td></tr>}
+                {schede.length === 0 && <tr><td><EmptyState title="Nessuna scheda" hint="Cambia i filtri qui sopra." /></td></tr>}
               </tbody>
             </table>
           </div>

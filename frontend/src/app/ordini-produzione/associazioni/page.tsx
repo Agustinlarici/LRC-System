@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/Toast';
+import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
 
 // «Ordini produzione» → Associazioni: quali sigle della scheda appartengono a quale componente.
 // Il programma legge le note degli articoli di ogni componente e propone le sigle che compaiono quasi sempre; la approva una persona.
@@ -78,10 +79,12 @@ export default function AssociazioniPage() {
       <OrdiniNav />
       {!voci ? <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div> : (
         <div className="space-y-4">
-          <p className="text-sm text-muted">
-            «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone ogni sigla (di qualsiasi scheda caricata o di una regola) che compare nelle note di almeno due commesse, dalla più frequente alla meno frequente. Nessuna percentuale minima: decidi tu.
-            Non cambia niente da solo: approva quelle giuste. Una regola senza componenti scritti si applica ai componenti a cui le sue sigle sono associate. Quello che scrivi a mano vale sempre.
-          </p>
+          <ComeFunziona riga="Le proposte non cambiano niente finché non le approvi.">
+            <p>
+              «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone ogni sigla (di qualsiasi scheda caricata o di una regola) che compare nelle note di almeno due commesse, dalla più frequente alla meno frequente. Nessuna percentuale minima: decidi tu.
+              Non cambia niente da solo: approva quelle giuste. Una regola senza componenti scritti si applica ai componenti a cui le sue sigle sono associate. Quello che scrivi a mano vale sempre.
+            </p>
+          </ComeFunziona>
           {puoModificare && (
             <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-white p-3">
               <input className="input !w-32" value={nuova.modello} onChange={e => setNuova(n => ({ ...n, modello: e.target.value }))} placeholder="Modello" list="as-mod" />
@@ -115,7 +118,8 @@ export default function AssociazioniPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtrate.length === 0 && <tr><td colSpan={6}><EmptyState title="Nessuna associazione" hint={puoModificare ? 'Usa «Calcola proposte» (serve il catalogo approvato) o aggiungine una a mano.' : undefined} /></td></tr>}
+                {filtrate.length === 0 && <tr><td colSpan={6}><EmptyState title="Nessuna associazione" hint={puoModificare ? 'Calcola le proposte (serve il catalogo approvato) o aggiungine una a mano.' : undefined}
+                  action={puoModificare && <button type="button" className="btn-secondary" disabled={busy} onClick={calcola}>Calcola proposte</button>} /></td></tr>}
                 {filtrate.slice(0, 500).map(v => (
                   <tr key={v.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
                     <td className="px-4 py-2 font-mono">{v.modello}</td>

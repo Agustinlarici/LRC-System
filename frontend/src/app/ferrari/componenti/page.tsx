@@ -64,14 +64,14 @@ export default function PerComponentePage() {
       )}
 
       {!t ? null : t.modelli.length === 0 ? (
-        <div className="rounded-card border border-line bg-white"><EmptyState title="Non c'è ancora nessuna scheda" hint="Carica un Excel dalla pagina principale." /></div>
+        <div className="rounded-card border border-line bg-white"><EmptyState title="Non c'è ancora nessuna scheda" hint="Carica un Excel dalla pagina principale." action={<Link href="/ferrari" className="btn-secondary">Vai alla pagina principale</Link>} /></div>
       ) : t.regole_attive === 0 ? (
         <div className="rounded-card border border-line bg-white">
           <EmptyState title={`Nessuna regola per ${t.modello}`} hint="Le regole dicono cosa mettere in ogni componente a partire dalle sigle della scheda."
             action={<Link href="/ferrari/regole" className="btn-primary">{puoModificare ? 'Crea le regole' : 'Vedi le regole'}</Link>} />
         </div>
       ) : t.righe.length === 0 ? (
-        <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">Nessuna commessa trovata</div>
+        <div className="rounded-card border border-line bg-white"><EmptyState title="Nessuna commessa trovata" /></div>
       ) : (
         <div className="print-a4 overflow-auto max-h-[75vh] rounded-card border border-line bg-white print:max-h-none print:overflow-visible print:border-0">
           <table className="w-full text-sm operator-sheet">

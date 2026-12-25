@@ -15,6 +15,8 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { api } from '@/lib/api';
 import { ColumnHeader, type SortDir } from './ColumnHeader';
 import { ImportCapiModal, GestisciCapiModal, type Capo } from './CapiModals';
+import { StatTile } from '@/components/ui/StatTile';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -427,8 +429,8 @@ export function VestiarioView({ tab }: { tab: Tab }) {
         title="Vestiario"
         back={{ label: 'Risorse Umane', href: '/hr' }}
         actions={<>
+          <ActionMenu label="Altro" items={[{ label: 'Esporta Excel', onClick: exportExcel, disabled: !rows.length }]} />
           <button onClick={() => setModal('gestisci')} className="btn-secondary text-sm">Capi e colori</button>
-          <button onClick={exportExcel} disabled={!rows.length} className="btn-secondary text-sm">Esporta Excel</button>
           <button onClick={() => setModal('import')} className="btn-primary text-sm">Importa Excel</button>
         </>}
       />
@@ -517,13 +519,7 @@ export function VestiarioView({ tab }: { tab: Tab }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tessere.map(t => (
-          <button
-            key={t.key} type="button" onClick={t.onClick} aria-pressed={t.attiva}
-            className={`card !p-3 text-left transition-colors hover:border-stone-400 ${t.attiva ? '!border-accent ring-2 ring-accent/40' : ''}`}
-          >
-            <div className={`text-2xl font-semibold tabular-nums ${t.warn ? 'text-warning' : 'text-ink-900'}`}>{t.n}</div>
-            <div className="text-xs text-muted">{t.label}</div>
-          </button>
+          <StatTile key={t.key} label={t.label} value={t.n} tone={t.warn ? 'warning' : undefined} onClick={t.onClick} active={t.attiva} />
         ))}
       </div>
 
@@ -532,10 +528,12 @@ export function VestiarioView({ tab }: { tab: Tab }) {
       {loading ? (
         <SkeletonTable rows={6} cols={5} />
       ) : rows.length === 0 ? (
-        <div className="card"><EmptyState title="Nessun dipendente" hint="Cambia i filtri per vedere altri risultati." /></div>
+        <div className="card"><EmptyState title="Nessun dipendente" hint="Cambia i filtri per vedere altri risultati."
+          action={(chips.length > 0 || statoSel || soloSenzaTaglie) && <button type="button" className="btn-secondary" onClick={azzeraTutto}>Azzera tutto</button>} /></div>
       ) : tab === 'riepilogo' ? (
         capi.length === 0 && gilet.size === 0 ? (
-          <div className="card"><EmptyState title="Nessun capo" hint="Importa un Excel con le taglie per creare capi e colori." /></div>
+          <div className="card"><EmptyState title="Nessun capo" hint="Importa un Excel con le taglie per creare capi e colori."
+            action={<button type="button" className="btn-primary" onClick={() => setModal('import')}>Importa Excel</button>} /></div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
             {nGilet > 0 && (
@@ -618,7 +616,8 @@ export function VestiarioView({ tab }: { tab: Tab }) {
             </div>
           )}
           {righePersone.length === 0 ? (
-            <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone." />
+            <EmptyState title="Nessun risultato" hint="Cambia i filtri per vedere altre persone."
+              action={<button type="button" className="btn-secondary" onClick={() => { azzeraTutto(); setColFiltri({}); setColSort(null); }}>Azzera i filtri</button>} />
           ) : (
             <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-sm">

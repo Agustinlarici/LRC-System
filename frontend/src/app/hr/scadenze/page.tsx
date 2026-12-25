@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { StatTile } from '@/components/ui/StatTile';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -253,32 +254,26 @@ export default function ScadenzePage() {
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-3">
-        <div className="rounded-card border border-warning/30 bg-warning-soft px-4 py-3 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-warning">In avviso</p>
-          <p className="text-3xl font-semibold text-warning leading-tight mt-1">{counts.avviso}</p>
-        </div>
-        <div className="rounded-card border border-danger/30 bg-danger-soft px-4 py-3 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-danger">Scadute</p>
-          <p className="text-3xl font-semibold text-danger leading-tight mt-1">{counts.scadute}</p>
-        </div>
+        <StatTile label="In avviso" value={counts.avviso} tone="warning" />
+        <StatTile label="Scadute" value={counts.scadute} tone="danger" />
         {ruleCards.map(({ rule, avviso, scadute }) => (
           <div
             key={rule.id}
-            className="rounded-card border border-line bg-white px-4 py-3 col-span-2 lg:col-span-1"
+            className="rounded-card bg-white px-4 py-2.5 shadow-card col-span-2 lg:col-span-1"
             title={`${ruleDescription(rule)} · avviso a ${rule.giorni_avviso} giorni`}
           >
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-sm font-medium text-ink-800 truncate">{rule.label || ruleDescription(rule)}</p>
-              <p className="text-[11px] text-muted whitespace-nowrap">{rule.giorni_avviso} giorni</p>
+              <p className="text-xs text-muted whitespace-nowrap">{rule.giorni_avviso} giorni</p>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 text-center">
+            <div className="mt-1.5 grid grid-cols-2 gap-3">
               <div>
-                <p className="text-3xl font-semibold leading-none text-warning">{avviso}</p>
-                <p className="mt-1 text-xs text-muted">in avviso</p>
+                <p className="text-2xl font-semibold leading-8 tabular-nums text-warning">{avviso}</p>
+                <p className="text-xs text-muted">in avviso</p>
               </div>
               <div>
-                <p className="text-3xl font-semibold leading-none text-danger">{scadute}</p>
-                <p className="mt-1 text-xs text-muted">scadute</p>
+                <p className="text-2xl font-semibold leading-8 tabular-nums text-danger">{scadute}</p>
+                <p className="text-xs text-muted">scadute</p>
               </div>
             </div>
           </div>

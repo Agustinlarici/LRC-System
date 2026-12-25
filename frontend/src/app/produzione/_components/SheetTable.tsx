@@ -68,7 +68,7 @@ function raggruppaPerCommessa(rows: ProdSheetRow[], categoryOrderMap: Map<string
   });
 }
 
-export function SheetTable({ rows }: { rows: ProdSheetRow[] }) {
+export function SheetTable({ rows, emptyAction }: { rows: ProdSheetRow[]; emptyAction?: React.ReactNode }) {
   const [raggruppa, setRaggruppa] = useState(false);
   // Densità della tabella: si ricorda nel browser (utile per chi lavora ogni giorno con tante righe)
   const [compatta, setCompatta] = useState(false);
@@ -135,7 +135,7 @@ export function SheetTable({ rows }: { rows: ProdSheetRow[] }) {
 
   if (rows.length === 0) {
     return (
-      <EmptyState title="Nessun ordine trovato" hint="Non ci sono ordini con data di ingresso in linea per questi filtri." />
+      <EmptyState title="Nessun ordine trovato" hint="Non ci sono ordini con data di ingresso in linea per questi filtri." action={emptyAction && <span className="d-print-none">{emptyAction}</span>} />
     );
   }
 

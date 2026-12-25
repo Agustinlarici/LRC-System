@@ -9,6 +9,7 @@ import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
+import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
 
 // «Ordini produzione» → Prezzi (prova): per ogni riga di despacho, il prezzo della fatturazione ATTUALE e quello calcolato dai valori dei
 // componenti (regole di prezzo di questa sezione). Serve solo a confrontare: la fatturazione di oggi non si tocca.
@@ -60,10 +61,9 @@ export default function PrezziPage() {
       />
       <Errore messaggio={errore} />
       <OrdiniNav />
-      <div className="mb-4 rounded-card border border-line bg-white px-4 py-2.5 text-sm text-muted">
-        Prova in parallelo: qui non si fattura niente e la fatturazione di oggi non cambia. «Diverso» = i due prezzi non coincidono; «senza dati» = la riga non ha un
-        componente (ordini non ancora arrivati o articolo fuori dal catalogo).
-      </div>
+      <ComeFunziona className="mb-4" riga="Prova in parallelo: qui non si fattura niente e la fatturazione di oggi non cambia.">
+        <p>«Diverso» = i due prezzi non coincidono; «senza dati» = la riga non ha un componente (ordini non ancora arrivati o articolo fuori dal catalogo).</p>
+      </ComeFunziona>
 
       <div className="d-print-none mb-4 flex flex-wrap items-end gap-3">
         <label className="text-sm">Dal<input type="date" className="input !w-40" value={from} onChange={e => setFrom(e.target.value)} /></label>

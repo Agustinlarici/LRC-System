@@ -1180,7 +1180,8 @@ export default function DipendentiPage() {
           {loading ? (
             <SkeletonTable rows={8} cols={6} />
           ) : visible.length === 0 ? (
-            <EmptyState title="Nessun dipendente trovato" hint="Prova a cambiare o azzerare i filtri." />
+            <EmptyState title="Nessun dipendente trovato" hint="Prova a cambiare o azzerare i filtri."
+              action={hasFilters && <button type="button" className="btn-secondary" onClick={resetFilters}>Pulisci filtri</button>} />
           ) : (<>
             {winStart > 0 && <div style={{ height: winStart * ROW_H }} aria-hidden />}
             {visible.slice(winStart, winEnd).map(e => (

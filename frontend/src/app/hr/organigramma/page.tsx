@@ -7,6 +7,7 @@ import type { HrOrgNode, HrCapoPair } from '@/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Segmented } from '@/components/ui/Segmented';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -434,17 +435,8 @@ export default function OrganigrammaPage() {
         back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Organigramma"
         actions={<>
-          <div className="flex items-center rounded-ctl border border-stone-300 overflow-hidden text-xs" role="group" aria-label="Vista organigramma">
-            {([[false, 'Per persona'], [true, 'Per mansione']] as const).map(([val, label]) => (
-              <button
-                key={label}
-                onClick={() => setByMansione(val)}
-                className={`px-3 py-1.5 transition-colors ${byMansione === val ? 'bg-ink-800 text-white' : 'bg-white text-muted hover:bg-stone-50'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented label="Vista organigramma" value={byMansione ? 'mansione' : 'persona'} onChange={v => setByMansione(v === 'mansione')}
+            options={[{ value: 'persona', label: 'Per persona' }, { value: 'mansione', label: 'Per mansione' }]} />
           <button onClick={handlePrint} className="btn-primary text-sm">Stampa</button>
         </>}
       />
@@ -480,7 +472,8 @@ export default function OrganigrammaPage() {
           {loading ? (
             <SkeletonTable rows={8} cols={6} />
           ) : tree.length === 0 ? (
-            <EmptyState title="Nessun dipendente trovato" />
+            <EmptyState title="Nessun dipendente trovato"
+              action={(funzioneFilter || search) && <button type="button" className="btn-secondary" onClick={() => { setFunzioneFilter(''); setSearch(''); }}>Azzera la ricerca</button>} />
           ) : (
             <ul ref={treeRef} className="org-tree mx-auto w-max org-print-zoom">
               {tree.map(n => (

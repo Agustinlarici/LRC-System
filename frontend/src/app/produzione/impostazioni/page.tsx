@@ -10,6 +10,7 @@ import type {
 import { ExcelImportButton } from '../_components/ExcelImportButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 type Tab = 'Aree' | 'Categoria - Area' | 'Regole Parole Chiave' | 'Colori' | 'Attributi BC' | 'Caratteristiche Manuali' | 'Ordine Categorie';
 const TABS: Tab[] = ['Aree', 'Categoria - Area', 'Regole Parole Chiave', 'Colori', 'Attributi BC', 'Caratteristiche Manuali', 'Ordine Categorie'];
@@ -70,7 +71,7 @@ function TabAree() {
       </div>
 
       <div className="bg-white rounded-card shadow-card divide-y divide-stone-100">
-        {aree.length === 0 && <p className="text-sm text-muted py-4 text-center">Nessuna area</p>}
+        {aree.length === 0 && <EmptyState title="Nessuna area" />}
         {aree.map(a => (
           <div key={a.id} className="px-4 py-3 flex items-center justify-between">
             <p className="font-medium text-ink-900">{a.description}</p>
@@ -259,7 +260,7 @@ function TabCategoriaArea() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={4} className="text-center text-muted py-6">Nessun codice trovato</td></tr>
+              <tr><td colSpan={4}><EmptyState title="Nessun codice trovato" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.codice_articolo} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -571,7 +572,7 @@ function TabRegole() {
           </thead>
           <tbody>
             {filteredRules.length === 0 && (
-              <tr><td colSpan={12} className="text-center text-muted py-6">Nessuna regola</td></tr>
+              <tr><td colSpan={12}><EmptyState title="Nessuna regola" /></td></tr>
             )}
             {filteredRules.map(r => {
               if (editRow && editRow.id === r.id) {
@@ -798,7 +799,7 @@ function TabColori() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="text-center text-muted py-6">Nessuna parola chiave</td></tr>
+              <tr><td colSpan={5}><EmptyState title="Nessuna parola chiave" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -870,7 +871,7 @@ function TabAttributi() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={4} className="text-center text-muted py-6">Nessun attributo sincronizzato ancora</td></tr>
+              <tr><td colSpan={4}><EmptyState title="Nessun attributo sincronizzato ancora" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.item_attribute_id} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -975,7 +976,7 @@ function TabManuali() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="text-center text-muted py-6">Nessuna caratteristica manuale</td></tr>
+              <tr><td colSpan={5}><EmptyState title="Nessuna caratteristica manuale" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -1042,7 +1043,7 @@ function TabOrdineCategorie() {
       </p>
 
       <div className="bg-white rounded-card shadow-card divide-y divide-stone-100 mb-4">
-        {categorie.length === 0 && <p className="text-sm text-muted py-4 text-center">Nessuna categoria trovata ancora</p>}
+        {categorie.length === 0 && <EmptyState title="Nessuna categoria trovata ancora" />}
         {categorie.map((c, i) => (
           <div key={c.categoria} className="px-4 py-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2">

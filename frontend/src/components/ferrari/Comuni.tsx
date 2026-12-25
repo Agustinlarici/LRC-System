@@ -30,9 +30,10 @@ export function Cella({ testo, intero, compatta = false }: { testo?: string; int
 /** Come si guarda la tabella: per sigle (colonne) o per componente (paraurti, spoiler...). Pestanas come nelle altre pagine. */
 export function VistaToggle() {
   const pathname = usePathname();
-  const cls = (on: boolean) => `whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${on ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'}`;
+  const cls = (on: boolean) => `whitespace-nowrap border-b-2 -mb-px px-0.5 py-2 text-sm transition-colors ${on ? 'border-ink-900 font-semibold text-ink-900' : 'border-transparent font-medium text-muted hover:text-ink-900'}`;
   return (
-    <div className="d-print-none mb-6 inline-flex gap-1 rounded-full bg-white p-1 shadow-card">
+    // Stesso aspetto di `Tabs`, ma sono link: ogni vista ha il suo indirizzo
+    <div className="d-print-none mb-6 flex gap-6 border-b border-line">
       <Link href="/ferrari" className={cls(pathname === '/ferrari')}>Per sigle</Link>
       <Link href="/ferrari/componenti" className={cls(pathname.startsWith('/ferrari/componenti'))}>Per componente</Link>
     </div>

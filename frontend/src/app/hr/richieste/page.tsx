@@ -246,7 +246,8 @@ export default function RichiestePage() {
           )}
 
           {requests === null ? <SkeletonTable rows={5} cols={5} /> : requests.length === 0 ? (
-            <EmptyState title="Nessuna richiesta" />
+            <div className="card"><EmptyState title="Nessuna richiesta"
+              action={!showForm && <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>Nuova richiesta</button>} /></div>
           ) : (
             <div className="card overflow-x-auto p-0">
               <table className="w-full text-sm">
@@ -317,7 +318,8 @@ export default function RichiestePage() {
 
       {tab === 'modifiche' && (
         changes === null ? <SkeletonTable rows={4} cols={4} /> : changes.length === 0 ? (
-          <EmptyState title="Nessuna proposta di modifica" hint="Il capo propone dalla scheda del dipendente: Proponi modifica." />
+          <div className="card"><EmptyState title="Nessuna proposta di modifica" hint="Il capo propone dalla scheda del dipendente: Proponi modifica."
+            action={!showPick && <button type="button" className="btn-primary" onClick={() => setShowPick(true)}>Nuova richiesta</button>} /></div>
         ) : (
           <div className="space-y-4">
             {changes.map(req => {

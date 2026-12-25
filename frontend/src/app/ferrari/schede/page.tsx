@@ -11,6 +11,7 @@ import {
 import { Errore, EsitoDot, StatoBadge } from '@/components/ferrari/Comuni';
 import { IconaDestra, IconaSinistra } from '@/components/ferrari/Icone';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const PAGINA = 50;
 
@@ -186,7 +187,7 @@ export default function SchedePage() {
           </thead>
           <tbody>
             {righe.length === 0 ? (
-              <tr><td colSpan={7} className="text-center text-muted py-8">Nessuna scheda</td></tr>
+              <tr><td colSpan={7}><EmptyState title="Nessuna scheda" /></td></tr>
             ) : righe.map(r => (
               <tr key={r.id} className="border-b border-stone-100 hover:bg-stone-50">
                 <td className="py-2 px-4">

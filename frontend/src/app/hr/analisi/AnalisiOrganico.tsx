@@ -6,6 +6,9 @@ import {
 } from 'recharts';
 import Link from 'next/link';
 import type { HrEmployee, HrPlant } from '@/types';
+import { StatTile } from '@/components/ui/StatTile';
+import { Segmented } from '@/components/ui/Segmented';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -357,16 +360,6 @@ function MultiFilter({ label, options, value, onChange }: {
   );
 }
 
-function Kpi({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: string; tone?: 'warn' }) {
-  return (
-    <div className="card print-card p-2.5">
-      <p className="text-[9px] font-medium text-muted uppercase tracking-wide leading-tight">{label}</p>
-      <p className={`text-lg font-semibold leading-none mt-1 ${tone === 'warn' ? 'text-warning' : 'text-ink-900'}`}>{value}</p>
-      {sub && <p className="text-[10px] text-muted mt-1 truncate">{sub}</p>}
-    </div>
-  );
-}
-
 // ─── Componente principale ─────────────────────────────────────────────────────
 
 const STATO_LABEL: Record<string, string> = {
@@ -568,22 +561,10 @@ export function AnalisiOrganico({ view = 'main' }: { view?: 'main' | 'mansioni' 
           ))}
           {activeFilters.length > 0 && <button type="button" onClick={() => setFilters({})} className="text-sm px-3 py-1.5 rounded-ctl text-muted hover:bg-stone-100">Azzera</button>}
           <div className="ml-auto flex items-center gap-2">
-            <div className="flex rounded-ctl overflow-hidden border border-stone-300">
-              {(['attivi', 'cessati'] as const).map(s => (
-                <button key={s} type="button" onClick={() => { setScope(s); setFilters({}); }}
-                  className={`text-sm px-3 py-1.5 ${scope === s ? 'bg-ink-800 text-white' : 'bg-white text-muted hover:bg-stone-50'}`}>
-                  {s === 'attivi' ? 'Attivi' : 'Cessati'}
-                </button>
-              ))}
-            </div>
-            <div className="flex rounded-ctl overflow-hidden border border-stone-300">
-              {(['chart', 'table'] as Mode[]).map(m => (
-                <button key={m} type="button" onClick={() => setMode(m)}
-                  className={`text-sm px-3 py-1.5 ${mode === m ? 'bg-ink-800 text-white' : 'bg-white text-muted hover:bg-stone-50'}`}>
-                  {m === 'chart' ? 'Grafici' : 'Tabelle'}
-                </button>
-              ))}
-            </div>
+            <Segmented label="Stato dei dipendenti" value={scope} onChange={s => { setScope(s); setFilters({}); }}
+              options={[{ value: 'attivi', label: 'Attivi' }, { value: 'cessati', label: 'Cessati' }]} />
+            <Segmented label="Vista" value={mode} onChange={setMode}
+              options={[{ value: 'chart', label: 'Grafici' }, { value: 'table', label: 'Tabelle' }]} />
             {view === 'main' && <Link href="/hr/analisi/mansioni" className="btn-secondary text-sm py-1.5">Livelli per mansione →</Link>}
             <button type="button" onClick={() => window.print()} className="btn-primary text-sm py-1.5">Stampa</button>
           </div>
@@ -602,14 +583,14 @@ export function AnalisiOrganico({ view = 'main' }: { view?: 'main' | 'mansioni' 
         <Section title="Riepilogo">
           {view === 'mansioni' ? livelliCard : <>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-            <Kpi label={scope === 'cessati' ? 'Organico cessato' : 'Organico attivo'} value={totActive} />
-            <Kpi label="Età media" value={etaMedia != null ? etaMedia.toFixed(1) : '—'} sub="anni" />
-            <Kpi label="Anzianità media" value={anzianita != null ? anzianita.toFixed(1) : '—'} sub="anni" />
-            <Kpi label="Donne" value={pct(donne, totActive)} sub={`${donne} persone`} />
-            <Kpi label="Categorie protette (L.68)" value={pct(l68, totActive)} sub={`${l68} persone`} />
-            <Kpi label="Tempo determinato" value={pct(determinati, totActive)} sub={`${determinati} persone`} />
-            <Kpi label="Scadenze entro 90 gg" value={expiring90.length} tone={expiring90.length ? 'warn' : undefined} sub="contratti da rinnovare" />
-            <Kpi label="Senza responsabile" value={senzaResp} tone={senzaResp ? 'warn' : undefined} sub="da assegnare" />
+            <StatTile className="print-card print:border print:border-line" label={scope === 'cessati' ? 'Organico cessato' : 'Organico attivo'} value={totActive} />
+            <StatTile className="print-card print:border print:border-line" label="Età media" value={etaMedia != null ? etaMedia.toFixed(1) : '—'} hint="anni" />
+            <StatTile className="print-card print:border print:border-line" label="Anzianità media" value={anzianita != null ? anzianita.toFixed(1) : '—'} hint="anni" />
+            <StatTile className="print-card print:border print:border-line" label="Donne" value={pct(donne, totActive)} hint={`${donne} persone`} />
+            <StatTile className="print-card print:border print:border-line" label="Categorie protette (L.68)" value={pct(l68, totActive)} hint={`${l68} persone`} />
+            <StatTile className="print-card print:border print:border-line" label="Tempo determinato" value={pct(determinati, totActive)} hint={`${determinati} persone`} />
+            <StatTile className="print-card print:border print:border-line" label="Scadenze entro 90 gg" value={expiring90.length} tone={expiring90.length ? 'warning' : undefined} hint="contratti da rinnovare" />
+            <StatTile className="print-card print:border print:border-line" label="Senza responsabile" value={senzaResp} tone={senzaResp ? 'warning' : undefined} hint="da assegnare" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

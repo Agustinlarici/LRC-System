@@ -15,6 +15,7 @@ import { Errore, EsitoDot, StatoBadge } from '@/components/ferrari/Comuni';
 import { ItemCard } from '@/components/ferrari/ItemCard';
 import { IconaIndietro } from '@/components/ferrari/Icone';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 
 const IA_STATO = { in_attesa: 'in attesa di risposta', ricevuta: 'risposta ricevuta', assente: 'assente (solo VM)' } as const;
 
@@ -122,17 +123,14 @@ export default function SchedaPage() {
         }
         actions={
           <>
-            <button className="btn-secondary text-sm" onClick={() => scaricaFile(`/api/ferrari/files/${id}/original`, { nome: f.filename }).catch(e => toast.error((e as Error).message))}>Originale</button>
-            {puoOperare && ['IN_ATTESA_IA', 'IN_REVISIONE', 'ACCETTATO_AUTO'].includes(f.stato) && (
-              <button className="btn-secondary text-sm" disabled={occupato} onClick={rianalizza} title="Rilegge la scheda con le regole approvate fino ad ora">Rianalizza</button>
-            )}
-            {puoOperare && ['IN_REVISIONE', 'ACCETTATO_AUTO'].includes(f.stato) && f.ia_stato !== 'in_attesa' && (
-              <button className="btn-secondary text-sm" disabled={occupato} onClick={reinvia}
-                title="Rimanda la scheda alla IA (es. risposta incompleta). Le decisioni già prese restano.">Rimanda alla IA</button>
-            )}
-            {puoOperare && f.stato === 'IN_ATTESA_IA' && (
-              <button className="btn-secondary text-sm" disabled={occupato} onClick={soloVm}>Rivedi senza IA</button>
-            )}
+            <ActionMenu label="Altro" items={[
+              { label: 'Originale', onClick: () => { scaricaFile(`/api/ferrari/files/${id}/original`, { nome: f.filename }).catch(e => toast.error((e as Error).message)); } },
+              ...(puoOperare && ['IN_ATTESA_IA', 'IN_REVISIONE', 'ACCETTATO_AUTO'].includes(f.stato)
+                ? [{ label: 'Rianalizza', disabled: occupato, onClick: rianalizza, title: 'Rilegge la scheda con le regole approvate fino ad ora' }] : []),
+              ...(puoOperare && ['IN_REVISIONE', 'ACCETTATO_AUTO'].includes(f.stato) && f.ia_stato !== 'in_attesa'
+                ? [{ label: 'Rimanda alla IA', disabled: occupato, onClick: reinvia, title: 'Rimanda la scheda alla IA (es. risposta incompleta). Le decisioni già prese restano.' }] : []),
+              ...(puoOperare && f.stato === 'IN_ATTESA_IA' ? [{ label: 'Rivedi senza IA', disabled: occupato, onClick: soloVm }] : []),
+            ]} />
             {puoOperare && !['VALIDATO', 'RIFIUTATO', 'SOSTITUITO'].includes(f.stato) && (
               <button className="btn-danger text-sm" disabled={occupato} onClick={rifiuta}>Rifiuta</button>
             )}

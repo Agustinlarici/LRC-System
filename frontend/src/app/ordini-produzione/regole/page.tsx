@@ -14,6 +14,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { ExcelImportButton } from '@/app/produzione/_components/ExcelImportButton';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
 
 // «Ordini produzione» → Regole: una riga = una regola con i due motori di oggi.
 //  · Scheda (come «Programma produzione schede»): sigle + cosa leggo (valore / descrizione / solo se c'è / colori e, se non ce ne sono, il testo).
@@ -164,12 +166,14 @@ export default function RegolePage() {
         <div className="space-y-4">
           {puoModificare && (
             <div className="space-y-3 rounded-card border border-line bg-white p-4">
-              <p className="text-xs text-muted">
-                <b>Scheda:</b> scrivi la sigla (es. DRM1) e cosa leggo. Con «Colori, altrimenti il testo» cerca i colori della tabella «Colori e varianti» in tutta la riga della sigla
-                (descrizione, valore, nota e testo libero); se non ne trova, mette quello che c&apos;è. La distanza limita la ricerca ai primi N caratteri dopo la sigla.
-                <br /><b>Nota:</b> fino a 3 parole in ordine, ognuna con la sua distanza in caratteri; virgola = alternative; @COLORI = gruppo di valori; PAROL* = prefisso. Sono parole intere, senza distinguere maiuscole e accenti.
-                <br />Una riga può usare solo la scheda, solo la nota o tutte e due. Componenti: più d&apos;uno separati da virgola; se lo lasci vuoto, la regola va ai componenti a cui le sue sigle sono associate (pagina Associazioni).
-              </p>
+              <ComeFunziona riga="Compila la parte «Scheda», la parte «Nota», o tutte e due.">
+                <p>
+                  <b>Scheda:</b> scrivi la sigla (es. DRM1) e cosa leggo. Con «Colori, altrimenti il testo» cerca i colori della tabella «Colori e varianti» in tutta la riga della sigla
+                  (descrizione, valore, nota e testo libero); se non ne trova, mette quello che c&apos;è. La distanza limita la ricerca ai primi N caratteri dopo la sigla.
+                  <br /><b>Nota:</b> fino a 3 parole in ordine, ognuna con la sua distanza in caratteri; virgola = alternative; @COLORI = gruppo di valori; PAROL* = prefisso. Sono parole intere, senza distinguere maiuscole e accenti.
+                  <br />Una riga può usare solo la scheda, solo la nota o tutte e due. Componenti: più d&apos;uno separati da virgola; se lo lasci vuoto, la regola va ai componenti a cui le sue sigle sono associate (pagina Associazioni).
+                </p>
+              </ComeFunziona>
               <div className="grid gap-2 md:grid-cols-[6rem_2fr_1fr_1.5fr_2fr_6rem]">
                 <input className="input" value={nuova.modello} onChange={e => set({ modello: e.target.value })} placeholder="Modello (* = tutti)" />
                 <input className="input" list="comp-nomi" value={nuova.componenti} onChange={e => set({ componenti: e.target.value })} placeholder="Componenti (es. Spoiler, Paraurti ant.)" />
@@ -241,7 +245,7 @@ export default function RegolePage() {
                 </tr>
               </thead>
               <tbody>
-                {filtrate.length === 0 && <tr><td colSpan={14} className="py-6 text-center text-muted">Nessuna regola{puoModificare ? ': aggiungi la prima qui sopra o carica un Excel.' : '.'}</td></tr>}
+                {filtrate.length === 0 && <tr><td colSpan={14}><EmptyState title="Nessuna regola" hint={puoModificare ? 'Aggiungi la prima qui sopra o carica un Excel.' : undefined} /></td></tr>}
                 {filtrate.slice(0, RIGHE_MAX).map(r => {
                   if (edit && edit.id === r.id) {
                     return (

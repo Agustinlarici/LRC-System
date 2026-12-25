@@ -10,6 +10,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import { StatTile } from '@/components/ui/StatTile';
+import { Segmented } from '@/components/ui/Segmented';
 
 // ─── Tipi ─────────────────────────────────────────────────────────────────────
 
@@ -74,16 +76,6 @@ function ago(iso: string): string {
   return `${Math.floor(min / 60)} h fa`;
 }
 
-function Kpi({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
-  return (
-    <div className="card">
-      <p className="text-xs font-medium uppercase tracking-wider text-muted">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-900 tabular-nums">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
-
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="card">
@@ -133,11 +125,11 @@ function AccessiTab({ days, escludi }: { days: number; escludi: boolean }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <Kpi label="Accessi" value={data.kpi.logins} hint={`ultimi ${days} giorni`} />
-        <Kpi label="Accessi dispositivi" value={data.kpi.logins_dispositivi} hint="kiosk e tablet senza password" />
-        <Kpi label="Utenti diversi" value={data.kpi.utenti} hint={`su ${data.kpi.utenti_attivi} attivi`} />
-        <Kpi label="Tentativi falliti" value={data.kpi.falliti} />
-        <Kpi label="Mai entrati" value={mai} hint="utenti attivi senza alcun accesso" />
+        <StatTile label="Accessi" value={data.kpi.logins} hint={`ultimi ${days} giorni`} />
+        <StatTile label="Accessi dispositivi" value={data.kpi.logins_dispositivi} hint="kiosk e tablet senza password" />
+        <StatTile label="Utenti diversi" value={data.kpi.utenti} hint={`su ${data.kpi.utenti_attivi} attivi`} />
+        <StatTile label="Tentativi falliti" value={data.kpi.falliti} />
+        <StatTile label="Mai entrati" value={mai} hint="utenti attivi senza alcun accesso" />
       </div>
 
       <Panel title="Accessi per giorno">
@@ -256,10 +248,10 @@ function ModuliTab({ days, escludi }: { days: number; escludi: boolean }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label="Pagine viste" value={data.totale.pagine} hint={`ultimi ${days} giorni`} />
-        <Kpi label="Moduli usati" value={data.moduli.length} />
-        <Kpi label="Più usato" value={data.moduli[0].module} />
-        <Kpi label="Dati dal" value={data.totale.da ? new Date(data.totale.da).toLocaleDateString('it-IT') : '—'} />
+        <StatTile label="Pagine viste" value={data.totale.pagine} hint={`ultimi ${days} giorni`} />
+        <StatTile label="Moduli usati" value={data.moduli.length} />
+        <StatTile label="Più usato" value={data.moduli[0].module} />
+        <StatTile label="Dati dal" value={data.totale.da ? new Date(data.totale.da).toLocaleDateString('it-IT') : '—'} />
       </div>
 
       <Panel title="Pagine viste per modulo">
@@ -434,20 +426,8 @@ export default function AttivitaPage() {
               Non contare i miei dati
             </label>
           {tab !== 'online' && (
-            <div className="inline-flex gap-1 rounded-full bg-white p-1 shadow-card" role="group" aria-label="Periodo">
-              {PERIODS.map(p => (
-                <button
-                  key={p}
-                  onClick={() => setDays(p)}
-                  aria-pressed={p === days}
-                  className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-                    p === days ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'
-                  }`}
-                >
-                  {p} g
-                </button>
-              ))}
-            </div>
+            <Segmented label="Periodo" value={String(days)} onChange={v => setDays(Number(v))}
+              options={PERIODS.map(p => ({ value: String(p), label: `${p} g` }))} />
           )}
           </>
         }

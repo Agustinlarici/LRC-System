@@ -117,7 +117,7 @@ export default function RegolePrezzoPage() {
         </div>
       )}
       {!regole ? <div className="card"><EmptyState title="Carico…" /></div>
-        : filtrate.length === 0 ? <div className="card"><EmptyState title="Nessuna regola di prezzo" hint={puoModificare ? 'Crea la prima con «Nuova regola di prezzo».' : undefined} /></div>
+        : filtrate.length === 0 ? <div className="card"><EmptyState title="Nessuna regola di prezzo" action={puoModificare && <button type="button" className="btn-primary" onClick={() => setAperta('nuova')}>Nuova regola di prezzo</button>} /></div>
           : (
             <div className="card overflow-hidden !p-0">
               {filtrate.map(r => (

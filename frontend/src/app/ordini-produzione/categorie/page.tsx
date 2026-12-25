@@ -12,7 +12,7 @@ export default function CategoriePage() {
     <div>
       <PageHeader title="Categorie" description="Raggruppano le colonne di Commesse (le stesse di «Programma produzione (schede)»)" />
       <OrdiniNav />
-      {canManage('ferrari_schede') ? <div className="max-w-3xl"><CategorieGestione /></div>
+      {canManage('ferrari_schede') ? <CategorieGestione />
         : <p className="text-sm text-muted">Serve il permesso di modifica per cambiare le categorie.</p>}
     </div>
   );

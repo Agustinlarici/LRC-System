@@ -244,7 +244,8 @@ export default function CommessePage() {
         <div className="card">
           <EmptyState
             title={t ? 'Nessuna scheda' : 'Carico…'}
-            hint={t ? (puoCaricare ? 'Carica una o più schede Excel con il pulsante in alto: il programma le legge da solo (le stesse di «Programma produzione (schede)»).' : 'Non ci sono ancora schede.') : undefined}
+            hint={t ? (puoCaricare ? 'Carica una o più schede Excel: il programma le legge da solo (le stesse di «Programma produzione (schede)»).' : 'Non ci sono ancora schede.') : undefined}
+            action={t && puoCaricare && <button type="button" className="btn-primary" disabled={occupato} onClick={() => file.current?.click()}>Carica schede Excel</button>}
           />
         </div>
       ) : (
@@ -267,7 +268,8 @@ export default function CommessePage() {
               </tr>
             </thead>
             <tbody>
-              {righe.length === 0 && <tr><td colSpan={termini.length + (puoCaricare ? 3 : 2)} className={`${td} text-center text-muted`}>Nessuna commessa con questi filtri</td></tr>}
+              {righe.length === 0 && <tr><td colSpan={termini.length + (puoCaricare ? 3 : 2)} ><EmptyState title="Nessuna commessa con questi filtri"
+                action={(filtro !== 'tutte' || q) && <button type="button" className="btn-secondary" onClick={() => { setFiltro('tutte'); setQ(''); }}>Azzera i filtri</button>} /></td></tr>}
               {righe.map(r => {
                 const st = stati[r.commessa];
                 const stato = statoDi(r);

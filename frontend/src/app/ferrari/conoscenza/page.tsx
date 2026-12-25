@@ -9,6 +9,8 @@ import { usePromptDialog } from '@/components/ui/PromptDialog';
 import { TIPI_COMPONENTE_LABEL, fmtData } from '@/lib/ferrari';
 import { Errore, } from '@/components/ferrari/Comuni';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface Base { id: number; modello: string | null; stato: string; proposto_da: string; proposto_at: string; deciso_da: string | null; deciso_at: string | null; motivo: string | null; file_origine_id: number | null; versione_in: number | null }
 interface Codice extends Base { codice: string; significato: string; categoria: string | null }
@@ -137,15 +139,12 @@ export default function ConoscenzaPage() {
       />
       <Errore messaggio={errore} />
 
-      <div className="flex flex-wrap gap-2 mb-5">
-        {([['proposte', `Da approvare (${proposteCodici.length + proposteComp.length})`], ['approvate', `Approvate (${appCodici.length + appComp.length})`],
-          ['aggiungi', 'Aggiungi codici'], ['impostazioni', 'Impostazioni']] as [Vista, string][]).map(([v, l]) => (
-          <button key={v} onClick={() => setVista(v)}
-            className={`px-3 py-1.5 rounded-ctl text-sm font-medium ${vista === v ? 'bg-ink-800 text-white' : 'bg-white border border-line text-ink-700 hover:bg-stone-50'}`}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={['proposte', 'approvate', 'aggiungi', 'impostazioni'] as readonly Vista[]} value={vista} onChange={setVista}
+        labels={{
+          proposte: `Da approvare (${proposteCodici.length + proposteComp.length})`,
+          approvate: `Approvate (${appCodici.length + appComp.length})`,
+          aggiungi: 'Aggiungi codici', impostazioni: 'Impostazioni',
+        }} />
 
       {vista === 'proposte' && (
         <div className="space-y-6">
@@ -221,7 +220,7 @@ export default function ConoscenzaPage() {
       )}
 
       {vista === 'aggiungi' && (
-        <div className="card max-w-3xl">
+        <div className="card">
           <h2 className="font-semibold text-ink-900 mb-1">Proponi codici in blocco</h2>
           <p className="text-sm text-muted mb-3">
             Una riga per codice: <code>CODICE;significato;categoria</code> (la categoria è facoltativa). Diventano proposte da approvare.
@@ -287,7 +286,7 @@ function Tabella({ titolo, vuoto, azioni, children }: { titolo: string; vuoto: b
         {azioni}
       </div>
       <div className="bg-white rounded-card border border-line overflow-x-auto">
-        {vuoto ? <p className="text-center text-muted py-6 text-sm">Nessun elemento</p> : (
+        {vuoto ? <EmptyState title="Nessun elemento" /> : (
           <table className="w-full text-sm"><tbody>{children}</tbody></table>
         )}
       </div>

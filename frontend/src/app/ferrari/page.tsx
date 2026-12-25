@@ -11,6 +11,7 @@ import type { StatoCartella } from '@/components/ferrari/InfoCartella';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { IconSettings } from '@/components/icons/ModuleIcons';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface Riga {
   id: number; commessa: string; modello: string | null;
@@ -278,9 +279,14 @@ export default function VederePage() {
         </div>
 
         {vuoto ? (
-          <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">
-            <p className="text-base font-semibold text-ink-700">Non c&apos;è ancora nessuna scheda</p>
-            {puoGestire && <p className="mt-1">Premi «Carica Excel», oppure scegli la cartella degli Excel nelle <Link href="/ferrari/impostazioni#cartella" className="text-accent-ink hover:underline">Impostazioni</Link>.</p>}
+          <div className="rounded-card border border-line bg-white">
+            <EmptyState title="Non c'è ancora nessuna scheda" hint={puoGestire ? 'Carica un Excel, oppure scegli la cartella degli Excel.' : undefined}
+              action={puoGestire && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/ferrari/impostazioni#cartella" className="btn-secondary">Scegli la cartella</Link>
+                <button type="button" className="btn-primary" disabled={occupato} onClick={() => inputRef.current?.click()}>Carica Excel</button>
+              </div>
+            )} />
           </div>
         ) : m!.termini.length === 0 ? (
           <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">
@@ -288,7 +294,10 @@ export default function VederePage() {
             {puoGestire && <Link href="/ferrari/impostazioni#sigle" className="text-accent-ink hover:underline">Scegli le sigle</Link>}
           </div>
         ) : righe.length === 0 ? (
-          <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">Nessuna commessa trovata</div>
+          <div className="rounded-card border border-line bg-white">
+            <EmptyState title="Nessuna commessa trovata"
+              action={(fCommessa || fTesto) && <button type="button" className="btn-secondary" onClick={() => { setFCommessa(''); setFTesto(''); }}>Azzera la ricerca</button>} />
+          </div>
         ) : (
           <div className="overflow-auto max-h-[75vh] rounded-card border border-line bg-white print:max-h-none print:overflow-visible print:border-0">
             <table className="w-full text-sm operator-sheet">

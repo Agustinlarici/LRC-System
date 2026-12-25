@@ -41,7 +41,7 @@ export function Spinner({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   const sz = { sm: 'w-4 h-4', md: 'w-6 h-6', lg: 'w-10 h-10' }[size];
   return (
     <svg
-      className={`${sz} animate-spin text-blue-500`}
+      className={`${sz} animate-spin text-muted`}
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       viewBox="0 0 24 24"

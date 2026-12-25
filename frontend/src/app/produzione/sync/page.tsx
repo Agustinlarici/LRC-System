@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type { ProdSyncLog } from '@/types';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface SyncButtonProps {
   label:    string;
@@ -129,7 +130,7 @@ export default function ProduzioneSyncPage() {
           </thead>
           <tbody>
             {log.length === 0 ? (
-              <tr><td colSpan={5} className="text-center text-muted py-6">Nessuna sincronizzazione ancora</td></tr>
+              <tr><td colSpan={5}><EmptyState title="Nessuna sincronizzazione ancora" hint="Avviane una con i pulsanti qui sopra." /></td></tr>
             ) : log.map(l => (
               <tr key={l.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
                 <td className="py-2 px-4">{SYNC_TYPE_LABEL[l.sync_type] ?? l.sync_type}</td>

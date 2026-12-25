@@ -324,7 +324,8 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
               <span /><span>Se la scheda…</span><span /><span>Allora aggiungi a…</span><span />
             </div>
             <ol className="divide-y divide-line">
-              {visibili.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">Nessuna regola corrisponde ai filtri.</li>}
+              {visibili.length === 0 && <li><EmptyState title="Nessuna regola corrisponde ai filtri"
+                action={<button type="button" className="btn-secondary" onClick={() => { setFTesto(''); setFModello(''); }}>Azzera i filtri</button>} /></li>}
               {visibili.map(({ r, i }) => {
                 const e = prova?.regole[i];
                 return (

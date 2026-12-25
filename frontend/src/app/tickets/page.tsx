@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { IconTicket, IconSearch, IconList, IconSettings } from '@/components/icons/ModuleIcons';
 
 export default function TicketsPage() {
@@ -40,24 +41,22 @@ export default function TicketsPage() {
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Ticket IT</h1>
-      </div>
+      <PageHeader title="Ticket IT" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {options.map((opt) => (
           <Link
             key={opt.href}
             href={opt.href}
-            className="card group hover:shadow-md transition-shadow cursor-pointer"
+            className={`card nudge hover:shadow-float transition-shadow ${opt.Icon === IconSettings ? 'group-gear' : ''}`}
           >
             <div className="flex items-start gap-4">
-              <span className="flex items-center justify-center w-11 h-11 rounded-lg bg-blue-50 text-blue-600 shrink-0 group-hover:bg-blue-100 transition-colors">
-                <opt.Icon className="w-6 h-6" />
+              <span className="flex items-center justify-center w-11 h-11 rounded-ctl bg-stone-100 text-ink-800 shrink-0">
+                <opt.Icon className={`w-6 h-6 ${opt.Icon === IconSettings ? 'gear' : 'nudge-icon'}`} />
               </span>
               <div>
-                <h2 className="font-semibold text-gray-800 group-hover:text-blue-600">{opt.title}</h2>
-                <p className="text-sm text-gray-500 mt-1">{opt.description}</p>
+                <h2 className="font-semibold text-ink-900">{opt.title}</h2>
+                <p className="text-sm text-muted mt-1">{opt.description}</p>
               </div>
             </div>
           </Link>
