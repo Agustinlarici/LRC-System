@@ -73,7 +73,7 @@ export function TaskRow({ task, showProject, phases, people, compact, onChanged 
   const right = (
     <div className="flex items-center gap-2 whitespace-nowrap pt-0.5 text-xs tabular-nums text-muted">
       {task.assigned_name && (
-        <span title={task.assigned_name} className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-accent-soft text-[10px] font-semibold text-accent-ink">
+        <span title={task.assigned_name} className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink">
           {initials(task.assigned_name)}
         </span>
       )}

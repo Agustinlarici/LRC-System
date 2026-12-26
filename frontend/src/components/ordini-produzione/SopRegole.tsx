@@ -5,6 +5,7 @@ import { Errore } from '@/components/ferrari/Comuni';
 import { IconaOk } from '@/components/ferrari/Icone';
 import { catalogoApi } from '@/lib/ferrari-catalogo';
 import { sopApi, type RegolaSop } from '@/lib/ordini-sop';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface Bozza { colonna: string; tipo: RegolaSop['tipo']; sigle: string; base: string; unisci: string; codici: string; extra: string; componente: string; mappa: string }
 const CODICI_COLORE = 'PNCC, PNT1, PNTE, PNTN, PNT0, PNTH, PNMT, PNTD, PNTI';
@@ -69,7 +70,7 @@ export function SopRegole({ colonneSop, onCambia }: { colonneSop: string[]; onCa
   if (!bozze) return <Errore messaggio={errore} />;
   const senza = colonneSop.filter(c => !bozze.some(b => b.colonna.toUpperCase() === c.toUpperCase()));
   return (
-    <div className="max-w-4xl">
+    <div>
       <p className="mb-3 text-sm text-muted">
         Per ogni colonna del SOP, come ricavarla dalla scheda. <b>Sigle</b>: se la scheda ha una di queste sigle il valore è la sigla (o l&apos;etichetta, se scrivi <code>SURR=SV</code>; con <code>CEMP se SPCF</code> la sigla conta solo se c&apos;è anche SPCF);
         se non ne ha nessuna, il <b>valore base</b> (es. CODINI = EXAT quando non c&apos;è EXAB). <b>Colore</b>: il colore del SOP deve coincidere con il valore di una delle sigle di colore della scheda.
@@ -132,7 +133,8 @@ export function SopRegole({ colonneSop, onCambia }: { colonneSop: string[]; onCa
           </div>
         ))}
         <datalist id="componenti-sop">{componenti.map(c => <option key={c} value={c} />)}</datalist>
-        {bozze.length === 0 && <p className="py-8 text-center text-sm text-muted">Nessuna regola. Prova con «Aggiungi le regole suggerite» o aggiungi una colonna.</p>}
+        {bozze.length === 0 && <EmptyState title="Nessuna regola" hint="Prova con quelle suggerite o aggiungi una colonna."
+          action={<button type="button" className="btn-secondary" disabled={occupato} onClick={suggerite}>Aggiungi le regole suggerite</button>} />}
       </div>
     </div>
   );

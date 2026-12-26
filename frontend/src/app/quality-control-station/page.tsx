@@ -12,6 +12,8 @@ import { SkeletonTable } from '@/components/ui/Skeleton';
 import { IknowCalls } from './IknowCalls';
 import { StationRules, type Rule } from './StationRules';
 import { ToggleCard } from './ToggleCard';
+import { Modal } from '@/components/ui/Modal';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 type Job = {
   id: number; commessa: string | null; phase: string; source: string; status: string; attempts: number;
@@ -63,6 +65,7 @@ export default function QualityControlStationPage() {
   const { canManage } = useAuth();
   const manage = canManage('photo_station');
   const toast = useToast();
+  const { confirm, dialog } = useConfirmDialog();
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [unrouted, setUnrouted] = useState(0);
@@ -177,8 +180,8 @@ export default function QualityControlStationPage() {
             {pendingCount} {pendingCount === 1 ? 'ordine in coda' : 'ordini in coda'}: la stazione li farà appena si collega.
           </span>
           <Button variant="danger" disabled={busy}
-                  onClick={() => {
-                    if (!confirm(`Annullare tutti i ${pendingCount} ordini in coda?\nLa stazione non li farà. Quelli già presi dalla stazione e quelli finiti non cambiano; gli annullati si possono rilanciare con «Riprova».`)) return;
+                  onClick={async () => {
+                    if (!(await confirm({ title: `Annullare tutti i ${pendingCount} ordini in coda?`, message: 'La stazione non li farà. Quelli già presi dalla stazione e quelli finiti non cambiano; gli annullati si possono rilanciare con «Riprova».', confirmLabel: 'Annulla gli ordini', cancelLabel: 'Indietro', danger: true }))) return;
                     act(async () => {
                       const r = await api.post<{ cancelled: number }>('/api/quality-control-station/jobs/cancel-pending', {});
                       toast.success(`${r.cancelled} ordini annullati`);
@@ -388,7 +391,7 @@ export default function QualityControlStationPage() {
                 {s.revoked_at ? <StatusBadge tone="neutral">Revocata</StatusBadge>
                   : <StatusBadge tone={s.online ? 'success' : 'warning'}>{s.online ? 'Online' : 'Offline'}</StatusBadge>}
                 {manage && !s.revoked_at &&
-                  <Button variant="ghost" disabled={busy} onClick={() => { if (confirm(`Revocare la stazione "${s.name}"? Smette di funzionare subito.`)) act(() => api.post(`/api/quality-control-station/stations/${s.id}/revoke`)); }}>Revoca</Button>}
+                  <Button variant="ghost" disabled={busy} onClick={async () => { if (await confirm({ title: `Revocare la stazione "${s.name}"?`, message: 'Smette di funzionare subito.', confirmLabel: 'Revoca', danger: true })) act(() => api.post(`/api/quality-control-station/stations/${s.id}/revoke`)); }}>Revoca</Button>}
               </span>
              </div>
              {!s.revoked_at && <StationRules stationId={s.id} rules={s.rules ?? []} canEdit={manage && !busy} onSaved={load} />}
@@ -454,10 +457,10 @@ export default function QualityControlStationPage() {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setOpen(null)}>
-          <div className="max-h-full w-full max-w-4xl overflow-auto rounded-card bg-white p-5 shadow-float" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => setOpen(null)} className="max-w-4xl">
+          <div className="max-h-[90vh] overflow-auto rounded-card bg-white p-5 shadow-float">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-ink-900">{open.job.commessa ? `Commessa ${open.job.commessa}` : `Seriale ${open.job.seriale ?? open.job.id}`}</h3>
+              <h2 className="text-base font-semibold text-ink-900">{open.job.commessa ? `Commessa ${open.job.commessa}` : `Seriale ${open.job.seriale ?? open.job.id}`}</h2>
               <Button variant="ghost" onClick={() => setOpen(null)}>Chiudi</Button>
             </div>
             {open.job.ia_status && <IaBlock job={open.job} />}
@@ -471,8 +474,9 @@ export default function QualityControlStationPage() {
               ))}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
+      {dialog}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { ComponentiGestione } from '@/components/ferrari/ComponentiGestione';
 import { CategorieGestione } from '@/components/ferrari/CategorieGestione';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 type Scheda = 'sigle' | 'modelli' | 'componenti' | 'categorie' | 'cartella' | 'avanzate';
 const SCHEDE: { id: Scheda; label: string }[] = [
@@ -32,6 +33,7 @@ export default function ImpostazioniPage() {
   const [errore, setErrore] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const zipRef = useRef<HTMLInputElement>(null);
+  const { confirm, dialog } = useConfirmDialog();
 
   const contatori = useCallback(async () => {
     try { setCont(await api.get<Contatori>('/api/ferrari/impostazioni/sigle')); } catch { /* i badge sono un di piu' */ }
@@ -51,7 +53,7 @@ export default function ImpostazioniPage() {
   const modelliNuovi = cont?.gestione_modelli.nuovi.length ?? 0;
 
   async function risolvi(azione: string, p?: Proposta) {
-    if (azione.endsWith('-tutte') && !confirm(`${azione.startsWith('accetta') ? 'Accettare' : 'Rifiutare'} tutte le modifiche della PC IA?`)) return;
+    if (azione.endsWith('-tutte') && !(await confirm({ title: `${azione.startsWith('accetta') ? 'Accettare' : 'Rifiutare'} tutte le modifiche della PC IA?`, danger: !azione.startsWith('accetta') }))) return;
     try {
       await api.post('/api/ferrari/proposte', { azione, modello: p?.modello, codice: p?.codice });
       await contatori();
@@ -95,10 +97,10 @@ export default function ImpostazioniPage() {
       ) : (
         <>
           {tab === 'sigle' && <ImpostazioniSigle onCambia={(c: ConfigSigle) => setCont(c as unknown as Contatori)} />}
-          {tab === 'modelli' && <div className="max-w-3xl"><ImpostazioniModelli onCambia={contatori} /></div>}
-          {tab === 'componenti' && <div className="max-w-3xl"><ComponentiGestione /></div>}
-          {tab === 'categorie' && <div className="max-w-3xl"><CategorieGestione /></div>}
-          {tab === 'cartella' && <div className="max-w-3xl"><ImpostazioniCartella /></div>}
+          {tab === 'modelli' && <ImpostazioniModelli onCambia={contatori} />}
+          {tab === 'componenti' && <ComponentiGestione />}
+          {tab === 'categorie' && <CategorieGestione />}
+          {tab === 'cartella' && <ImpostazioniCartella />}
           {tab === 'avanzate' && (
             <div className="space-y-4">
               <ImpostazioniIa />
@@ -149,6 +151,7 @@ export default function ImpostazioniPage() {
           )}
         </>
       )}
+      {dialog}
     </div>
   );
 }

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { usePromptDialog } from '@/components/ui/PromptDialog';
+import { useConfirmDialog, usePromptDialog } from '@/components/ui/PromptDialog';
 import { Errore } from '@/components/ferrari/Comuni';
 import { IconaChiudi } from '@/components/ferrari/Icone';
+import { useToast } from '@/components/ui/Toast';
 
 interface Componente { nome: string; termini: string[] }
 interface Elenco {
@@ -18,6 +19,8 @@ interface Suggerimento { termine: string; nome: string; tipo: 'sigla' | 'parola'
 /** Impostazioni, scheda Componenti: definire i componenti di un modello (nome + sigle/parole), copiarli in altri modelli. */
 export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
   const { ask, dialog } = usePromptDialog();
+  const { confirm, dialog: conferma } = useConfirmDialog();
+  const toast = useToast();
   const [modello, setModello] = useState('');
   const [el, setEl] = useState<Elenco | null>(null);
   const [nuovoNome, setNuovoNome] = useState('');
@@ -50,12 +53,12 @@ export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
     }
   }
   async function rinomina(c: Componente) {
-    const r = await ask({ title: `Rinomina «${c.nome}»`, label: 'Nuovo nome' });
+    const r = await ask({ title: `Rinomina «${c.nome}»`, label: 'Nuovo nome', defaultValue: c.nome });
     if (typeof r === 'string' && r !== c.nome) await salva(r, c.termini, c.nome);
   }
 
   async function elimina(c: Componente) {
-    if (!confirm(`Eliminare «${c.nome}» da ${modello}?`)) return;
+    if (!(await confirm({ title: `Eliminare «${c.nome}» da ${modello}?`, confirmLabel: 'Elimina', danger: true }))) return;
     try {
       await api.delete(`/api/ferrari/componenti?modello=${encodeURIComponent(modello)}&nome=${encodeURIComponent(c.nome)}`);
       await caricaElenco(modello);
@@ -65,12 +68,12 @@ export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
   }
 
   async function copia(da: string) {
-    if (!confirm(`Copiare in ${modello} i componenti di ${da}?`)) return;
+    if (!(await confirm({ title: `Copiare in ${modello} i componenti di ${da}?`, confirmLabel: 'Copia' }))) return;
     try {
       const r = await api.post<{ aggiunti: number }>('/api/ferrari/componenti/copia', { da, a: modello });
       await caricaElenco(modello);
       setErrore(null);
-      alert(`${r.aggiunti} componenti aggiunti`);
+      toast.success(`${r.aggiunti} componenti aggiunti`);
     } catch (e) {
       setErrore((e as Error).message);
     }
@@ -110,7 +113,7 @@ export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
       const r = await api.post<{ scritti: number }>('/api/ferrari/componenti/applica', { da: modello, nome: c.nome, a: anche.scelti });
       setAnche(null);
       setErrore(null);
-      alert(`«${c.nome}» copiato in ${r.scritti} modelli`);
+      toast.success(`«${c.nome}» copiato in ${r.scritti} modelli`);
     } catch (e) {
       setErrore((e as Error).message);
     }
@@ -123,7 +126,7 @@ export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
       <p className="mb-3 text-sm text-muted">Un componente (es. Paraurti posteriore) è un nome con le sigle o parole che lo compongono, per modello. In «Per componente» cerchi commessa + componente.</p>
       <Errore messaggio={errore} />
       {el && el.proposte.length > 0 && (
-        <div className="mb-3 rounded-card border border-sky-300 bg-accent-soft px-4 py-3 text-sm">
+        <div className="mb-3 rounded-card border border-accent/40 bg-accent-soft px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <b>Dalla PC IA: {el.proposte.length} componenti</b>
             <button className="btn-primary !py-0.5 text-xs" onClick={() => proposta('accetta-tutte')}>Accetta tutti</button>
@@ -192,7 +195,7 @@ export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
                     onChange={e => scrivi(c.nome, e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') aggiungi(c, e.currentTarget.value); if (e.key === 'Escape') setAgg(null); }} />
                   {agg?.nome === c.nome && agg.sug.length > 0 && (
-                    <div className="absolute z-10 left-0 top-full mt-1 min-w-[22rem] rounded-card border border-line bg-white p-1 shadow-lg">
+                    <div className="absolute z-10 left-0 top-full mt-1 min-w-[22rem] rounded-card border border-line bg-white p-1 shadow-float">
                       {agg.sug.map(s => (
                         <button key={`${s.tipo}/${s.termine}`} className="block w-full text-left rounded-ctl px-2.5 py-1.5 hover:bg-danger-soft"
                           onClick={() => aggiungi(c, s.termine)}>
@@ -209,6 +212,7 @@ export function ComponentiGestione({ onCambia }: { onCambia?: () => void }) {
       )}
 
       {dialog}
+      {conferma}
     </div>
   );
 }

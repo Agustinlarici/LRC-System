@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import type { Esito, StatoFile } from '@/lib/ferrari';
 import { STATI } from '@/lib/ferrari';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
+import { createPortal } from 'react-dom';
+import { usePromptDialog } from '@/components/ui/PromptDialog';
 
 /** `compatta`: a schermo il testo lungo sta su una riga con i puntini (il testo intero e' nel suggerimento); in stampa resta intero. */
 export function Cella({ testo, intero, compatta = false }: { testo?: string; intero?: string; compatta?: boolean }) {
@@ -30,9 +32,10 @@ export function Cella({ testo, intero, compatta = false }: { testo?: string; int
 /** Come si guarda la tabella: per sigle (colonne) o per componente (paraurti, spoiler...). Pestanas come nelle altre pagine. */
 export function VistaToggle() {
   const pathname = usePathname();
-  const cls = (on: boolean) => `whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${on ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'}`;
+  const cls = (on: boolean) => `whitespace-nowrap border-b-2 -mb-px px-0.5 py-2 text-sm transition-colors ${on ? 'border-ink-900 font-semibold text-ink-900' : 'border-transparent font-medium text-muted hover:text-ink-900'}`;
   return (
-    <div className="d-print-none mb-6 inline-flex gap-1 rounded-full bg-white p-1 shadow-card">
+    // Stesso aspetto di `Tabs`, ma sono link: ogni vista ha il suo indirizzo
+    <div className="d-print-none mb-6 flex gap-6 border-b border-line">
       <Link href="/ferrari" className={cls(pathname === '/ferrari')}>Per sigle</Link>
       <Link href="/ferrari/componenti" className={cls(pathname.startsWith('/ferrari/componenti'))}>Per componente</Link>
     </div>
@@ -55,7 +58,7 @@ export function StatoBadge({ stato }: { stato: StatoFile }) {
 }
 
 const ESITO_CLS: Record<Esito, string> = {
-  VERDE: 'bg-green-500', AMBRA: 'bg-amber-400', ROSSO: 'bg-red-500',
+  VERDE: 'bg-success', AMBRA: 'bg-warning', ROSSO: 'bg-danger',
 };
 
 export function EsitoDot({ esito, mostraTesto = true }: { esito: Esito | null; mostraTesto?: boolean }) {
@@ -76,12 +79,13 @@ export function Errore({ messaggio }: { messaggio: string | null }) {
 type Correzione = 'alias' | 'altro' | 'no' | 'nonsigla';
 
 /** Correzione di un codice scritto male: «È X» (si ricorda come alias), «Correggi…» (si indica il codice giusto), «Non è una sigla» / «Non è un errore». */
-export async function correggiCodice(modello: string, scritto: string, giusto: string, azione: Correzione): Promise<boolean> {
+export async function correggiCodice(modello: string, scritto: string, giusto: string, azione: Correzione, ask: ReturnType<typeof usePromptDialog>['ask']): Promise<boolean> {
   const { api } = await import('@/lib/api');
   let alias = giusto;
   if (azione === 'altro') {
-    alias = (prompt(`Qual è il codice giusto di «${scritto}»? (es. TLM15)`, giusto !== scritto ? giusto : '') ?? '').trim().toUpperCase();
-    if (!alias) return false;
+    const r = await ask({ title: `Qual è il codice giusto di «${scritto}»?`, label: 'Codice giusto', defaultValue: giusto !== scritto ? giusto : undefined, placeholder: 'es. TLM15' });
+    if (typeof r !== 'string') return false;
+    alias = r.toUpperCase();
   }
   const body = azione === 'no' || azione === 'nonsigla'
     ? { codice: scritto, stato: azione, modelli: [modello] }
@@ -96,8 +100,9 @@ const btnFix = 'rounded-full border border-line bg-white px-2 py-0 text-xs hover
 export function SottoSigla({ x, modello, onFatto, onErrore, compatta = false }: {
   x: { codice: string; testo: string; avviso: string | null; scritto?: string | null }; modello: string; onFatto: () => void; onErrore: (m: string) => void; compatta?: boolean;
 }) {
+  const { ask, dialog } = usePromptDialog();
   const correggibile = !!x.scritto && /^[A-Z0-9]{3,8}$/.test(x.scritto) && !/corretta in/.test(x.avviso ?? '');
-  const vai = (az: Correzione) => correggiCodice(modello, x.scritto!, x.codice, az).then(ok => ok && onFatto()).catch(e => onErrore((e as Error).message));
+  const vai = (az: Correzione) => correggiCodice(modello, x.scritto!, x.codice, az, ask).then(ok => ok && onFatto()).catch(e => onErrore((e as Error).message));
   return (
     <div className="mt-1 rounded-ctl border-l-[3px] border-line bg-white/60 px-2 py-0.5 text-xs text-ink-700">
       {x.avviso && (
@@ -113,6 +118,7 @@ export function SottoSigla({ x, modello, onFatto, onErrore, compatta = false }: 
         </div>
       )}
       <span className={compatta ? 'cella-compatta' : undefined} title={compatta ? `${x.codice} ${x.testo}` : undefined}><b>{x.codice}</b> {x.testo}</span>
+      {dialog && createPortal(dialog, document.body)}
     </div>
   );
 }
@@ -121,9 +127,10 @@ export function SottoSigla({ x, modello, onFatto, onErrore, compatta = false }: 
 export function AnomalieRiga({ anomalie, modello, onFatto, onErrore }: {
   anomalie: { codice: string; riga: number | null; motivo: string; suggerito: string | null }[]; modello: string; onFatto: () => void; onErrore: (m: string) => void;
 }) {
+  const { ask, dialog } = usePromptDialog();
   if (!anomalie?.length) return null;
   const vai = (a: { codice: string; suggerito: string | null }, az: Correzione) =>
-    correggiCodice(modello, a.codice, a.suggerito || a.codice, az).then(ok => ok && onFatto()).catch(e => onErrore((e as Error).message));
+    correggiCodice(modello, a.codice, a.suggerito || a.codice, az, ask).then(ok => ok && onFatto()).catch(e => onErrore((e as Error).message));
   return (
     <div className="mt-1 space-y-1">
       {anomalie.map((a, i) => (
@@ -138,6 +145,7 @@ export function AnomalieRiga({ anomalie, modello, onFatto, onErrore }: {
           )}
         </div>
       ))}
+      {dialog && createPortal(dialog, document.body)}
     </div>
   );
 }

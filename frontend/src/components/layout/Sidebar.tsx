@@ -239,8 +239,8 @@ export function Sidebar() {
             ${isActive('/') ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white'}`}
         >
           {isActive('/') && <ActiveMark />}
-          <span className="nudge-icon flex"><IconHome /></span>
-          {expanded && <span className="truncate font-medium">Home</span>}
+          <span className="nudge-icon flex shrink-0"><IconHome /></span>
+          {expanded && <span className="min-w-0 break-words font-medium">Home</span>}
         </Link>
 
         {/* Grouped modules */}
@@ -262,9 +262,9 @@ export function Sidebar() {
                       transition-colors select-none
                       ${groupActive && !groupOpen
                         ? 'text-white hover:bg-white/5'
-                        : 'text-zinc-500 hover:bg-white/5 hover:text-zinc-300'}`}
+                        : 'text-zinc-400 hover:bg-white/5 hover:text-white'}`}
                   >
-                    <span>{group}</span>
+                    <span className="min-w-0 break-words text-left font-semibold">{group}</span>
                     <span className="flex items-center gap-1.5">
                       {group === 'HR' && !groupOpen && <CountBadge n={deadlineCount + requestCount} />}
                       <IconChevron open={groupOpen} />
@@ -281,8 +281,8 @@ export function Sidebar() {
                               ${active ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-white'}`}
                           >
                             {active && <ActiveMark />}
-                            <span className="nudge-icon flex"><Icon /></span>
-                            <span className="truncate font-medium flex-1">{m.label}</span>
+                            <span className="nudge-icon flex shrink-0"><Icon /></span>
+                            <span className="min-w-0 flex-1 break-words font-medium leading-snug">{m.label}</span>
                             {m.href === '/hr/scadenze' && <CountBadge n={deadlineCount} />}
                             {m.href === '/hr/richieste' && <CountBadge n={requestCount} />}
                           </Link>
@@ -331,8 +331,8 @@ export function Sidebar() {
           {expanded && (
             <>
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block text-sm font-medium text-white truncate">{user?.display_name ?? 'STR System'}</span>
-                {user?.department_name && <span className="block text-xs text-zinc-500 truncate">{user.department_name}</span>}
+                <span className="block text-sm font-medium text-white break-words">{user?.display_name ?? 'STR System'}</span>
+                {user?.department_name && <span className="block text-xs text-zinc-400 break-words">{user.department_name}</span>}
               </span>
               <IconChevron open={!userMenuOpen} />
             </>

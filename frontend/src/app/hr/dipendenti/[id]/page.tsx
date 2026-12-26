@@ -1,5 +1,7 @@
 'use client';
 
+import { Modal } from '@/components/ui/Modal';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -50,13 +52,14 @@ function InfoCard({ title, children }: { title: string; children: React.ReactNod
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[11px] font-medium text-muted uppercase tracking-wide">{label}{isOstiLabel(label) && <OstiMark />}</p>
+      <p className="text-xs font-medium text-muted uppercase tracking-wide">{label}{isOstiLabel(label) && <OstiMark />}</p>
       <p className="text-sm text-ink-800 mt-0.5">{value ?? '—'}</p>
     </div>
   );
 }
 
 export default function EmployeeDetailPage() {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const params = useParams();
   const router = useRouter();
   const [prev, setPrev] = useState<string | null>(null);
@@ -121,7 +124,7 @@ export default function EmployeeDetailPage() {
   }
 
   async function removePhoto() {
-    if (!window.confirm('Rimuovere la foto?')) return;
+    if (!(await confirm({ title: 'Rimuovere la foto?', confirmLabel: 'Rimuovi', danger: true }))) return;
     setPhotoBusy(true);
     await fetch(`${BACKEND}/api/hr/employees/${id}/photo`, { method: 'DELETE', credentials: 'include' });
     await load();
@@ -137,17 +140,16 @@ export default function EmployeeDetailPage() {
   return (
     <div className="space-y-5">
       {photoZoom && employee.photo_version && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 cursor-zoom-out" onClick={() => setPhotoZoom(false)}>
-          <button type="button" onClick={() => setPhotoZoom(false)} aria-label="Chiudi"
-            className="absolute top-4 right-4 text-white/80 hover:text-white text-3xl leading-none w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10">×</button>
+        <Modal onClose={() => setPhotoZoom(false)} z="z-50 !bg-ink-950/80 cursor-zoom-out" className="relative !w-auto cursor-default">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`${BACKEND}/api/hr/employees/${employee.id}/photo?v=${employee.photo_version}`}
             alt={`${employee.cognome} ${employee.nome}`}
-            className="max-w-full max-h-full rounded-ctl shadow-2xl object-contain"
-            onClick={e => e.stopPropagation()}
+            className="max-w-full max-h-[90vh] rounded-ctl shadow-float object-contain"
           />
-        </div>
+          <button type="button" onClick={() => setPhotoZoom(false)} aria-label="Chiudi"
+            className="absolute top-2 right-2 text-white text-3xl leading-none w-10 h-10 flex items-center justify-center rounded-full bg-ink-950/60 hover:bg-ink-950">×</button>
+        </Modal>
       )}
       {proposeSent && (
         <p className="mb-4 rounded-ctl bg-success-soft px-3 py-2 text-sm text-success">
@@ -326,6 +328,7 @@ export default function EmployeeDetailPage() {
           onSaved={() => { setShowEdit(false); load(); }}
         />
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -1,11 +1,14 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '@/lib/auth';
 import type { HrDocument, HrDocumentPlaceholder, HrEmployee, HrEventType } from '@/types';
 import { useToast } from '@/components/ui/Toast';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import { Modal } from '@/components/ui/Modal';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -96,6 +99,7 @@ export default function DocumentiPage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Documenti"
         description="Lettere e modelli: scaricali vuoti o compilali per un dipendente"
         actions={manage && <button onClick={() => setShowConfig(true)} className="btn-secondary text-sm">Gestisci documenti</button>}
@@ -112,9 +116,9 @@ export default function DocumentiPage() {
           )}
 
           {modelli.length === 0 && consultazione.length === 0 ? (
-            <div className="card text-center py-12">
-              <p className="text-sm text-muted">Nessun documento pronto.</p>
-              {manage && <p className="text-xs text-muted mt-1">Usa &quot;Gestisci documenti&quot; per caricare i modelli.</p>}
+            <div className="card">
+              <EmptyState title="Nessun documento pronto" hint={manage ? 'Carica i modelli da «Gestisci documenti».' : undefined}
+                action={manage && <button type="button" className="btn-secondary" onClick={() => setShowConfig(true)}>Gestisci documenti</button>} />
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -163,6 +167,7 @@ export default function DocumentiPage() {
 
 function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChanged: () => void; onClose: () => void }) {
   const toast = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [placeholders, setPlaceholders] = useState<HrDocumentPlaceholder[]>([]);
   const [showGuide, setShowGuide] = useState(false);
   const [editing, setEditing] = useState<HrDocument | null>(null);
@@ -208,7 +213,7 @@ function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChang
   }
 
   async function remove(d: HrDocument) {
-    if (!window.confirm(`Eliminare "${d.name}"? Il file caricato andrà perso.`)) return;
+    if (!(await confirm({ title: `Eliminare "${d.name}"?`, message: 'Il file caricato andrà perso.', confirmLabel: 'Elimina', danger: true }))) return;
     const res = await fetch(`${BACKEND}/api/hr/documents/${d.id}`, { method: 'DELETE', credentials: 'include' });
     if (res.ok) onChanged(); else toast.error(await errorMessage(res, "Errore durante l'eliminazione"));
   }
@@ -258,8 +263,7 @@ function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChang
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-        <div className="card w-full max-w-5xl max-h-[95vh] overflow-y-auto space-y-4 relative" onClick={e => e.stopPropagation()}>
+      <Modal onClose={onClose} className="card max-w-5xl max-h-[95vh] overflow-y-auto space-y-4 relative">
           <button type="button" onClick={onClose} aria-label="Chiudi"
             className="absolute top-3 right-3 text-muted hover:text-ink-800 text-xl leading-none w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-100">×</button>
 
@@ -306,7 +310,7 @@ function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChang
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="text-sm font-medium text-ink-800">
                       {d.name}
-                      <span className="ml-2 text-[10px] font-medium uppercase tracking-wide text-muted">{d.kind === 'modello' ? 'Modello' : 'Consultazione'}</span>
+                      <span className="ml-2 text-xs font-medium uppercase tracking-wide text-muted">{d.kind === 'modello' ? 'Modello' : 'Consultazione'}</span>
                     </p>
                     <p className="text-xs mt-1 text-muted">
                       {d.has_file
@@ -329,12 +333,11 @@ function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChang
               );
             })}
           </div>
-        </div>
-      </div>
+      </Modal>
 
       {formOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={() => setFormOpen(false)}>
-          <form onSubmit={submitForm} className="card w-full max-w-md space-y-3" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => setFormOpen(false)} z="z-[60]" className="card max-w-md space-y-3">
+          <form onSubmit={submitForm}>
             <p className="text-sm font-semibold text-ink-800">{editing ? 'Modifica documento' : 'Nuovo documento'}</p>
             <div><label className="label">Nome</label>
               <input className="input text-sm" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} autoFocus />
@@ -361,8 +364,9 @@ function ConfigModal({ docs, onChanged, onClose }: { docs: HrDocument[]; onChang
               <button type="submit" disabled={saving || !form.name.trim()} className="btn-primary text-sm">Salva</button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
+      {confirmDialog}
     </>
   );
 }
@@ -415,8 +419,7 @@ function GenerateModal({ doc, onClose }: { doc: HrDocument; onClose: () => void 
   const selected = employees.find(e => e.id === employeeId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="card max-w-lg max-h-[90vh] overflow-y-auto space-y-3">
         <div>
           <p className="text-sm font-semibold text-ink-800">Genera: {doc.name}</p>
           <p className="text-xs text-muted mt-0.5">Scegli il dipendente. Puoi completare i campi qui sotto; quelli lasciati vuoti restano come riga ________ da riempire a mano.</p>
@@ -455,7 +458,6 @@ function GenerateModal({ doc, onClose }: { doc: HrDocument; onClose: () => void 
             {busy ? 'Generazione…' : 'Genera e scarica .docx'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

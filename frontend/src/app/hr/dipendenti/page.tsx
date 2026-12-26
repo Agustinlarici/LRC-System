@@ -23,6 +23,7 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MultiSelectDropdown } from '@/components/ui/MultiSelectDropdown';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -315,12 +316,12 @@ export default function DipendentiPage() {
   });
 
   // filtri aggiuntivi attivi: si vedono sul pulsante anche quando il pannello è chiuso
-  const extraCount = [fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, fGruppo.length, fMese, fGiorno,
+  const extraCount = [fSesso.length, fNazionalita.length, fTipoNaz.length, fMansione.length, fLivello.length, fEmail, fIndirizzo, fCitta, fCap, fNomeOsti, fOstiSync, fProv.length, avvisoFilter, fMese, fGiorno,
     fNascitaDa || fNascitaA, fAssunzioneDa || fAssunzioneA, fCessazioneDa || fCessazioneA].filter(Boolean).length;
   // Quanti filtri sono attivi (ogni campo/menu conta uno). Il «normale» è solo Stato = attivo: non conta.
-  const nFiltri = [fNominativo, fMatricola, fMansione.length, fResp.length, fManager.length, fSesso.length, fCategoria.length,
-    fNazionalita.length, fTipoNaz.length, fLivello.length, fTipoContratto.length, funzioneFilter.length, repartoFilter.length, plantFilter.length,
-    societaFilter.length, tagFilter.length, inProvaFilter, avvisoFilter, !(statoFilter.length === 1 && statoFilter[0] === 'attivo')]
+  const nFiltri = [fNominativo, fMatricola, fResp.length, fManager.length, fCategoria.length,
+    fTipoContratto.length, funzioneFilter.length, repartoFilter.length, plantFilter.length,
+    societaFilter.length, tagFilter.length, inProvaFilter, fGruppo.length, !(statoFilter.length === 1 && statoFilter[0] === 'attivo')]
     .filter(Boolean).length + extraCount;
   const hasFilters = nFiltri > 0;
   function resetFilters() {
@@ -872,6 +873,7 @@ export default function DipendentiPage() {
   return (
     <div className="space-y-4" onClick={() => { if (tagMenuFor !== null) setTagMenuFor(null); if (showMore) { setShowMore(false); setShowAvanzate(false); } }}>
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Dipendenti"
         badge={!loading && (
           <span className="text-sm font-semibold text-accent-ink bg-accent-soft border border-accent rounded-full px-3 py-1">
@@ -974,8 +976,7 @@ export default function DipendentiPage() {
       />
 
       {missingAsk && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => answerMissing(null)}>
-          <div role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-4xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => answerMissing(null)} z="z-[100]" className="bg-white rounded-card shadow-float max-w-4xl max-h-[85vh] flex flex-col">
             <div className="px-5 py-4 border-b border-line">
               <h2 className="text-base font-medium">{missingAsk.length} persone del CSV non trovate in anagrafica</h2>
               <p className="text-sm text-muted mt-1">Le persone già abbinate sono importate in automatico. Qui correggi solo quelle che vuoi: collega a una scheda simile (il nome Team System resta salvato e la volta dopo si abbina da solo), crea una scheda nuova o «Non importare più». Quelle che lasci «in sospeso» non vengono importate e ricompaiono al prossimo import.</p>
@@ -1043,8 +1044,7 @@ export default function DipendentiPage() {
               <button type="button" onClick={() => answerMissing(null)} className="btn-secondary text-sm">Annulla import</button>
               <button type="button" onClick={() => answerMissing(missingChoice)} className="btn-primary text-sm">Conferma e importa</button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
       {manage && <ImportExcelButton ref={contractsRef} hideButton columns={CONTRACT_COLUMNS} processRows={importContracts} onDone={load} />}
       {manage && <ImportExcelButton ref={importRef} hideButton columns={IMPORT_COLUMNS} processRows={importRows} onDone={load} sources={{ 'osti-db': fetchOstiRows }} />}
@@ -1068,19 +1068,14 @@ export default function DipendentiPage() {
         </div>
         {showFilters && (
         <>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 px-4 py-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-3 px-4 py-3">
           <input value={fNominativo} onChange={e => setFNominativo(e.target.value)} placeholder="Nome e cognome" className={`input text-sm min-w-0 ${fNominativo ? '!border-accent ring-2 ring-accent/40' : ''}`} />
           <input value={fMatricola} onChange={e => setFMatricola(e.target.value)} placeholder="Matricola" className={`input text-sm min-w-0 ${fMatricola ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-          <MultiSelectDropdown options={['M', 'F'].filter(v => sessoDisponibili.has(v) || fSesso.includes(v)).map(v => ({ value: v, label: v }))} selected={fSesso} onChange={setFSesso} allLabel="Sesso" className={`w-full min-w-0 ${hl(fSesso)}`} />
           <MultiSelectDropdown options={categorie.map(v => ({ value: v, label: v }))} selected={fCategoria} onChange={setFCategoria} allLabel="Categoria" className={`w-full min-w-0 ${hl(fCategoria)}`} />
           <MultiSelectDropdown options={companiesShown.map(c => ({ value: String(c.id), label: c.name }))} selected={societaFilter} onChange={setSocietaFilter} allLabel="Società contratto" className={`w-full min-w-0 ${hl(societaFilter)}`} />
-          <MultiSelectDropdown options={nazionalita.map(v => ({ value: v, label: v.toUpperCase() }))} selected={fNazionalita} onChange={setFNazionalita} allLabel="Nazionalità" className={`w-full min-w-0 ${hl(fNazionalita)}`} />
-          <MultiSelectDropdown options={['ITALIANO', 'UE', 'EXTRA UE'].map(v => ({ value: v, label: tipoNazLabel(v) }))} selected={fTipoNaz} onChange={setFTipoNaz} allLabel="Extra UE / Italia" className={`w-full min-w-0 ${hl(fTipoNaz)}`} />
           <MultiSelectDropdown options={funzioni.map(v => ({ value: v, label: v }))} selected={funzioneFilter} onChange={setFunzioneFilter} allLabel="Funzione" className={`w-full min-w-0 ${hl(funzioneFilter)}`} />
           <MultiSelectDropdown options={departmentsShown.map(d => ({ value: String(d.id), label: d.name }))} selected={repartoFilter} onChange={setRepartoFilter} allLabel="Reparto" className={`w-full min-w-0 ${hl(repartoFilter)}`} />
           <MultiSelectDropdown options={plantsShown.map(p => ({ value: String(p.id), label: p.name }))} selected={plantFilter} onChange={setPlantFilter} allLabel="Plant" className={`w-full min-w-0 ${hl(plantFilter)}`} />
-          <MultiSelectDropdown options={mansioni.map(v => ({ value: v, label: v }))} selected={fMansione} onChange={setFMansione} allLabel="Mansione" className={`w-full min-w-0 ${hl(fMansione)}`} />
-          <MultiSelectDropdown options={livelli.map(v => ({ value: v, label: v }))} selected={fLivello} onChange={setFLivello} allLabel="Livello" className={`w-full min-w-0 ${hl(fLivello)}`} />
           <MultiSelectDropdown options={manager.map(v => ({ value: v, label: v }))} selected={fManager} onChange={setFManager} allLabel="Manager" className={`w-full min-w-0 ${hl(fManager)}`} />
           <MultiSelectDropdown options={responsabili.map(v => ({ value: v, label: v }))} selected={fResp} onChange={setFResp} allLabel="Responsabile" className={`w-full min-w-0 ${hl(fResp)}`} />
           <MultiSelectDropdown options={tipiContratto.map(v => ({ value: v, label: v }))} selected={fTipoContratto} onChange={setFTipoContratto} allLabel="Tipo contratto" className={`w-full min-w-0 ${hl(fTipoContratto)}`} />
@@ -1090,20 +1085,25 @@ export default function DipendentiPage() {
             {(provaSi || inProvaFilter === 'si') && <option value="si" className="text-ink-900">Sì</option>}
             {(provaNo || inProvaFilter === 'no') && <option value="no" className="text-ink-900">No</option>}
           </select>
-          <select value={avvisoFilter} onChange={e => setAvvisoFilter(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${avvisoFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
-            <option value="">Errori import</option>
-            {(avvisoSi || avvisoFilter === 'si') && <option value="si" className="text-ink-900">Con errori</option>}
-            {(avvisoNo || avvisoFilter === 'no') && <option value="no" className="text-ink-900">Senza errori</option>}
-          </select>
+          <MultiSelectDropdown options={gruppiOrari.map(v => ({ value: v, label: v }))} selected={fGruppo} onChange={setFGruppo} allLabel="Gruppo orario" className={`w-full min-w-0 ${hl(fGruppo)}`} />
           <MultiSelectDropdown options={statiShown} selected={statoFilter} onChange={setStatoFilter} allLabel="Stato" className={`w-full min-w-0 ${hl(statoFilter)}`} />
           {showExtraFilters && (
             <>
+              <MultiSelectDropdown options={['M', 'F'].filter(v => sessoDisponibili.has(v) || fSesso.includes(v)).map(v => ({ value: v, label: v }))} selected={fSesso} onChange={setFSesso} allLabel="Sesso" className={`w-full min-w-0 ${hl(fSesso)}`} />
+              <MultiSelectDropdown options={nazionalita.map(v => ({ value: v, label: v.toUpperCase() }))} selected={fNazionalita} onChange={setFNazionalita} allLabel="Nazionalità" className={`w-full min-w-0 ${hl(fNazionalita)}`} />
+              <MultiSelectDropdown options={['ITALIANO', 'UE', 'EXTRA UE'].map(v => ({ value: v, label: tipoNazLabel(v) }))} selected={fTipoNaz} onChange={setFTipoNaz} allLabel="Extra UE / Italia" className={`w-full min-w-0 ${hl(fTipoNaz)}`} />
+              <MultiSelectDropdown options={mansioni.map(v => ({ value: v, label: v }))} selected={fMansione} onChange={setFMansione} allLabel="Mansione" className={`w-full min-w-0 ${hl(fMansione)}`} />
+              <MultiSelectDropdown options={livelli.map(v => ({ value: v, label: v }))} selected={fLivello} onChange={setFLivello} allLabel="Livello" className={`w-full min-w-0 ${hl(fLivello)}`} />
               <input value={fEmail} onChange={e => setFEmail(e.target.value)} placeholder="Email" className={`input text-sm min-w-0 ${fEmail ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <input value={fIndirizzo} onChange={e => setFIndirizzo(e.target.value)} placeholder="Indirizzo" className={`input text-sm min-w-0 ${fIndirizzo ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <input value={fCitta} onChange={e => setFCitta(e.target.value)} placeholder="Città" className={`input text-sm min-w-0 ${fCitta ? '!border-accent ring-2 ring-accent/40' : ''}`} />
               <MultiSelectDropdown options={province.map(v => ({ value: v, label: v }))} selected={fProv} onChange={setFProv} allLabel="Provincia" className={`w-full min-w-0 ${hl(fProv)}`} />
               <input value={fCap} onChange={e => setFCap(e.target.value)} placeholder="CAP" className={`input text-sm min-w-0 ${fCap ? '!border-accent ring-2 ring-accent/40' : ''}`} />
-              <MultiSelectDropdown options={gruppiOrari.map(v => ({ value: v, label: v }))} selected={fGruppo} onChange={setFGruppo} allLabel="Gruppo orario" className={`w-full min-w-0 ${hl(fGruppo)}`} />
+              <select value={avvisoFilter} onChange={e => setAvvisoFilter(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${avvisoFilter ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
+                <option value="">Errori import</option>
+                {(avvisoSi || avvisoFilter === 'si') && <option value="si" className="text-ink-900">Con errori</option>}
+                {(avvisoNo || avvisoFilter === 'no') && <option value="no" className="text-ink-900">Senza errori</option>}
+              </select>
               <select value={fOstiSync} onChange={e => setFOstiSync(e.target.value as '' | 'si' | 'no')} className={`input text-sm min-w-0 ${fOstiSync ? '!border-accent ring-2 ring-accent/40' : 'text-muted'}`}>
                 <option value="">Sincronizzato con Osti</option>
                 <option value="si" className="text-ink-900">Sincronizzati con Osti</option>
@@ -1175,11 +1175,13 @@ export default function DipendentiPage() {
           </div>
         </div>
         <div ref={bodyScrollRef} onScroll={syncHeaderScroll} className="hr-table-scroll overflow-auto" style={{ maxHeight: bodyMaxHeight }}>
-        <div style={{ minWidth: TABLE_MIN_WIDTH }}>
+        {/* senza righe il contenuto non si allarga: il messaggio resta visibile */}
+        <div style={{ minWidth: !loading && visible.length === 0 ? undefined : TABLE_MIN_WIDTH }}>
           {loading ? (
             <SkeletonTable rows={8} cols={6} />
           ) : visible.length === 0 ? (
-            <EmptyState title="Nessun dipendente trovato" hint="Prova a cambiare o azzerare i filtri." />
+            <EmptyState title="Nessun dipendente trovato" hint="Prova a cambiare o azzerare i filtri."
+              action={hasFilters && <button type="button" className="btn-secondary" onClick={resetFilters}>Pulisci filtri</button>} />
           ) : (<>
             {winStart > 0 && <div style={{ height: winStart * ROW_H }} aria-hidden />}
             {visible.slice(winStart, winEnd).map(e => (
@@ -1286,11 +1288,10 @@ export default function DipendentiPage() {
       {confirmDialog}
 
       {showMatricole && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setShowMatricole(false)}>
-          <div className="bg-white rounded-card shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col" onClick={ev => ev.stopPropagation()}>
+        <Modal onClose={() => setShowMatricole(false)} className="bg-white rounded-card shadow-xl max-w-lg max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-3 border-b border-stone-100">
               <h2 className="text-base font-medium text-ink-900">Prossima matricola</h2>
-              <button onClick={() => setShowMatricole(false)} className="text-muted hover:text-muted text-lg leading-none">×</button>
+              <button onClick={() => setShowMatricole(false)} aria-label="Chiudi" className="text-muted hover:text-ink-800 text-lg leading-none px-2">×</button>
             </div>
             <div className="overflow-auto px-5 py-3">
               {!matricoleBands ? (
@@ -1321,8 +1322,7 @@ export default function DipendentiPage() {
               )}
               <p className="text-xs text-muted mt-3">Calcolata sull&apos;ultima matricola numerica di ogni plant, includendo i dipendenti cessati.</p>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {showNew && (

@@ -5,11 +5,13 @@ import { api } from '@/lib/api';
 import type { ProdSheetRow } from '@/types';
 import { SheetTable } from '../_components/SheetTable';
 import { FilterField } from '../_components/FilterField';
+import { FilterBar } from '@/components/ui/FilterBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { CountUp } from '@/components/ui/CountUp';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import { StatTile } from '@/components/ui/StatTile';
 
 const PAGE_SIZE = 500;
 
@@ -20,15 +22,6 @@ const DEFAULT_MAX = '20';
 interface SheetResponse {
   rows:  ProdSheetRow[];
   total: number;
-}
-
-function StatCard({ label, value, accent }: { label: string; value: number; accent?: string }) {
-  return (
-    <div className="bg-white rounded-card shadow-card px-5 py-4">
-      <p className="text-xs font-medium text-muted">{label}</p>
-      <p className={`text-2xl font-semibold mt-1 ${accent ?? 'text-ink-900'}`}><CountUp value={value} /></p>
-    </div>
-  );
 }
 
 export default function ProduzioneTuttoPage() {
@@ -79,7 +72,8 @@ export default function ProduzioneTuttoPage() {
     [rows],
   );
 
-  const hasActiveFilters = !!(fCommessa || fCodice || fOrigine || fStato || fColore || fCaratt || fMax !== DEFAULT_MAX);
+  const activeFilters = [fCommessa, fCodice, fOrigine, fStato, fColore, fCaratt].filter(Boolean).length + (fMax !== DEFAULT_MAX ? 1 : 0);
+  const hasActiveFilters = activeFilters > 0;
 
   function resetFiltri() {
     setFCommessa(''); setFCodice(''); setFOrigine(''); setFStato(''); setFColore(''); setFCaratt(''); setFMax(DEFAULT_MAX);
@@ -129,25 +123,20 @@ export default function ProduzioneTuttoPage() {
 
       {!loading && !error && (
         <div className="d-print-none grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-          <StatCard label="Caricati" value={rows.length} />
-          <StatCard label="Confermato" value={confermatoCount} accent="text-success" />
-          <StatCard label="Forecast" value={forecastCount} accent="text-warning" />
-          <StatCard label="Spedito" value={speditoCount} accent="text-muted" />
+          <StatTile label="Caricati" value={<CountUp value={rows.length} />} />
+          <StatTile label="Confermato" value={<CountUp value={confermatoCount} />} tone="success" />
+          <StatTile label="Forecast" value={<CountUp value={forecastCount} />} tone="warning" />
+          <StatTile label="Spedito" value={<CountUp value={speditoCount} />} />
         </div>
       )}
 
       <div className="bg-white rounded-card shadow-card overflow-hidden print:shadow-none print:rounded-none print:overflow-visible">
         {!loading && !error && (
-          <div className="d-print-none p-5 border-b border-line">
-            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <p className="text-sm text-muted">
-                <span className="font-semibold text-ink-900">{filteredRows.length}</span> di {rows.length} caricati
-              </p>
-              {hasActiveFilters && (
-                <Button variant="ghost" onClick={resetFiltri}>Cancella filtri</Button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="d-print-none border-b border-line">
+            <p className="px-4 pt-3 text-sm text-muted">
+              <span className="font-semibold text-ink-900">{filteredRows.length}</span> di {rows.length} caricati
+            </p>
+            <FilterBar active={activeFilters} onReset={resetFiltri}>
               <FilterField label="Commessa">
                 <input value={fCommessa} onChange={e => setFCommessa(e.target.value)} placeholder="Es. FL12345" className="input" />
               </FilterField>
@@ -182,7 +171,7 @@ export default function ProduzioneTuttoPage() {
                   title="Numero massimo di righe da mostrare/stampare — vuoto = nessun limite"
                   className="input text-center font-semibold !bg-accent-soft" />
               </FilterField>
-            </div>
+            </FilterBar>
           </div>
         )}
 
@@ -205,7 +194,7 @@ export default function ProduzioneTuttoPage() {
             <div className="m-5 p-4 bg-danger-soft text-danger rounded-ctl text-sm">{error}</div>
           ) : (
             <>
-              <SheetTable rows={filteredRows} />
+              <SheetTable rows={filteredRows} emptyAction={hasActiveFilters && <Button onClick={resetFiltri}>Cancella filtri</Button>} />
               {rows.length < total && (
                 <div className="d-print-none p-5 border-t border-line text-center">
                   <p className="text-sm text-muted mb-2">Mostrando {rows.length} di {total}</p>

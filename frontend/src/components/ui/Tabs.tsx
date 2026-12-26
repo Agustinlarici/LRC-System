@@ -12,20 +12,20 @@ interface Props<T extends string> {
   badges?:  Partial<Record<T, number>>;
 }
 
-// Solapas estándar (impostazioni di ogni modulo): stessa forma, stesso posto,
+// Solapas standard per cambiare vista (per cambiare solo il dato si usa Segmented): stessa forma, stesso posto,
 // sotto l'intestazione della pagina.
 export function Tabs<T extends string>({ tabs, value, onChange, labels, badges }: Props<T>) {
   return (
     <div role="tablist" className="d-print-none mb-6 max-w-full overflow-x-auto">
-      <div className="inline-flex gap-1 rounded-full bg-white p-1 shadow-card">
+      <div className="flex min-w-full gap-6 border-b border-line">
         {tabs.map(t => (
           <button
             key={t}
             role="tab"
             aria-selected={t === value}
             onClick={() => onChange(t)}
-            className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-              t === value ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'
+            className={`whitespace-nowrap border-b-2 -mb-px px-0.5 py-2 text-sm transition-colors ${
+              t === value ? 'border-ink-900 font-semibold text-ink-900' : 'border-transparent font-medium text-muted hover:text-ink-900'
             }`}
           >
             {labels?.[t] ?? t}

@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { Errore } from '@/components/ferrari/Comuni';
 import { IconaOk } from '@/components/ferrari/Icone';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 interface Categoria { id: number; nome: string; ordine: number; termini: string[] }
 interface Bozza { nome: string; testo: string }
@@ -21,6 +22,7 @@ export function CategorieGestione() {
   const [msg, setMsg] = useState<string | null>(null);
   const [occupato, setOccupato] = useState(false);
   const [salvata, setSalvata] = useState<number | null>(null);
+  const { confirm, dialog } = useConfirmDialog();
 
   const carica = useCallback(async () => {
     try {
@@ -47,8 +49,8 @@ export function CategorieGestione() {
     await api.post('/api/ferrari/categorie', { id: c.id, nome: b.nome, termini: daTesto(b.testo) });
     setSalvata(c.id); setTimeout(() => setSalvata(null), 2000);
   });
-  const elimina = (c: Categoria) => {
-    if (!confirm(`Eliminare la categoria «${c.nome}»? Le colonne tornano fra le «Altre».`)) return;
+  const elimina = async (c: Categoria) => {
+    if (!(await confirm({ title: `Eliminare la categoria «${c.nome}»?`, message: 'Le colonne tornano fra le «Altre».', confirmLabel: 'Elimina', danger: true }))) return;
     esegui(() => api.delete(`/api/ferrari/categorie/${c.id}`));
   };
   const sposta = (i: number, verso: -1 | 1) => {
@@ -119,6 +121,7 @@ export function CategorieGestione() {
           })}
         </div>
       )}
+      {dialog}
     </div>
   );
 }

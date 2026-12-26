@@ -74,10 +74,10 @@ function IssuesDialog({ issues, done, setDone, onClose }: {
   const types = Array.from(new Set(issues.map(i => i.type)));
   const list = issues.map((issue, idx) => ({ issue, idx })).filter(x => !type || x.issue.type === type);
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-5xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-100">
-          <h2 className="text-base font-medium text-gray-900">Dettaglio ({list.length})</h2>
+    <div className="fixed inset-0 bg-ink-950/40 flex items-center justify-center z-[100] p-4" onClick={onClose}>
+      <div className="bg-white rounded-card shadow-xl w-full max-w-5xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-line">
+          <h2 className="text-base font-medium text-ink-900">Dettaglio ({list.length})</h2>
           <div className="flex items-center gap-2">
             <select value={type} onChange={e => setType(e.target.value)} className="input text-sm">
               <option value="">Tutti i tipi</option>
@@ -88,7 +88,7 @@ function IssuesDialog({ issues, done, setDone, onClose }: {
         </div>
         <div className="overflow-auto">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">
+            <thead className="sticky top-0 bg-stone-50 text-left text-xs font-medium text-muted uppercase tracking-wide">
               <tr><th className="px-5 py-2">Tipo</th><th className="px-3 py-2">Nome</th><th className="px-3 py-2">Nota</th><th className="px-3 py-2">Azione</th></tr>
             </thead>
             <tbody>
@@ -117,19 +117,19 @@ function IssueRow({ issue, listId, done, onDone }: { issue: ImportIssue; listId:
   }
 
   return (
-    <tr className="border-t border-gray-100 align-top">
-      <td className="px-5 py-1.5 whitespace-nowrap text-gray-600">{issue.type}</td>
-      <td className="px-3 py-1.5 font-medium text-gray-900">{issue.name}</td>
-      <td className="px-3 py-1.5 text-gray-500">{issue.note ?? ''}</td>
+    <tr className="border-t border-line align-top">
+      <td className="px-5 py-1.5 whitespace-nowrap text-muted">{issue.type}</td>
+      <td className="px-3 py-1.5 font-medium text-ink-900">{issue.name}</td>
+      <td className="px-3 py-1.5 text-muted">{issue.note ?? ''}</td>
       <td className="px-3 py-1.5">
-        {done ? <span className="text-green-700">✓ {done}</span> : issue.actions && (
+        {done ? <span className="text-success">✓ {done}</span> : issue.actions && (
           <div className="flex flex-col gap-1">
             {!!issue.suggested?.length && (
-              <div className="flex items-center gap-1.5 flex-wrap text-xs text-gray-500">
+              <div className="flex items-center gap-1.5 flex-wrap text-xs text-muted">
                 <span>Suggeriti:</span>
                 {issue.suggested.map(s => (
                   <button key={s.value} type="button" onClick={() => setText(s.label)}
-                    className={`rounded-full border px-2 py-0.5 ${text === s.label ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-gray-200 hover:bg-gray-50 text-gray-700'}`}>
+                    className={`rounded-full border px-2 py-0.5 ${text === s.label ? 'bg-accent-soft border-accent text-accent-ink' : 'border-line hover:bg-stone-50 text-ink-800'}`}>
                     {s.label}
                   </button>
                 ))}
@@ -148,7 +148,7 @@ function IssueRow({ issue, listId, done, onDone }: { issue: ImportIssue; listId:
                 </button>
               ))}
             </div>
-            {error && <span className="text-xs text-red-600">{error}</span>}
+            {error && <span className="text-xs text-danger">{error}</span>}
           </div>
         )}
       </td>
@@ -203,13 +203,16 @@ export const ImportExcelButton = forwardRef<ImportExcelHandle, Props>(function I
 
   const hasIssue = result && (result.errors > 0 || result.skipped > 0 || !!result.warnings);
 
+  const idle = hideButton && !running && !result;
+
   return (
-    <div className="inline-flex flex-col items-start gap-1.5">
+    // Senza bottone e senza messaggi non deve occupare spazio (l'attributo `hidden` lo esclude anche da space-y-*)
+    <div hidden={idle} className={idle ? 'hidden' : 'inline-flex flex-col items-start gap-1.5'}>
       <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
       {!hideButton && <div className="flex items-center gap-2">
         <button
           type="button"
-          className="btn btn-secondary text-sm"
+          className="btn-secondary text-sm"
           disabled={running}
           title={iconOnly
             ? `${label} — da Excel: File → Salva con nome → CSV UTF-8. Colonne attese: ${columns.join(', ')}`
@@ -228,7 +231,7 @@ export const ImportExcelButton = forwardRef<ImportExcelHandle, Props>(function I
         {!iconOnly && (
           <button
             type="button"
-            className="text-gray-400 hover:text-gray-600 text-sm leading-none"
+            className="text-gray-400 hover:text-muted text-sm leading-none"
             title="Come esportare da Excel"
             onClick={() => setHint(h => !h)}
           >
@@ -238,14 +241,14 @@ export const ImportExcelButton = forwardRef<ImportExcelHandle, Props>(function I
       </div>}
 
       {hint && !hideButton && (
-        <div className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 max-w-xs leading-snug">
+        <div className="text-xs text-muted bg-stone-50 border border-line rounded-ctl px-3 py-2 max-w-xs leading-snug">
           Da Excel: <strong>File → Salva con nome → CSV UTF-8</strong> (o CSV separato da virgole).
           <br />Colonne attese: <span className="font-mono">{columns.join(', ')}</span>
         </div>
       )}
 
       {running && (
-        <div role="status" className="text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-200">
+        <div role="status" className="text-xs px-2.5 py-1.5 rounded-ctl flex items-center gap-2 bg-accent-soft text-accent-ink border border-accent">
           <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" className="opacity-25" />
             <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
@@ -255,7 +258,7 @@ export const ImportExcelButton = forwardRef<ImportExcelHandle, Props>(function I
       )}
 
       {result && (
-        <div className={`text-xs px-2.5 py-1.5 rounded-lg flex flex-col gap-1 max-w-sm ${hasIssue ? 'bg-yellow-50 text-yellow-700 border border-yellow-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
+        <div className={`text-xs px-2.5 py-1.5 rounded-ctl flex flex-col gap-1 max-w-sm ${hasIssue ? 'bg-warning-soft text-warning border border-warning-soft' : 'bg-green-50 text-success border border-green-200'}`}>
           <div className="flex items-center gap-3">
             {result.inserted > 0 && <span>✓ {result.inserted} inseriti</span>}
             {!!result.updated && <span>✓ {result.updated} aggiornati</span>}

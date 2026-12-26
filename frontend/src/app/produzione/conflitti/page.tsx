@@ -119,7 +119,7 @@ export default function ProduzioneConflittiPage() {
                   <col className="w-[15%]" />
                 </colgroup>
                 <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-muted border-b border-stone-100">
+                  <tr className="text-xs uppercase tracking-wider text-muted border-b border-stone-100">
                     <th className="py-2 px-4 text-left font-medium">Codice</th>
                     <th className="py-2 px-4 text-left font-medium">Descrizione</th>
                     <th className="py-2 px-4 text-left font-medium">Descrizione aggiuntiva</th>

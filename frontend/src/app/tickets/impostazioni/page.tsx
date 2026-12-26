@@ -1,6 +1,15 @@
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { SkeletonTable } from '@/components/ui/Skeleton';
+import { useToast } from '@/components/ui/Toast';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { PRIORITY_LABELS, PRIORITY_OPTIONS, TH, TD } from '../shared';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -12,24 +21,24 @@ type PriorityRule = { category: string; blocca_lavoro: boolean; priority: string
 type CategoryRow  = { id: number; category: string; subcategory: string | null; is_active: boolean };
 type ApprovalRule = { category: string; subcategory: string | null; requires_approval: boolean };
 
-const PRIORITY_OPTIONS = ['bassa', 'media', 'alta', 'critica'];
-const PRIORITY_COLORS: Record<string, string> = {
-  bassa:   'bg-green-100 text-green-700',
-  media:   'bg-yellow-100 text-yellow-700',
-  alta:    'bg-orange-100 text-orange-700',
-  critica: 'bg-red-100 text-red-700',
-};
-
 async function apiFetch(path: string, opts?: RequestInit) {
   const res = await fetch(`${BACKEND}${path}`, { credentials: 'include', ...opts });
   if (res.status === 401 || res.status === 403) { window.location.href = '/login'; throw new Error('auth'); }
   return res;
 }
 
-type Tab = 'priorita' | 'sla' | 'categorie' | 'reparti';
+const TABS = ['priorita', 'sla', 'categorie', 'reparti'] as const;
+type Tab = typeof TABS[number];
+const TAB_LABELS: Record<Tab, string> = {
+  priorita: 'Priorità automatica', sla: 'Regole SLA', categorie: 'Categorie', reparti: 'Reparti',
+};
 
 export default function TicketImpostazioniPage() {
   const [tab, setTab] = useState<Tab>('priorita');
+  const toast = useToast();
+  const { confirm, dialog } = useConfirmDialog();
+  const [loading,   setLoading]   = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   // ─── SLA ───────────────────────────────────────────────────────────────────
   const [slaRules, setSlaRules] = useState<SLARule[]>([]);
@@ -39,8 +48,7 @@ export default function TicketImpostazioniPage() {
 
   // ─── Priority rules ────────────────────────────────────────────────────────
   const [prioRules,  setPrioRules]  = useState<PriorityRule[]>([]);
-  const [prioSaving, setPrioSaving] = useState<string | null>(null);
-  const [prioError,  setPrioError]  = useState('');
+  const [prioSaving, setPrioSaving] = useState<Set<string>>(new Set());
 
   // ─── Approval rules ────────────────────────────────────────────────────────
   const [approvalRules,  setApprovalRules]  = useState<ApprovalRule[]>([]);
@@ -83,13 +91,22 @@ export default function TicketImpostazioniPage() {
   }, [categories]);
 
   // ─── Load data ─────────────────────────────────────────────────────────────
-  useEffect(() => {
-    apiFetch('/api/tickets/admin/departments').then(r => r.json()).then(setDepartments).catch(() => {});
-    apiFetch('/api/tickets/admin/sla').then(r => r.json()).then(setSlaRules).catch(() => {});
-    apiFetch('/api/tickets/admin/priority-rules').then(r => r.json()).then(setPrioRules).catch(() => {});
-    apiFetch('/api/tickets/admin/categories').then(r => r.json()).then(setCategories).catch(() => {});
-    apiFetch('/api/tickets/admin/approval-rules').then(r => r.json()).then(setApprovalRules).catch(() => {});
+  const loadAll = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
+    const get = (path: string) => apiFetch(path).then(r => r.ok ? r.json() : Promise.reject(new Error('load failed')));
+    Promise.all([
+      get('/api/tickets/admin/departments').then(setDepartments),
+      get('/api/tickets/admin/sla').then(setSlaRules),
+      get('/api/tickets/admin/priority-rules').then(setPrioRules),
+      get('/api/tickets/admin/categories').then(setCategories),
+      get('/api/tickets/admin/approval-rules').then(setApprovalRules),
+    ])
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
 
   useEffect(() => {
     const init: Record<string, { response: string; resolution: string }> = {};
@@ -118,24 +135,37 @@ export default function TicketImpostazioniPage() {
   }
 
   // ─── Priority handlers ─────────────────────────────────────────────────────
+  // Salvataggio al cambio: se fallisce si torna al valore di prima
   async function savePriorityRule(category: string, blocca_lavoro: boolean, priority: string) {
     const key = `${category}-${blocca_lavoro}`;
-    setPrioSaving(key); setPrioError('');
+    const match = (r: PriorityRule) => r.category === category && r.blocca_lavoro === blocca_lavoro;
+    const previous = prioRules.find(match);
+    const apply = (rule: PriorityRule | undefined) => setPrioRules(prev => [
+      ...prev.filter(r => !match(r)),
+      ...(rule ? [rule] : []),
+    ]);
+
+    apply({ category, blocca_lavoro, priority });
+    setPrioSaving(prev => new Set(prev).add(key));
     try {
       const res = await apiFetch('/api/tickets/admin/priority-rules', {
         method:  'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ category, blocca_lavoro, priority }),
       });
-      if (!res.ok) { const d = await res.json().catch(() => ({})); setPrioError(d.message ?? 'Errore'); return; }
-      setPrioRules(prev => {
-        const exists = prev.find(r => r.category === category && r.blocca_lavoro === blocca_lavoro);
-        return exists
-          ? prev.map(r => r.category === category && r.blocca_lavoro === blocca_lavoro ? { ...r, priority } : r)
-          : [...prev, { category, blocca_lavoro, priority }];
-      });
-    } catch { setPrioError('Errore di connessione'); }
-    finally { setPrioSaving(null); }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        apply(previous);
+        toast.error(d.message ?? 'Priorità non salvata');
+        return;
+      }
+      toast.success('Priorità salvata');
+    } catch {
+      apply(previous);
+      toast.error('Errore di connessione: priorità non salvata');
+    } finally {
+      setPrioSaving(prev => { const next = new Set(prev); next.delete(key); return next; });
+    }
   }
 
   // ─── Approval rule handlers ────────────────────────────────────────────────
@@ -286,7 +316,8 @@ export default function TicketImpostazioniPage() {
   }
 
   async function deleteCategoryRow(row: CategoryRow) {
-    if (!confirm(`Eliminare "${row.category}${row.subcategory ? ` / ${row.subcategory}` : ''}"?`)) return;
+    const name = `${row.category}${row.subcategory ? ` / ${row.subcategory}` : ''}`;
+    if (!(await confirm({ title: `Eliminare "${name}"?`, confirmLabel: 'Elimina', danger: true }))) return;
     setCatError('');
     try {
       const res = await apiFetch(`/api/tickets/admin/categories/${row.id}`, { method: 'DELETE' });
@@ -331,93 +362,74 @@ export default function TicketImpostazioniPage() {
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
-  const tabClass = (t: Tab) =>
-    `px-4 py-2 text-sm font-medium rounded-lg transition-colors ${tab === t ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`;
-
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Impostazioni Ticket IT</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Priorità automatiche, SLA, categorie e reparti</p>
-      </div>
+    <div>
+      <PageHeader
+        title="Impostazioni Ticket IT"
+        description="Priorità automatiche, SLA, categorie e reparti"
+        back={{ label: 'Ticket IT', href: '/tickets' }}
+      />
 
-      <div className="flex gap-2 mb-6 flex-wrap">
-        <button className={tabClass('priorita')}     onClick={() => setTab('priorita')}>Priorità automatica</button>
-        <button className={tabClass('sla')}          onClick={() => setTab('sla')}>Regole SLA</button>
-        <button className={tabClass('categorie')}    onClick={() => setTab('categorie')}>Categorie</button>
-        <button className={tabClass('reparti')}      onClick={() => setTab('reparti')}>Reparti</button>
-      </div>
+      <Tabs tabs={TABS} value={tab} onChange={setTab} labels={TAB_LABELS} />
+
+      {loading ? (
+        <div className="card"><SkeletonTable /></div>
+      ) : loadError ? (
+        <div className="card"><ErrorState onRetry={loadAll} /></div>
+      ) : (<>
 
       {/* ── PRIORITY RULES ── */}
       {tab === 'priorita' && (
         <div className="card">
-          <h2 className="font-semibold text-gray-800 mb-1">Priorità automatica</h2>
-          <p className="text-xs text-gray-500 mb-4">
-            Priorità assegnata automaticamente al momento della creazione del ticket, in base alla categoria e al flag "blocca lavoro".
-            Tutte le categorie esistenti sono elencate qui, anche quelle senza una regola salvata ancora (di default "Media"/"Alta").
+          <h2 className="mb-1 font-semibold text-ink-900">Priorità automatica</h2>
+          <p className="mb-4 text-xs text-muted">
+            Priorità assegnata automaticamente al momento della creazione del ticket, in base alla categoria e al flag &quot;blocca lavoro&quot;.
+            Tutte le categorie esistenti sono elencate qui, anche quelle senza una regola salvata ancora (di default &quot;Media&quot;/&quot;Alta&quot;).
+            Ogni modifica viene salvata subito.
           </p>
-          {prioError && <p className="text-sm text-red-600 mb-3">{prioError}</p>}
           {categoryGroups.size === 0 ? (
-            <p className="text-sm text-gray-400">Nessuna categoria</p>
+            <EmptyState title="Nessuna categoria" hint="Aggiungine una per impostare le priorità."
+              action={<button type="button" className="btn-secondary" onClick={() => setTab('categorie')}>Vai alle categorie</button>} />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs text-gray-500 uppercase tracking-wide border-b border-gray-100">
-                  <th className="pb-2 text-left font-medium">Categoria</th>
-                  <th className="pb-2 text-center font-medium w-32">Blocca lavoro</th>
-                  <th className="pb-2 text-left font-medium w-40">Priorità</th>
-                  <th className="pb-2 w-16" />
-                </tr>
-              </thead>
-              <tbody>
-                {[...categoryGroups.keys()].flatMap(catName => (
-                  [true, false].map(blocca => {
-                    const existing = prioRules.find(r => r.category === catName && r.blocca_lavoro === blocca);
-                    const priority = existing?.priority ?? (blocca ? 'alta' : 'media');
-                    const key = `${catName}-${blocca}`;
-                    return (
-                      <tr key={key} className="border-b border-gray-50">
-                        <td className="py-2 pr-3 text-gray-700">{catName}</td>
-                        <td className="py-2 text-center">
-                          {blocca
-                            ? <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">Sì</span>
-                            : <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">No</span>
-                          }
-                        </td>
-                        <td className="py-2 pr-3">
-                          <select
-                            value={priority}
-                            onChange={e => {
-                              const newPriority = e.target.value;
-                              setPrioRules(prev => {
-                                const exists = prev.find(x => x.category === catName && x.blocca_lavoro === blocca);
-                                return exists
-                                  ? prev.map(x => x.category === catName && x.blocca_lavoro === blocca ? { ...x, priority: newPriority } : x)
-                                  : [...prev, { category: catName, blocca_lavoro: blocca, priority: newPriority }];
-                              });
-                            }}
-                            className={`border rounded-lg px-2 py-1 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 ${PRIORITY_COLORS[priority] ?? ''}`}
-                          >
-                            {PRIORITY_OPTIONS.map(p => (
-                              <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="py-2">
-                          <button
-                            onClick={() => savePriorityRule(catName, blocca, priority)}
-                            disabled={prioSaving === key}
-                            className="text-xs bg-blue-600 text-white rounded-lg px-3 py-1 hover:bg-blue-700 disabled:opacity-50 transition-colors"
-                          >
-                            {prioSaving === key ? '…' : 'Salva'}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr>
+                    <th className={TH}>Categoria</th>
+                    <th className={TH}>Blocca lavoro</th>
+                    <th className={TH}>Priorità</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...categoryGroups.keys()].flatMap(catName => (
+                    [true, false].map(blocca => {
+                      const existing = prioRules.find(r => r.category === catName && r.blocca_lavoro === blocca);
+                      const priority = existing?.priority ?? (blocca ? 'alta' : 'media');
+                      const key = `${catName}-${blocca}`;
+                      return (
+                        <tr key={key} className="border-t border-stone-100">
+                          <td className={`${TD} text-ink-900`}>{catName}</td>
+                          <td className={TD}>
+                            <StatusBadge tone={blocca ? 'danger' : 'neutral'}>{blocca ? 'Sì' : 'No'}</StatusBadge>
+                          </td>
+                          <td className={TD}>
+                            <select
+                              aria-label={`Priorità per ${catName}, ${blocca ? 'blocca' : 'non blocca'} il lavoro`}
+                              value={priority}
+                              disabled={prioSaving.has(key)}
+                              onChange={e => savePriorityRule(catName, blocca, e.target.value)}
+                              className="input !w-32 disabled:opacity-50"
+                            >
+                              {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -425,40 +437,42 @@ export default function TicketImpostazioniPage() {
       {/* ── SLA ── */}
       {tab === 'sla' && (
         <div className="card">
-          <h2 className="font-semibold text-gray-800 mb-1">Regole SLA</h2>
-          <p className="text-xs text-gray-500 mb-4">Ore lavorative (Lun–Ven 8:00–17:00 fuso orario Roma)</p>
-          {slaError && <p className="text-sm text-red-600 mb-3">{slaError}</p>}
+          <h2 className="font-semibold text-ink-900 mb-1">Regole SLA</h2>
+          <p className="text-xs text-muted mb-4">Ore lavorative (Lun–Ven 8:00–17:00 fuso orario Roma)</p>
+          {slaError && <p className="text-sm text-danger mb-3">{slaError}</p>}
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs text-gray-500 uppercase tracking-wide border-b border-gray-100">
-                <th className="pb-2 text-left font-medium">Priorità</th>
-                <th className="pb-2 text-left font-medium">Ore risposta</th>
-                <th className="pb-2 text-left font-medium">Ore risoluzione</th>
-                <th className="pb-2" />
+              <tr>
+                <th className={TH}>Priorità</th>
+                <th className={TH}>Ore risposta</th>
+                <th className={TH}>Ore risoluzione</th>
+                <th className={TH} />
               </tr>
             </thead>
             <tbody>
               {slaRules.map(r => (
-                <tr key={r.priority} className="border-b border-gray-50">
-                  <td className="py-2 pr-3 font-semibold text-gray-700 capitalize">{r.priority}</td>
-                  <td className="py-2 pr-3">
+                <tr key={r.priority} className="border-b border-stone-100">
+                  <td className={`${TD} font-semibold text-ink-900 capitalize`}>{r.priority}</td>
+                  <td className={TD}>
                     <input
                       type="number" min="0.5" step="0.5"
+                      aria-label={`Ore risposta, priorità ${r.priority}`}
                       value={slaEdits[r.priority]?.response ?? r.response_hours}
                       onChange={e => setSlaEdits(prev => ({ ...prev, [r.priority]: { ...prev[r.priority], response: e.target.value } }))}
-                      className="w-20 border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input !w-24"
                     />
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className={TD}>
                     <input
                       type="number" min="1" step="1"
+                      aria-label={`Ore risoluzione, priorità ${r.priority}`}
                       value={slaEdits[r.priority]?.resolution ?? r.resolution_hours}
                       onChange={e => setSlaEdits(prev => ({ ...prev, [r.priority]: { ...prev[r.priority], resolution: e.target.value } }))}
-                      className="w-20 border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="input !w-24"
                     />
                   </td>
-                  <td className="py-2">
-                    <button onClick={() => saveSLA(r.priority)} disabled={slaSaving} className="text-sm bg-blue-600 text-white rounded-lg px-3 py-1 hover:bg-blue-700 disabled:opacity-50 transition-colors">
+                  <td className={TD}>
+                    <button onClick={() => saveSLA(r.priority)} disabled={slaSaving} className="btn-secondary">
                       Salva
                     </button>
                   </td>
@@ -473,7 +487,7 @@ export default function TicketImpostazioniPage() {
       {tab === 'categorie' && (
         <div className="space-y-6">
           <div className="card">
-            <h2 className="font-semibold text-gray-800 mb-4">Aggiungi categoria</h2>
+            <h2 className="font-semibold text-ink-900 mb-4">Aggiungi categoria</h2>
             <form onSubmit={addCategoryRow} className="space-y-3">
               <div className="flex gap-3">
                 <input
@@ -481,76 +495,79 @@ export default function TicketImpostazioniPage() {
                   value={newCatCategory}
                   onChange={e => setNewCatCategory(e.target.value)}
                   required
+                  aria-label="Nome categoria"
                   placeholder="Nome categoria…"
-                  className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="input flex-1"
                 />
                 <input
                   type="text"
                   value={newCatSub}
                   onChange={e => setNewCatSub(e.target.value)}
+                  aria-label="Sottocategoria (opzionale)"
                   placeholder="Sottocategoria (opz.)…"
-                  className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="input flex-1"
                 />
-                <button type="submit" disabled={catSaving} className="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors">
+                <button type="submit" disabled={catSaving} className="btn-primary">
                   {catSaving ? '…' : 'Aggiungi'}
                 </button>
               </div>
 
               <div className="flex flex-wrap items-end gap-3">
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Priorità (blocca lavoro)</label>
-                  <select value={newCatPrioBlocca} onChange={e => setNewCatPrioBlocca(e.target.value)}
-                    className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+                  <label htmlFor="prio-blocca" className="label">Priorità (blocca lavoro)</label>
+                  <select id="prio-blocca" value={newCatPrioBlocca} onChange={e => setNewCatPrioBlocca(e.target.value)}
+                    className="input !w-40">
+                    {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Priorità (non blocca)</label>
-                  <select value={newCatPrioLibera} onChange={e => setNewCatPrioLibera(e.target.value)}
-                    className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
+                  <label htmlFor="prio-libera" className="label">Priorità (non blocca)</label>
+                  <select id="prio-libera" value={newCatPrioLibera} onChange={e => setNewCatPrioLibera(e.target.value)}
+                    className="input !w-40">
+                    {PRIORITY_OPTIONS.map(p => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
                   </select>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer pb-1.5">
                   <input type="checkbox" checked={newCatApproval} onChange={e => setNewCatApproval(e.target.checked)}
-                    className="w-4 h-4 rounded accent-purple-600" />
-                  <span className="text-sm text-gray-700">Richiede approvazione</span>
+                    className="w-4 h-4 rounded accent-ink-800" />
+                  <span className="text-sm text-ink-900">Richiede approvazione</span>
                 </label>
               </div>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-muted">
                 La priorità si applica solo se la categoria è nuova (non sovrascrive quella già configurata per una categoria esistente).
               </p>
-              {catError && <p className="text-sm text-red-600">{catError}</p>}
+              {catError && <p className="text-sm text-danger">{catError}</p>}
             </form>
           </div>
 
           <div className="card">
-            <h2 className="font-semibold text-gray-800 mb-4">Categorie e sottocategorie</h2>
-            <p className="text-xs text-gray-500 mb-4">Clicca su un nome per rinominarlo. Il badge verde/grigio attiva o disattiva la voce.</p>
-            {approvalError && <p className="text-sm text-red-600 mb-3">{approvalError}</p>}
+            <h2 className="font-semibold text-ink-900 mb-4">Categorie e sottocategorie</h2>
+            <p className="text-xs text-muted mb-4">Clicca su un nome per rinominarlo. Il badge Attivo/Inattivo attiva o disattiva la voce.</p>
+            {approvalError && <p className="text-sm text-danger mb-3">{approvalError}</p>}
             {categoryGroups.size === 0 ? (
-              <p className="text-sm text-gray-400">Nessuna categoria</p>
+              <EmptyState title="Nessuna categoria" hint="Aggiungi la prima con il modulo qui sopra." />
             ) : (
               <div className="space-y-3">
                 {[...categoryGroups.entries()].map(([catName, rows]) => (
-                  <div key={catName} className="border border-gray-200 rounded-lg overflow-hidden">
-                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 border-b border-gray-200">
+                  <div key={catName} className="border border-line rounded-ctl overflow-hidden">
+                    <div className="flex items-center justify-between px-3 py-2 bg-stone-50 border-b border-line">
                       {editingCatGroup === catName ? (
                         <input
                           autoFocus
                           value={editingCatGrpVal}
+                          aria-label="Nome categoria"
                           onChange={e => setEditingCatGrpVal(e.target.value)}
                           onBlur={() => saveCatGroupRename(catName)}
                           onKeyDown={e => {
                             if (e.key === 'Enter') { e.preventDefault(); saveCatGroupRename(catName); }
                             if (e.key === 'Escape') setEditingCatGroup(null);
                           }}
-                          className="text-sm font-semibold text-gray-800 border-b border-blue-400 bg-transparent outline-none min-w-0"
+                          className="text-sm font-semibold text-ink-900 border-b border-accent bg-transparent outline-none min-w-0"
                         />
                       ) : (
                         <button
                           type="button"
-                          className="text-sm font-semibold text-gray-800 hover:text-blue-600 text-left"
+                          className="text-sm font-semibold text-ink-900 hover:text-accent-ink text-left"
                           title="Clicca per rinominare la categoria"
                           onClick={() => { setEditingCatGroup(catName); setEditingCatGrpVal(catName); }}
                         >
@@ -560,7 +577,7 @@ export default function TicketImpostazioniPage() {
                       <button
                         type="button"
                         onClick={() => { setAddingSubFor(catName); setAddingSubVal(''); }}
-                        className="text-xs text-blue-600 hover:text-blue-800 font-medium ml-3 shrink-0"
+                        className="btn-secondary ml-3 shrink-0 !px-2.5 !py-1 !text-xs"
                       >
                         + Sottocategoria
                       </button>
@@ -572,25 +589,26 @@ export default function TicketImpostazioniPage() {
                         const rowRequiresApproval = approvalRule?.requires_approval ?? false;
                         const approvalKey = `${row.category}-${row.subcategory ?? ''}`;
                         return (
-                        <li key={row.id} className="flex items-center justify-between px-3 py-2 border-b border-gray-50 last:border-b-0 text-sm gap-2">
+                        <li key={row.id} className="flex items-center justify-between px-3 py-2 border-b border-stone-100 last:border-b-0 text-sm gap-2">
                           {row.subcategory === null ? (
-                            <span className="text-gray-400 italic text-xs flex-1">nessuna sottocategoria</span>
+                            <span className="text-muted italic text-xs flex-1">nessuna sottocategoria</span>
                           ) : editingSubId === row.id ? (
                             <input
                               autoFocus
                               value={editingSubVal}
+                              aria-label="Nome sottocategoria"
                               onChange={e => setEditingSubVal(e.target.value)}
                               onBlur={() => saveSubEdit(row.id)}
                               onKeyDown={e => {
                                 if (e.key === 'Enter') { e.preventDefault(); saveSubEdit(row.id); }
                                 if (e.key === 'Escape') setEditingSubId(null);
                               }}
-                              className="flex-1 text-sm border-b border-blue-400 bg-transparent outline-none min-w-0"
+                              className="flex-1 text-sm border-b border-accent bg-transparent outline-none min-w-0"
                             />
                           ) : (
                             <button
                               type="button"
-                              className="flex-1 text-gray-700 hover:text-blue-600 text-left text-sm min-w-0 truncate"
+                              className="flex-1 text-ink-900 hover:text-accent-ink text-left text-sm min-w-0 truncate"
                               title="Clicca per rinominare"
                               onClick={() => { setEditingSubId(row.id); setEditingSubVal(row.subcategory ?? ''); }}
                             >
@@ -601,32 +619,23 @@ export default function TicketImpostazioniPage() {
                             <button
                               type="button"
                               title="Richiede approvazione"
+                              aria-pressed={rowRequiresApproval}
                               onClick={() => setApprovalRequired(row.category, row.subcategory, !rowRequiresApproval)}
                               disabled={approvalSaving === approvalKey}
-                              className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium transition-colors disabled:opacity-50 ${
-                                rowRequiresApproval
-                                  ? 'bg-purple-100 text-purple-700 hover:bg-gray-100 hover:text-gray-500'
-                                  : 'bg-gray-100 text-gray-500 hover:bg-purple-100 hover:text-purple-700'
-                              }`}
+                              className="shrink-0 rounded-full disabled:opacity-50"
                             >
-                              {approvalSaving === approvalKey ? '…' : rowRequiresApproval ? 'Approvazione: Sì' : 'Approvazione: No'}
+                              <StatusBadge tone={rowRequiresApproval ? 'warning' : 'neutral'}>
+                                {approvalSaving === approvalKey ? '…' : rowRequiresApproval ? 'Approvazione: Sì' : 'Approvazione: No'}
+                              </StatusBadge>
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => toggleCategoryRow(row)}
-                            className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium transition-colors ${
-                              row.is_active
-                                ? 'bg-green-100 text-green-700 hover:bg-red-100 hover:text-red-600'
-                                : 'bg-gray-100 text-gray-500 hover:bg-green-100 hover:text-green-700'
-                            }`}
-                          >
-                            {row.is_active ? 'Attivo' : 'Inattivo'}
+                          <button type="button" aria-pressed={row.is_active} onClick={() => toggleCategoryRow(row)} className="shrink-0 rounded-full">
+                            <StatusBadge tone={row.is_active ? 'success' : 'neutral'}>{row.is_active ? 'Attivo' : 'Inattivo'}</StatusBadge>
                           </button>
                           <button
                             type="button"
                             onClick={() => deleteCategoryRow(row)}
-                            className="shrink-0 text-xs px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700 hover:bg-red-200 transition-colors ml-1"
+                            className="btn-danger ml-1 shrink-0 !px-2.5 !py-0.5 !text-xs"
                           >
                             Elimina
                           </button>
@@ -635,7 +644,7 @@ export default function TicketImpostazioniPage() {
                       })}
 
                       {addingSubFor === catName && (
-                        <li className="flex items-center gap-2 px-3 py-2 bg-blue-50 border-t border-gray-100 flex-wrap">
+                        <li className="flex items-center gap-2 px-3 py-2 bg-stone-50 border-t border-stone-100 flex-wrap">
                           <input
                             autoFocus
                             value={addingSubVal}
@@ -645,17 +654,18 @@ export default function TicketImpostazioniPage() {
                               if (e.key === 'Escape') { setAddingSubFor(null); setAddingSubVal(''); }
                             }}
                             placeholder="Nome sottocategoria…"
-                            className="flex-1 min-w-32 border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                            aria-label="Nome sottocategoria"
+                            className="input min-w-32 flex-1 !bg-white"
                           />
                           <label className="flex items-center gap-1.5 cursor-pointer shrink-0">
                             <input type="checkbox" checked={addingSubApproval} onChange={e => setAddingSubApproval(e.target.checked)}
-                              className="w-3.5 h-3.5 rounded accent-purple-600" />
-                            <span className="text-xs text-gray-600">Richiede approvazione</span>
+                              className="w-3.5 h-3.5 rounded accent-ink-800" />
+                            <span className="text-xs text-muted">Richiede approvazione</span>
                           </label>
-                          <button type="button" onClick={() => addSubcategoryToGroup(catName)} className="text-xs bg-blue-600 text-white rounded-lg px-3 py-1 hover:bg-blue-700 shrink-0">
+                          <button type="button" onClick={() => addSubcategoryToGroup(catName)} className="btn-primary shrink-0">
                             Aggiungi
                           </button>
-                          <button type="button" onClick={() => { setAddingSubFor(null); setAddingSubVal(''); setAddingSubApproval(false); }} className="text-xs text-gray-500 hover:text-gray-700 shrink-0">
+                          <button type="button" onClick={() => { setAddingSubFor(null); setAddingSubVal(''); setAddingSubApproval(false); }} className="btn-secondary shrink-0">
                             Annulla
                           </button>
                         </li>
@@ -673,64 +683,58 @@ export default function TicketImpostazioniPage() {
       {tab === 'reparti' && (
         <div className="space-y-6">
           <div className="card">
-            <h2 className="font-semibold text-gray-800 mb-4">Aggiungi reparto</h2>
+            <h2 className="font-semibold text-ink-900 mb-4">Aggiungi reparto</h2>
             <form onSubmit={createDept} className="flex gap-3">
               <input
                 type="text"
                 value={newDeptName}
                 onChange={e => setNewDeptName(e.target.value)}
                 required minLength={2}
+                aria-label="Nome reparto"
                 placeholder="Nome reparto…"
-                className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input flex-1"
               />
-              <button type="submit" disabled={deptSaving} className="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors">
+              <button type="submit" disabled={deptSaving} className="btn-primary">
                 {deptSaving ? '…' : 'Aggiungi'}
               </button>
             </form>
-            {deptError && <p className="text-sm text-red-600 mt-2">{deptError}</p>}
+            {deptError && <p className="text-sm text-danger mt-2">{deptError}</p>}
           </div>
 
           <div className="card">
-            <h2 className="font-semibold text-gray-800 mb-1">Reparti</h2>
-            <p className="text-xs text-gray-500 mb-4">Clicca sul nome per rinominare. Il badge attiva o disattiva il reparto.</p>
+            <h2 className="font-semibold text-ink-900 mb-1">Reparti</h2>
+            <p className="text-xs text-muted mb-4">Clicca sul nome per rinominare. Il badge attiva o disattiva il reparto.</p>
             {departments.length === 0 ? (
-              <p className="text-sm text-gray-400">Nessun reparto</p>
+              <EmptyState title="Nessun reparto" hint="Aggiungi il primo con il modulo qui sopra." />
             ) : (
               <ul className="space-y-1">
                 {departments.map(d => (
-                  <li key={d.id} className="flex items-center justify-between py-1.5 border-b border-gray-50 text-sm gap-3">
+                  <li key={d.id} className="flex items-center justify-between py-1.5 border-b border-stone-100 text-sm gap-3">
                     {editingDeptId === d.id ? (
                       <input
                         autoFocus
                         value={editingDeptVal}
+                        aria-label="Nome reparto"
                         onChange={e => setEditingDeptVal(e.target.value)}
                         onBlur={() => saveDeptName(d.id)}
                         onKeyDown={e => {
                           if (e.key === 'Enter') saveDeptName(d.id);
                           if (e.key === 'Escape') setEditingDeptId(null);
                         }}
-                        className="flex-1 text-sm border-b border-blue-400 bg-transparent outline-none text-gray-800 min-w-0"
+                        className="flex-1 text-sm border-b border-accent bg-transparent outline-none text-ink-900 min-w-0"
                       />
                     ) : (
                       <button
                         type="button"
-                        className="flex-1 text-left text-gray-800 hover:text-blue-600 min-w-0 truncate"
+                        className="flex-1 text-left text-ink-900 hover:text-accent-ink min-w-0 truncate"
                         title="Clicca per rinominare"
                         onClick={() => { setEditingDeptId(d.id); setEditingDeptVal(d.name); }}
                       >
                         {d.name}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => toggleDept(d)}
-                      className={`shrink-0 text-xs px-2 py-0.5 rounded-full font-medium transition-colors ${
-                        d.is_active
-                          ? 'bg-green-100 text-green-700 hover:bg-red-100 hover:text-red-600'
-                          : 'bg-gray-100 text-gray-500 hover:bg-green-100 hover:text-green-700'
-                      }`}
-                    >
-                      {d.is_active ? 'Attivo' : 'Inattivo'}
+                    <button type="button" aria-pressed={d.is_active} onClick={() => toggleDept(d)} className="shrink-0 rounded-full">
+                      <StatusBadge tone={d.is_active ? 'success' : 'neutral'}>{d.is_active ? 'Attivo' : 'Inattivo'}</StatusBadge>
                     </button>
                   </li>
                 ))}
@@ -739,6 +743,8 @@ export default function TicketImpostazioniPage() {
           </div>
         </div>
       )}
+      </>)}
+      {dialog}
     </div>
   );
 }

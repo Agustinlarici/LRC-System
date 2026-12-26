@@ -17,9 +17,11 @@ import {
   KIND_LABEL, LOG_KINDS, PROJECT_LABEL, TICKET_ACTION_LABEL, daysFromToday, fmtDate, fmtDateTime, fmtShort, isPlausibleDate,
   type LogKind, type Person, type ProjectDetail, type ProjectStatus, type TicketHit, type TimelineRow,
 } from '@/lib/progetti';
+import { StatTile } from '@/components/ui/StatTile';
+import { Segmented } from '@/components/ui/Segmented';
 
 const DOT: Record<string, string> = {
-  avanzamento: 'bg-green-600', problema: 'bg-red-600', decisione: 'bg-accent', nota: 'bg-stone-400',
+  avanzamento: 'bg-success', problema: 'bg-danger', decisione: 'bg-accent', nota: 'bg-stone-400',
 };
 
 function ticketLine(r: TimelineRow): string {
@@ -66,16 +68,6 @@ function Timeline({ rows, onlyVisible, filter = 'tutto' }: { rows: TimelineRow[]
 
 const TABS = ['lista', 'tabellone', 'tempo'] as const;
 type Tab = typeof TABS[number];
-
-function Stat({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) {
-  return (
-    <div className="rounded-card bg-white px-5 py-3.5 shadow-card">
-      <div className="mb-1 text-xs text-muted">{label}</div>
-      <div className="text-xl font-semibold leading-tight tabular-nums text-ink-900">{children}</div>
-      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
-    </div>
-  );
-}
 
 export default function ProgettoPage() {
   const { id } = useParams<{ id: string }>();
@@ -212,15 +204,9 @@ export default function ProgettoPage() {
   const logCard = (
     <section className="card min-w-0">
       <h2 className="mb-3 text-base font-semibold text-ink-900">Cronologia</h2>
-      <div role="group" aria-label="Tipo di nota" className="mb-2.5 flex flex-wrap gap-1.5">
-        {LOG_KINDS.map(k => (
-          <button key={k} type="button" aria-pressed={kind === k}
-            onClick={() => { setKind(k); setVisible(k === 'avanzamento'); }}
-            className={`rounded-full border px-3 py-0.5 text-xs font-medium transition-colors ${
-              kind === k ? 'border-ink-800 bg-ink-800 text-white' : 'border-line bg-white text-ink-800 hover:bg-stone-50'}`}>
-            {KIND_LABEL[k]}
-          </button>
-        ))}
+      <div className="mb-2.5 max-w-full overflow-x-auto">
+        <Segmented label="Tipo di nota" value={kind} onChange={k => { setKind(k); setVisible(k === 'avanzamento'); }}
+          options={LOG_KINDS.map(k => ({ value: k, label: KIND_LABEL[k] }))} />
       </div>
       <form onSubmit={e => {
         e.preventDefault();
@@ -258,10 +244,8 @@ export default function ProgettoPage() {
       {header}
 
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Avanzamento" hint={<span className="flex items-center gap-2"><span className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full bg-accent-ink" style={{ width: `${p.progress_pct}%` }} /></span>{p.tasks_done}/{p.tasks_total}</span>}>
-          {p.progress_pct}%
-        </Stat>
-        <Stat label="Scadenza progetto"
+        <StatTile label="Avanzamento" value={`${p.progress_pct}%`} hint={<span className="flex items-center gap-2"><span className="h-2 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full rounded-full bg-accent-ink" style={{ width: `${p.progress_pct}%` }} /></span>{p.tasks_done}/{p.tasks_total}</span>} />
+        <StatTile label="Scadenza progetto"
           hint={
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <input type="date" aria-label="Scadenza del progetto" className="input !w-auto !px-2 !py-0.5 text-xs" value={p.due_date ?? ''}
@@ -270,12 +254,14 @@ export default function ProgettoPage() {
                 ? <button type="button" className="text-accent-ink hover:underline" onClick={() => run(() => api.patch(`/api/progetti/${p.id}`, { due_date: null }))}>Torna automatica</button>
                 : <span>dall’ultima fase</span>}
             </span>
-          }>
+          }
+          value={<>
           {p.effective_due ? fmtShort(p.effective_due) : '—'}
           {dueDays !== null && <span className="ml-2 text-xs font-normal text-muted">{dueDays < 0 ? `scaduto da ${-dueDays} g` : dueDays === 0 ? 'oggi' : `tra ${dueDays} g`}</span>}
-        </Stat>
-        <Stat label="Bloccate"><span className={blocked ? 'text-danger' : ''}>{blocked}</span></Stat>
-        <Stat label="In attesa di risposta"><span className={waiting ? 'text-warning' : ''}>{waiting}</span></Stat>
+          </>}
+        />
+        <StatTile label="Bloccate" value={blocked} tone={blocked ? 'danger' : undefined} />
+        <StatTile label="In attesa di risposta" value={waiting} tone={waiting ? 'warning' : undefined} />
       </div>
 
       {p.health.reasons.length > 0 && (

@@ -10,15 +10,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { PHASE_FILL, PHASE_TRACK, PortfolioGantt, phaseTone } from './Gantt';
 import { daysAgo, daysFromToday, dueLabel, fmtShort, type PendingTicket, type ProjectRow } from '@/lib/progetti';
-
-function Stat({ n, label, tone }: { n: number; label: string; tone?: 'danger' | 'warning' }) {
-  return (
-    <div className="rounded-card bg-white px-5 py-4 shadow-card">
-      <div className={`text-3xl font-semibold tabular-nums ${tone === 'danger' ? 'text-danger' : tone === 'warning' ? 'text-warning' : 'text-ink-900'}`}>{n}</div>
-      <div className="text-xs text-muted">{label}</div>
-    </div>
-  );
-}
+import { StatTile } from '@/components/ui/StatTile';
+import { Segmented } from '@/components/ui/Segmented';
+import { useProgettiLate } from './ListaShell';
 
 // Scheda a tutta larghezza: a sinistra nome e semaforo, al centro le fasi come tappe
 // (nome, scadenza e avanzamento), a destra i numeri. Sotto 1024 px le tre zone si impilano.
@@ -110,34 +104,13 @@ function ProjectCard({ p }: { p: ProjectRow }) {
   );
 }
 
-// Selettore di vista, grande: è la scelta principale della pagina
-function ViewToggle({ value, onChange }: { value: 'schede' | 'tempo'; onChange: (v: 'schede' | 'tempo') => void }) {
-  const icon = (d: string) => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><path d={d} /></svg>
-  );
-  const opts: { id: 'schede' | 'tempo'; label: string; d: string }[] = [
-    { id: 'schede', label: 'Schede', d: 'M4 6h16M4 12h16M4 18h16' },
-    { id: 'tempo', label: 'Linea del tempo', d: 'M4 7h9M9 12h11M6 17h8' },
-  ];
-  return (
-    <div role="group" aria-label="Vista" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1.5 shadow-card">
-      {opts.map(o => (
-        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors sm:px-6 sm:py-2.5 sm:text-base ${
-            value === o.id ? 'bg-ink-800 text-white' : 'text-muted hover:bg-stone-100 hover:text-ink-900'}`}>
-          {icon(o.d)}{o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function ElencoView() {
   const router = useRouter();
   const toast = useToast();
   const [projects, setProjects] = useState<ProjectRow[] | null>(null);
   const [pending, setPending] = useState<PendingTicket[]>([]);
-  const [creating, setCreating] = useState(false);
+  // il pulsante «Nuovo progetto» sta nell’intestazione (ListaShell)
+  const { creating, setCreating, setPronto } = useProgettiLate();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<'schede' | 'tempo'>('schede');
@@ -160,6 +133,8 @@ export function ElencoView() {
     }
   }
 
+  useEffect(() => { setPronto(!!projects); return () => setPronto(false); }, [projects, setPronto]);
+
   if (!projects) return <SkeletonTable rows={4} cols={3} />;
 
   const active = projects.filter(p => p.status === 'attivo');
@@ -170,24 +145,27 @@ export function ElencoView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {projects.length > 0 ? <ViewToggle value={view} onChange={setView} /> : <span />}
-        {creating ? (
-          <form className="flex w-full max-w-lg gap-2" onSubmit={e => { e.preventDefault(); if (name.trim()) create({ name: name.trim() }); }}>
-            <input className="input" autoFocus aria-label="Nome del progetto" placeholder="Nome del progetto" value={name} maxLength={200} onChange={e => setName(e.target.value)} />
-            <button type="button" className="btn-secondary" onClick={() => { setCreating(false); setName(''); }}>Annulla</button>
-            <button type="submit" disabled={busy || !name.trim()} className="btn-primary">Crea</button>
-          </form>
-        ) : (
-          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>Nuovo progetto</button>
-        )}
-      </div>
+      {(projects.length > 0 || creating) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {projects.length > 0 ? (
+            <Segmented label="Vista" value={view} onChange={setView}
+              options={[{ value: 'schede', label: 'Schede' }, { value: 'tempo', label: 'Linea del tempo' }]} />
+          ) : <span />}
+          {creating && (
+            <form className="flex w-full max-w-lg gap-2" onSubmit={e => { e.preventDefault(); if (name.trim()) create({ name: name.trim() }); }}>
+              <input className="input" autoFocus aria-label="Nome del progetto" placeholder="Nome del progetto" value={name} maxLength={200} onChange={e => setName(e.target.value)} />
+              <button type="button" className="btn-secondary" onClick={() => { setCreating(false); setName(''); }}>Annulla</button>
+              <button type="submit" disabled={busy || !name.trim()} className="btn-primary">Crea</button>
+            </form>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat n={active.length} label="Progetti attivi" />
-        <Stat n={late} label="In ritardo" tone={late ? 'danger' : undefined} />
-        <Stat n={attention} label="Con segnali di attenzione" tone={attention ? 'warning' : undefined} />
-        <Stat n={stuck} label="Attività bloccate o in attesa" />
+        <StatTile label="Progetti attivi" value={active.length} />
+        <StatTile label="In ritardo" value={late} tone={late ? 'danger' : undefined} />
+        <StatTile label="Con segnali di attenzione" value={attention} tone={attention ? 'warning' : undefined} />
+        <StatTile label="Attività bloccate o in attesa" value={stuck} />
       </div>
 
       {first && (
@@ -203,7 +181,8 @@ export function ElencoView() {
       )}
 
       {projects.length === 0 ? (
-        <div className="card"><EmptyState title="Ancora nessun progetto" hint="Crea un progetto da un ticket «Progetto nuovo», oppure da zero con il pulsante in alto." /></div>
+        <div className="card"><EmptyState title="Ancora nessun progetto" hint="Crea un progetto da un ticket «Progetto nuovo», oppure da zero."
+          action={<button type="button" className="btn-primary" onClick={() => setCreating(true)}>Nuovo progetto</button>} /></div>
       ) : (
         view === 'tempo'
           ? <section className="card"><h2 className="mb-3 text-base font-semibold text-ink-900">Linea del tempo dei progetti</h2><PortfolioGantt projects={projects.filter(p => p.status !== 'chiuso')} /></section>

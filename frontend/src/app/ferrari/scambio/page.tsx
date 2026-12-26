@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { fmtData, inviaFile, scaricaFile, type FileRiga } from '@/lib/ferrari';
 import { Errore, } from '@/components/ferrari/Comuni';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 interface BundleRiga {
   bundle_id: string; tipo: 'to-ai' | 'from-ai' | 'knowledge'; direzione: 'out' | 'in'; batch_id: string | null;
@@ -233,7 +234,7 @@ export default function ScambioPage() {
           </thead>
           <tbody>
             {bundle.length === 0 ? (
-              <tr><td colSpan={5} className="text-center text-muted py-6">Nessun pacchetto</td></tr>
+              <tr><td colSpan={5}><EmptyState title="Nessun pacchetto" /></td></tr>
             ) : bundle.map(b => (
               <tr key={b.bundle_id} className="border-b border-stone-100">
                 <td className="py-2 px-4">{TIPO_LABEL[b.tipo]} <span className="text-xs text-muted">({b.direzione === 'out' ? 'uscita' : 'entrata'})</span></td>

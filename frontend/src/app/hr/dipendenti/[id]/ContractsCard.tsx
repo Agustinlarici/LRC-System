@@ -1,10 +1,13 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { useToast } from '@/components/ui/Toast';
 import { useEffect, useState } from 'react';
 import type { HrEmployeeContract } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { fmtMatricola } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -25,6 +28,8 @@ function days(from: string, to: string): number {
 }
 
 export function ContractsCard({ employeeId }: { employeeId: number }) {
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const toast = useToast();
   const { canManage } = useAuth();
   const manage = canManage('hr');
   const [items, setItems] = useState<HrEmployeeContract[] | null>(null);
@@ -65,9 +70,9 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
 
   async function remove(c: HrEmployeeContract) {
     const periodo = `${fmtDate(c.data_inizio)} → ${c.data_fine ? fmtDate(c.data_fine) : 'indeterminato'}`;
-    if (!window.confirm(`Eliminare il contratto ${periodo}?\nL'azione non si può annullare.`)) return;
+    if (!(await confirm({ title: `Eliminare il contratto ${periodo}?`, message: "L'azione non si può annullare.", confirmLabel: 'Elimina', danger: true }))) return;
     const res = await fetch(`${BACKEND}/api/hr/contracts/${c.id}`, { method: 'DELETE', credentials: 'include' });
-    if (!res.ok) { window.alert((await res.json().catch(() => ({}))).message ?? 'Eliminazione rifiutata'); return; }
+    if (!res.ok) { toast.error((await res.json().catch(() => ({}))).message ?? 'Eliminazione rifiutata'); return; }
     setReload(n => n + 1);
   }
 
@@ -87,7 +92,7 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
   return (
     <div className="card">
       <p className="text-sm font-medium text-muted mb-2">Contratti</p>
-      <div className="flex items-end gap-8 mb-4">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3 mb-4">
         <div>
           <p className="text-3xl font-semibold tabular-nums leading-none">{items.length}</p>
           <p className="text-xs text-muted mt-1">{items.length === 1 ? 'contratto' : 'contratti'}</p>
@@ -109,11 +114,12 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
           <p className="text-xs text-muted mt-1">giorni esterni</p>
         </div>
       </div>
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto">
+      <table className="w-full whitespace-nowrap text-sm">
         <thead>
-          <tr className="text-left text-[11px] text-muted uppercase tracking-wide">
-            <th className="font-medium py-1 pr-6">Tipo</th><th className="font-medium py-1">Inizio</th><th className="font-medium py-1">Fine</th>
-            <th className="font-medium py-1 pr-6 text-right">Giorni</th><th className="font-medium py-1 px-6 border-l border-stone-100">Matricola</th><th className="font-medium py-1" />
+          <tr className="text-left text-xs text-muted uppercase tracking-wide">
+            <th className="font-medium py-1 pr-2">Tipo</th><th className="font-medium py-1 pr-2">Inizio</th><th className="font-medium py-1 pr-2">Fine</th>
+            <th className="font-medium py-1 pr-2 text-right">Giorni</th><th className="font-medium py-1 px-2 border-l border-stone-100">Matricola</th><th className="font-medium py-1" />
           </tr>
         </thead>
         <tbody>
@@ -123,13 +129,13 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
             const open = !upcoming && (!c.data_fine || c.data_fine > today);           // giorni ancora in crescita
             return (
               <tr key={c.id} className="border-t border-stone-100">
-                <td className="py-1.5 pr-6">{TIPO_LABEL[c.tipo ?? 'INTERINALE']}</td>
-                <td className="py-1.5">{fmtDate(c.data_inizio)}</td>
-                <td className="py-1.5">{c.data_fine ? fmtDate(c.data_fine) : 'Indeterminato'}</td>
-                <td className="py-1.5 pr-6 text-right tabular-nums">{upcoming ? '—' : open ? `${contractDays(c)}+` : contractDays(c)}</td>
-                <td className="py-1.5 px-6 border-l border-stone-100">{fmtMatricola(c.matricola)}</td>
+                <td className="py-1.5 pr-2">{TIPO_LABEL[c.tipo ?? 'INTERINALE']}</td>
+                <td className="py-1.5 pr-2">{fmtDate(c.data_inizio)}</td>
+                <td className="py-1.5 pr-2">{c.data_fine ? fmtDate(c.data_fine) : 'Indeterminato'}</td>
+                <td className="py-1.5 pr-2 text-right tabular-nums">{upcoming ? '—' : open ? `${contractDays(c)}+` : contractDays(c)}</td>
+                <td className="py-1.5 px-2 border-l border-stone-100">{fmtMatricola(c.matricola)}</td>
                 <td className="py-1.5 text-right"><span className="inline-flex items-center gap-2 justify-end">
-                    {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-[11px] text-muted">Modificato</span>}
+                    {c.modificato && <span title="Corretto a mano: import e sync non lo cambiano più" className="text-xs text-muted">Modificato</span>}
                     {ongoing && <StatusBadge tone="success">In corso</StatusBadge>}
                     {upcoming && <StatusBadge tone="info">Prossimo</StatusBadge>}
                     {manage && (
@@ -148,9 +154,10 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
           })}
         </tbody>
       </table>
+      </div>
       {edit && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onClick={() => setEdit(null)}>
-          <form onSubmit={save} role="dialog" aria-modal="true" className="bg-white rounded-card shadow-float w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => setEdit(null)} z="z-[100]" className="bg-white rounded-card shadow-float max-w-md p-5 space-y-3">
+          <form onSubmit={save}>
             <h2 className="text-base font-medium">Modifica contratto</h2>
             <p className="text-xs text-muted">Quello che salvi qui resta: le prossime sincronizzazioni (interinali, Osti) non lo sovrascrivono.</p>
             <div><label className="label">Tipo</label>
@@ -171,8 +178,9 @@ export function ContractsCard({ employeeId }: { employeeId: number }) {
               <button type="submit" disabled={saving} className="btn-primary text-sm">{saving ? 'Salvo…' : 'Salva'}</button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }

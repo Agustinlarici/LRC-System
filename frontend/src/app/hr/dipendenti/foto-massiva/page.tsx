@@ -210,10 +210,10 @@ export default function FotoMassivaPage() {
                   {r.url
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={r.url} alt="" loading="lazy" className="w-12 h-12 rounded-full object-cover bg-stone-100 shrink-0" />
-                    : <div className="w-12 h-12 rounded-full bg-stone-100 text-[10px] text-muted flex items-center justify-center shrink-0">N/D</div>}
+                    : <div className="w-12 h-12 rounded-full bg-stone-100 text-xs text-muted flex items-center justify-center shrink-0">N/D</div>}
                   <div className="w-64 min-w-0">
                     <p className="text-sm text-ink-800 truncate" title={r.file.name}>{r.file.name}</p>
-                    <span className={`inline-block mt-0.5 text-[11px] border rounded-full px-2 ${LEVEL_STYLE[r.level]}`}>{LEVEL_LABEL[r.level]}</span>
+                    <span className={`inline-block mt-0.5 text-xs border rounded-full px-2 ${LEVEL_STYLE[r.level]}`}>{LEVEL_LABEL[r.level]}</span>
                   </div>
                   <select
                     className="input text-sm flex-1 min-w-0"

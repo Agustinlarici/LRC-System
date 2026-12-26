@@ -10,9 +10,12 @@ import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // «Ordini produzione»: sezione nuova, separata da «Programma produzione (schede)» (che resta com'è finché questa non e' finita).
-// Prima pagina: catalogo dei componenti per modello (un codice articolo = un componente). Il programma propone leggendo i pedidi;
+// Prima pagina: catalogo dei componenti per modello (un codice articolo = un componente). Il programma propone leggendo gli ordini;
 // vale solo quello che una persona approva. Quello che scrive una persona non lo cambia mai il programma.
 export default function CatalogoPage() {
   const { canManage } = useAuth();
@@ -24,6 +27,7 @@ export default function CatalogoPage() {
   const [occupato, setOccupato] = useState(false);
   const [nuovo, setNuovo] = useState({ modello: '', codice: '', nome: '' });
   const [modifica, setModifica] = useState<{ id: number; modello: string; nome: string } | null>(null);
+  const { confirm, dialog } = useConfirmDialog();
 
   const carica = useCallback(async () => {
     try { setDati(await catalogoApi.elenco(modello)); setErrore(null); } catch (e) { setErrore((e as Error).message); }
@@ -77,26 +81,30 @@ export default function CatalogoPage() {
           <div className="flex flex-wrap items-start gap-2">
             <button className="btn-secondary" onClick={() => void scaricaFile('/api/ferrari/catalogo/excel', { nome: 'catalogo-componenti.xlsx' }).catch(e => setErrore((e as Error).message))}>Scarica Excel</button>
             {puoModificare && <ExcelImportButton endpoint="/api/ferrari/catalogo/import-excel" onDone={() => void carica()} label="Carica Excel" />}
-            {puoModificare && <button className="btn-primary" disabled={occupato} onClick={cerca}>{occupato ? 'Cerco…' : 'Cerca nei pedidi'}</button>}
+            {puoModificare && <button className="btn-primary" disabled={occupato} onClick={cerca}>{occupato ? 'Cerco…' : 'Cerca negli ordini'}</button>}
           </div>
         )}
       />
       <Errore messaggio={errore} />
       <OrdiniNav />
 
-      <p className="mb-4 max-w-3xl text-sm text-muted">
-        Per ogni modello, i suoi componenti: <b>un codice articolo = un componente</b>. «Cerca nei pedidi» legge le descrizioni (es. <i>F171VS-PARAURTI ANTERIORE</i>) e propone i componenti.
-        Una proposta vale solo se la approvi; quello che scrivi tu non lo cambia mai il programma.
-        Per molti codici insieme: <b>Carica Excel</b> con le colonne <b>Codice</b>, <b>Modello</b>, <b>Componente</b> (una riga per codice; quello che carichi è approvato subito e aggiorna il componente se il codice esiste già). «Scarica Excel» dà lo stesso formato.
-      </p>
+      <ComeFunziona className="mb-4" riga="Un codice articolo = un componente: le proposte valgono solo se le approvi.">
+        <p>
+          Per ogni modello, i suoi componenti. «Cerca negli ordini» legge le descrizioni (es. <i>F171VS-PARAURTI ANTERIORE</i>) e propone i componenti.
+          Una proposta vale solo se la approvi; quello che scrivi tu non lo cambia mai il programma.
+          Per molti codici insieme: <b>Carica Excel</b> con le colonne <b>Codice</b>, <b>Modello</b>, <b>Componente</b> (una riga per codice; quello che carichi è approvato subito e aggiorna il componente se il codice esiste già). «Scarica Excel» dà lo stesso formato.
+        </p>
+      </ComeFunziona>
       {info && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{info}</div>}
 
       {dati && dati.modelli.length > 0 && (
-        <div className="d-print-none mb-4">
-          <select className="input !w-auto" value={modello} onChange={e => setModello(e.target.value)}>
-            <option value="">Tutti i modelli</option>
-            {dati.modelli.map(m => <option key={m.modello} value={m.modello}>{m.modello} ({m.n})</option>)}
-          </select>
+        <div className="card d-print-none mb-4 !p-0">
+          <FilterBar>
+            <select className="input" aria-label="Modello" value={modello} onChange={e => setModello(e.target.value)}>
+              <option value="">Tutti i modelli</option>
+              {dati.modelli.map(m => <option key={m.modello} value={m.modello}>{m.modello} ({m.n})</option>)}
+            </select>
+          </FilterBar>
         </div>
       )}
 
@@ -112,7 +120,7 @@ export default function CatalogoPage() {
                   <td className={`${td} whitespace-nowrap`}>{v.codice_articolo}</td>
                   <td className={td}>{v.stato === 'proposta' ? v.nome : <>{v.nome}<span className="text-muted"> → </span><b>{v.nome_proposto}</b></>}</td>
                   <td className={`${td} text-muted`}>
-                    {v.stato === 'proposta' ? `Nuovo, visto in ${v.n_commesse} commesse` : 'Nei pedidi il nome è diverso'}
+                    {v.stato === 'proposta' ? `Nuovo, visto in ${v.n_commesse} commesse` : 'Negli ordini il nome è diverso'}
                   </td>
                   <td className={`${td} whitespace-nowrap text-right`}>
                     {puoModificare && (
@@ -141,7 +149,8 @@ export default function CatalogoPage() {
           </div>
         )}
         {approvate.length === 0 ? (
-          <EmptyState title="Nessun componente approvato" hint={puoModificare ? 'Aggiungine uno a mano oppure usa «Cerca nei pedidi» e approva le proposte.' : 'Non ci sono ancora componenti approvati.'} />
+          <EmptyState title="Nessun componente approvato" hint={puoModificare ? 'Aggiungine uno a mano oppure usa «Cerca negli ordini» e approva le proposte.' : 'Non ci sono ancora componenti approvati.'}
+            action={puoModificare && <button type="button" className="btn-secondary" disabled={occupato} onClick={cerca}>Cerca negli ordini</button>} />
         ) : (
           <table className="mt-2 w-full text-sm">
             <thead><tr><th className={th}>Modello</th><th className={th}>Codice</th><th className={th}>Componente</th><th className={th}>Origine</th><th /></tr></thead>
@@ -164,13 +173,13 @@ export default function CatalogoPage() {
                       <td className={`${td} font-bold`}>{v.modello}</td>
                       <td className={`${td} whitespace-nowrap`}>{v.codice_articolo}</td>
                       <td className={td}>{v.nome}</td>
-                      <td className={td}><StatusBadge tone={v.origine === 'manuale' ? 'info' : 'neutral'}>{v.origine === 'manuale' ? 'Scritto da te' : 'Letto dai pedidi'}</StatusBadge></td>
+                      <td className={td}><StatusBadge tone={v.origine === 'manuale' ? 'info' : 'neutral'}>{v.origine === 'manuale' ? 'Scritto da te' : 'Letto dagli ordini'}</StatusBadge></td>
                       <td className={`${td} whitespace-nowrap text-right`}>
                         {puoModificare && (
                           <>
                             <button className="btn-secondary mr-1 !py-0.5 text-xs" onClick={() => setModifica({ id: v.id, modello: v.modello, nome: v.nome })}>Modifica</button>
                             <button className="btn-secondary !py-0.5 text-xs" disabled={occupato}
-                              onClick={() => { if (confirm(`Eliminare ${v.codice_articolo} (${v.nome}) dal catalogo?`)) void esegui(() => catalogoApi.elimina(v.id)); }}>Elimina</button>
+                              onClick={async () => { if (await confirm({ title: `Eliminare ${v.codice_articolo} (${v.nome}) dal catalogo?`, confirmLabel: 'Elimina', danger: true })) void esegui(() => catalogoApi.elimina(v.id)); }}>Elimina</button>
                           </>
                         )}
                       </td>
@@ -186,7 +195,7 @@ export default function CatalogoPage() {
       {scartate.length > 0 && (
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-muted">Scartati ({scartate.length}): non si riconsigliano</summary>
-          <table className="mt-2 w-full max-w-2xl rounded-card border border-line bg-white"><tbody>{scartate.map(v => (
+          <table className="mt-2 w-full rounded-card border border-line bg-white"><tbody>{scartate.map(v => (
             <tr key={v.id} className="border-t border-line first:border-t-0">
               <Riga v={v} />
               <td className={`${td} text-right`}>{puoModificare && <button className="btn-secondary !py-0.5 text-xs" onClick={() => void esegui(() => catalogoApi.elimina(v.id))}>Elimina</button>}</td>
@@ -194,6 +203,7 @@ export default function CatalogoPage() {
           ))}</tbody></table>
         </details>
       )}
+      {dialog}
     </div>
   );
 }

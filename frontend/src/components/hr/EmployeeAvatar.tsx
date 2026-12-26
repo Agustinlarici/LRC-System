@@ -11,7 +11,7 @@ interface Props {
   nome: string;
   cognome: string;
   photoVersion: number | null | undefined;
-  className: string;   // dimensioni e testo, es. "w-7 h-7 text-[10px]"
+  className: string;   // dimensioni e testo, es. "w-7 h-7 text-xs"
   background?: string; // colore di sfondo delle iniziali
   outline?: string;
 }

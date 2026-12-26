@@ -11,6 +11,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { scaricaFile } from '@/lib/ferrari';
 import { Errore } from '@/components/ferrari/Comuni';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // Pagina delle regole: una riga per regola (una frase), un clic per modificarla. Solo quello che serve.
 
@@ -241,6 +243,7 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
     } catch (e) { setImporto(null); setErrore((e as Error).message); } finally { setImportando(false); if (fileRef.current) fileRef.current.value = ''; }
   }
 
+  const { confirm, dialog } = useConfirmDialog();
   const azioniPagina = puoModificare && (
     <>
       {sporca && <button className="btn-secondary" onClick={() => { imposta(JSON.parse(salvate) as RegolaComp[]); setProva(null); }}>Annulla</button>}
@@ -249,8 +252,8 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
         { label: 'Importa da Excel…', onClick: () => { sostituisciRef.current = false; fileRef.current?.click(); }, disabled: importando || bozza === null, title: 'Aggiunge le regole di un foglio Excel in fondo alla lista (una riga = una regola)' },
         { label: 'Sostituisci con Excel…', disabled: importando || !bozza || bozza.length === 0,
           title: 'Toglie le regole che stanno nel formato Excel e mette quelle del file. Le regole complesse (eccezioni, «oppure»…) restano. Non salva: si può annullare.',
-          onClick: () => {
-            if (!confirm('Le regole che stanno nel formato Excel verranno sostituite da quelle del file.\nLe regole complesse (con eccezioni, «oppure», «il testo contiene») restano in fondo alla lista.\nNon si salva finché non premi Salva: puoi annullare.\n\nContinuare?')) return;
+          onClick: async () => {
+            if (!(await confirm({ title: 'Sostituire le regole con quelle del file Excel?', message: 'Le regole che stanno nel formato Excel verranno sostituite da quelle del file. Le regole complesse (con eccezioni, «oppure», «il testo contiene») restano in fondo alla lista. Non si salva finché non premi Salva: puoi annullare.', confirmLabel: 'Scegli il file' }))) return;
             sostituisciRef.current = true; fileRef.current?.click();
           } },
         { label: 'Scarica le regole', onClick: () => { scaricaFile('/api/ferrari/regole-componenti/esporta', { nome: 'regole-componenti.xlsx' }).catch(e => setErrore((e as Error).message)); },
@@ -297,22 +300,6 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
               )}
             </div>
           )}
-          {bozza.length > 1 && (
-            <div className="d-print-none mb-3 flex flex-wrap items-center gap-2">
-              <input className="input !w-60 !py-1.5" placeholder="Cerca sigla, testo o componente…" value={fTesto} onChange={ev => setFTesto(ev.target.value)} aria-label="Cerca nelle regole" />
-              <select className="input !w-auto !py-1.5" value={fModello} onChange={ev => setFModello(ev.target.value)} aria-label="Filtra per modello">
-                <option value="">Tutti i modelli</option>
-                <option value="*">Solo le generali</option>
-                {[...new Set([...modelli, ...bozza.map(r => r.modello).filter(m => m !== '*')])].map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-              {filtrando && (
-                <>
-                  <span className="text-xs text-muted">{visibili.length} di {bozza.length}</span>
-                  <button className="text-xs font-semibold text-accent-ink hover:underline" onClick={() => { setFTesto(''); setFModello(''); }}>Azzera</button>
-                </>
-              )}
-            </div>
-          )}
           {bozza.length === 0 ? (
             <div className="rounded-card border border-line bg-white">
               <EmptyState title="Nessuna regola" hint="Esempio: se la scheda ha AS06, aggiungi AS06 a Paraurti."
@@ -320,11 +307,23 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
             </div>
           ) : (
             <div className="overflow-hidden rounded-card border border-line bg-white">
+          {bozza.length > 1 && (
+            <FilterBar className="border-b border-line" active={[fTesto, fModello].filter(Boolean).length} onReset={() => { setFTesto(''); setFModello(''); }}>
+              <input className="input col-span-2" placeholder="Cerca sigla, testo o componente…" value={fTesto} onChange={ev => setFTesto(ev.target.value)} aria-label="Cerca nelle regole" />
+              <select className="input col-span-2" value={fModello} onChange={ev => setFModello(ev.target.value)} aria-label="Filtra per modello">
+                <option value="">Tutti i modelli</option>
+                <option value="*">Solo le generali</option>
+                {[...new Set([...modelli, ...bozza.map(r => r.modello).filter(m => m !== '*')])].map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              {filtrando && <span className="self-center text-xs text-muted">{visibili.length} di {bozza.length}</span>}
+            </FilterBar>
+          )}
             <div className="hidden grid-cols-[1.25rem_minmax(0,1fr)_1.25rem_minmax(0,1fr)_15rem] gap-x-3 border-b border-line bg-stone-50 px-4 py-2 text-xs font-medium text-muted md:grid">
               <span /><span>Se la scheda…</span><span /><span>Allora aggiungi a…</span><span />
             </div>
             <ol className="divide-y divide-line">
-              {visibili.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted">Nessuna regola corrisponde ai filtri.</li>}
+              {visibili.length === 0 && <li><EmptyState title="Nessuna regola corrisponde ai filtri"
+                action={<button type="button" className="btn-secondary" onClick={() => { setFTesto(''); setFModello(''); }}>Azzera i filtri</button>} /></li>}
               {visibili.map(({ r, i }) => {
                 const e = prova?.regole[i];
                 return (
@@ -456,6 +455,7 @@ export function RegoleComponenti({ puoModificare }: { puoModificare: boolean }) 
           </aside>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

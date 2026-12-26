@@ -8,6 +8,9 @@ import {
 import type { HrEvolutionPoint } from '@/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import { StatTile } from '@/components/ui/StatTile';
+import { Segmented } from '@/components/ui/Segmented';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -105,19 +108,18 @@ export default function EvoluzioneAziendalePage() {
   const first = data[0];
   const last = data[data.length - 1];
   const netChange = first && last ? last.total_employees - first.total_employees : null;
+  // Il server restituisce i mesi anche quando sono vuoti: senza numeri non si disegnano assi vuoti
+  const senzaDati = data.every(d => !d.total_employees && !d.hires && !d.terminations);
 
   return (
     <div className="space-y-4">
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Evoluzione Aziendale"
         description="Com&apos;è cambiata l&apos;azienda nel tempo"
         actions={<>
-          <span className="text-xs text-muted">Periodo:</span>
-          {PERIOD_OPTIONS.map(o => (
-            <button key={o.key} onClick={() => setPeriod(o.key)}
-              className={`px-2.5 py-1 text-xs rounded-ctl font-medium transition-colors ${period === o.key ? 'bg-ink-800 text-white' : 'bg-stone-100 text-muted hover:bg-stone-200'}`}
-            >{o.label}</button>
-          ))}
+          <Segmented label="Periodo" value={period} onChange={setPeriod}
+            options={PERIOD_OPTIONS.map(o => ({ value: o.key, label: o.label }))} />
           {custom && (
             <>
               <label className="text-xs text-muted">Dal</label>
@@ -131,25 +133,20 @@ export default function EvoluzioneAziendalePage() {
 
       {loading && data.length === 0 ? (
         <SkeletonTable rows={8} cols={6} />
+      ) : senzaDati ? (
+        <div className="card">
+          <EmptyState title="Nessun dato in questo periodo" hint="Non risultano dipendenti, assunzioni o cessazioni nel periodo scelto."
+            action={period !== 'all' && <button type="button" className="btn-secondary" onClick={() => setPeriod('all')}>Mostra tutto lo storico</button>} />
+        </div>
       ) : (
         <>
           {netChange != null && (
             <div>
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                <div className="card p-3">
-                  <p className="text-[10px] font-medium text-muted uppercase tracking-wide">Organico {custom ? 'a fine periodo' : 'oggi'}</p>
-                  <p className="text-2xl font-semibold leading-none mt-1.5 text-ink-900">{last?.total_employees ?? '—'}</p>
-                </div>
-                <div className="card p-3">
-                  <p className="text-[10px] font-medium text-muted uppercase tracking-wide">Variazione nel periodo</p>
-                  <p className={`text-2xl font-semibold leading-none mt-1.5 ${netChange > 0 ? 'text-success' : netChange < 0 ? 'text-danger' : 'text-ink-900'}`}>
-                    {netChange > 0 ? '+' : ''}{netChange}
-                  </p>
-                </div>
-                <div className="card p-3">
-                  <p className="text-[10px] font-medium text-muted uppercase tracking-wide">Anzianità media {custom ? 'a fine periodo' : 'oggi'}</p>
-                  <p className="text-2xl font-semibold leading-none mt-1.5 text-ink-900">{last?.avg_seniority_years ?? '—'}</p>
-                </div>
+                <StatTile label={`Organico ${custom ? 'a fine periodo' : 'oggi'}`} value={last?.total_employees ?? '—'} />
+                <StatTile label="Variazione nel periodo" value={`${netChange > 0 ? '+' : ''}${netChange}`}
+                  tone={netChange > 0 ? 'success' : netChange < 0 ? 'danger' : undefined} />
+                <StatTile label={`Anzianità media ${custom ? 'a fine periodo' : 'oggi'}`} value={last?.avg_seniority_years ?? '—'} />
               </div>
             </div>
           )}
@@ -175,7 +172,7 @@ export default function EvoluzioneAziendalePage() {
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 11, fill: '#374151' }} />
+                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 12, fill: '#374151' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#374151' }} />
                   <Tooltip />
                   <Bar dataKey="Assunzioni" fill="#8ED1B2" radius={[3, 3, 0, 0]} />
@@ -190,7 +187,7 @@ export default function EvoluzioneAziendalePage() {
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 11, fill: '#374151' }} />
+                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 12, fill: '#374151' }} />
                   <YAxis tick={{ fontSize: 12, fill: '#374151' }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -205,12 +202,12 @@ export default function EvoluzioneAziendalePage() {
             <p className="text-base font-medium text-ink-800 mb-1">Struttura organizzativa nel tempo</p>
             <p className="text-xs text-muted mb-2">Come si è evoluta la distribuzione dell&apos;organico tra le funzioni aziendali.</p>
             {deptChartData.length === 0 ? (
-              <p className="text-sm text-muted text-center py-12">Nessun dato disponibile</p>
+              <EmptyState title="Nessun dato per funzione" />
             ) : (
               <ResponsiveContainer width="100%" height={280}>
                 <AreaChart data={deptChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 11, fill: '#374151' }} />
+                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 12, fill: '#374151' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#374151' }} />
                   <Tooltip content={<StackTooltip />} wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }} isAnimationActive={false} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />

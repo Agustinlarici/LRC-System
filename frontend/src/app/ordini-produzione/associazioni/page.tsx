@@ -11,6 +11,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/Toast';
+import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // «Ordini produzione» → Associazioni: quali sigle della scheda appartengono a quale componente.
 // Il programma legge le note degli articoli di ogni componente e propone le sigle che compaiono quasi sempre; la approva una persona.
@@ -22,6 +24,7 @@ const NOME = { proposta: 'proposta', approvata: 'approvata', scartata: 'scartata
 export default function AssociazioniPage() {
   const { canManage } = useAuth();
   const toast = useToast();
+  const { confirm, dialog } = useConfirmDialog();
   const puoModificare = canManage('ferrari_schede');
   const [voci, setVoci] = useState<Associazione[] | null>(null);
   const [nomi, setNomi] = useState<{ modello: string; nome: string }[]>([]);
@@ -78,10 +81,12 @@ export default function AssociazioniPage() {
       <OrdiniNav />
       {!voci ? <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div> : (
         <div className="space-y-4">
-          <p className="text-sm text-muted">
-            «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone ogni sigla (di qualsiasi scheda caricata o di una regola) che compare nelle note di almeno due commesse, dalla più frequente alla meno frequente. Nessuna percentuale minima: decidi tu.
-            Non cambia niente da solo: approva quelle giuste. Una regola senza componenti scritti si applica ai componenti a cui le sue sigle sono associate. Quello che scrivi a mano vale sempre.
-          </p>
+          <ComeFunziona riga="Le proposte non cambiano niente finché non le approvi.">
+            <p>
+              «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone ogni sigla (di qualsiasi scheda caricata o di una regola) che compare nelle note di almeno due commesse, dalla più frequente alla meno frequente. Nessuna percentuale minima: decidi tu.
+              Non cambia niente da solo: approva quelle giuste. Una regola senza componenti scritti si applica ai componenti a cui le sue sigle sono associate. Quello che scrivi a mano vale sempre.
+            </p>
+          </ComeFunziona>
           {puoModificare && (
             <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-white p-3">
               <input className="input !w-32" value={nuova.modello} onChange={e => setNuova(n => ({ ...n, modello: e.target.value }))} placeholder="Modello" list="as-mod" />
@@ -96,7 +101,7 @@ export default function AssociazioniPage() {
           <div className="overflow-x-auto rounded-card bg-white shadow-card">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
                   <th className="px-4 py-2.5 text-left font-medium">Modello</th><th className="px-4 py-2.5 text-left font-medium">Componente</th>
                   <th className="px-4 py-2.5 text-left font-medium">Sigla</th><th className="px-4 py-2.5 text-left font-medium">Nelle note</th>
                   <th className="px-4 py-2.5 text-left font-medium">Stato</th><th className="px-4 py-2.5" />
@@ -115,7 +120,8 @@ export default function AssociazioniPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtrate.length === 0 && <tr><td colSpan={6}><EmptyState title="Nessuna associazione" hint={puoModificare ? 'Usa «Calcola proposte» (serve il catalogo approvato) o aggiungine una a mano.' : undefined} /></td></tr>}
+                {filtrate.length === 0 && <tr><td colSpan={6}><EmptyState title="Nessuna associazione" hint={puoModificare ? 'Calcola le proposte (serve il catalogo approvato) o aggiungine una a mano.' : undefined}
+                  action={puoModificare && <button type="button" className="btn-secondary" disabled={busy} onClick={calcola}>Calcola proposte</button>} /></td></tr>}
                 {filtrate.slice(0, 500).map(v => (
                   <tr key={v.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
                     <td className="px-4 py-2 font-mono">{v.modello}</td>
@@ -128,7 +134,7 @@ export default function AssociazioniPage() {
                         <>
                           {v.stato !== 'approvata' && <button disabled={busy} className="mr-3 text-xs text-accent-ink" onClick={() => void esegui(() => associazioniApi.approva(v.id))}>Approva</button>}
                           {v.stato !== 'scartata' && <button disabled={busy} className="mr-3 text-xs text-muted hover:text-ink-700" onClick={() => void esegui(() => associazioniApi.scarta(v.id))}>Scarta</button>}
-                          <button disabled={busy} className="text-xs text-danger" onClick={() => { if (confirm('Eliminare questa associazione?')) void esegui(() => associazioniApi.elimina(v.id)); }}>Elimina</button>
+                          <button disabled={busy} className="text-xs text-danger" onClick={async () => { if (await confirm({ title: 'Eliminare questa associazione?', confirmLabel: 'Elimina', danger: true })) void esegui(() => associazioniApi.elimina(v.id)); }}>Elimina</button>
                         </>
                       )}
                     </td>
@@ -139,6 +145,7 @@ export default function AssociazioniPage() {
           </div>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

@@ -1,9 +1,11 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { useState } from 'react';
 import type { HrEmployeeTag } from '@/types';
 import { TAG_COLOR_OPTIONS, tagDotStyle, isCustomColor } from '@/lib/tagColors';
 import { useToast } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/Modal';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -19,6 +21,7 @@ interface Props {
 // sono liberi — non ci sono valori fissi nel codice, HR li definisce qui.
 export function TagsSettingsModal({ tags, onClose, onChanged }: Props) {
   const toast = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>('gray');
   const [description, setDescription] = useState('');
@@ -64,7 +67,7 @@ export function TagsSettingsModal({ tags, onClose, onChanged }: Props) {
   }
 
   async function remove(t: HrEmployeeTag) {
-    if (!window.confirm(`Eliminare l'etichetta "${t.name}"? Verrà tolta anche ai dipendenti che la hanno.`)) return;
+    if (!(await confirm({ title: `Eliminare l'etichetta "${t.name}"?`, message: 'Verrà tolta anche ai dipendenti che la hanno.', confirmLabel: 'Elimina', danger: true }))) return;
     const res = await fetch(`${BACKEND}/api/hr/tags/${t.id}`, { method: 'DELETE', credentials: 'include' });
     if (res.ok) {
       if (editingId === t.id) resetForm();
@@ -76,8 +79,7 @@ export function TagsSettingsModal({ tags, onClose, onChanged }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-card shadow-xl w-full max-w-lg max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="bg-white rounded-card shadow-xl max-w-lg max-h-[90vh] overflow-hidden">
         <div className="max-h-[90vh] overflow-y-auto p-6">
           <h2 className="text-base font-medium text-ink-900 mb-4">Etichette dipendenti</h2>
 
@@ -135,7 +137,7 @@ export function TagsSettingsModal({ tags, onClose, onChanged }: Props) {
             <button type="button" onClick={onClose} className="btn-secondary text-sm">Chiudi</button>
           </div>
         </div>
-      </div>
-    </div>
+      {confirmDialog}
+    </Modal>
   );
 }

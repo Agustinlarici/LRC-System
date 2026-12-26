@@ -1,9 +1,11 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
+import { Modal } from '@/components/ui/Modal';
 
 export interface Capo { id: number; nome: string; colore: string; n_taglie: number }
 
@@ -24,12 +26,10 @@ const capoLabel = (k: { nome: string; colore: string }) => (k.colore ? `${k.nome
 
 function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-card bg-white p-6 shadow-float" onClick={e => e.stopPropagation()}>
+    <Modal onClose={onClose} className="max-h-[90vh] max-w-2xl space-y-4 overflow-y-auto rounded-card bg-white p-6 shadow-float">
         <h2 className="text-base font-semibold text-ink-900">{title}</h2>
         {children}
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -141,6 +141,7 @@ export function ImportCapiModal({ onClose, onDone }: { onClose: () => void; onDo
 // Rinomina capo e colore (o elimina un capo creato per errore)
 export function GestisciCapiModal({ capi, onClose, onChanged }: { capi: Capo[]; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [edit, setEdit] = useState<Record<number, { nome: string; colore: string }>>({});
   const [busy, setBusy] = useState<number | null>(null);
 
@@ -158,7 +159,7 @@ export function GestisciCapiModal({ capi, onClose, onChanged }: { capi: Capo[]; 
   }
 
   async function elimina(k: Capo) {
-    if (!window.confirm(`Eliminare «${capoLabel(k)}»? Si perdono anche le ${k.n_taglie} taglie assegnate.`)) return;
+    if (!(await confirm({ title: `Eliminare «${capoLabel(k)}»?`, message: `Si perdono anche le ${k.n_taglie} taglie assegnate.`, confirmLabel: 'Elimina', danger: true }))) return;
     setBusy(k.id);
     try {
       await api.delete(`/api/hr/vestiario/capi/${k.id}`);
@@ -174,7 +175,7 @@ export function GestisciCapiModal({ capi, onClose, onChanged }: { capi: Capo[]; 
         <p className="text-sm text-muted">Nessun capo: importa un Excel per crearli.</p>
       ) : (
         <div className="space-y-2">
-          <div className="grid grid-cols-[1fr_9rem_auto] gap-2 text-[11px] font-medium uppercase tracking-wide text-muted">
+          <div className="grid grid-cols-[1fr_9rem_auto] gap-2 text-xs font-medium uppercase tracking-wide text-muted">
             <span>Capo</span><span>Colore</span><span />
           </div>
           {capi.map(k => {
@@ -196,6 +197,7 @@ export function GestisciCapiModal({ capi, onClose, onChanged }: { capi: Capo[]; 
       <div className="flex justify-end">
         <button className="btn-secondary text-sm" onClick={onClose}>Chiudi</button>
       </div>
+      {confirmDialog}
     </Shell>
   );
 }

@@ -7,6 +7,8 @@ import type { ProdArea, ProdComponentConflict } from '@/types';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { IconSettings } from '@/components/icons/ModuleIcons';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 export default function ProduzionePage() {
   const [aree,        setAree]        = useState<ProdArea[]>([]);
@@ -36,11 +38,11 @@ export default function ProduzionePage() {
         description="Fogli di produzione per area di montaggio."
         actions={
           <>
-            <Button href="/spma/import">Import Planning</Button>
+            <ActionMenu label="Altro" items={[{ label: 'Import Planning', href: '/spma/import' }]} />
             <Button href="/produzione/impostazioni" className="group-gear"><IconSettings className="gear h-4 w-4" />Impostazioni</Button>
             <Button
               href="/produzione/conflitti"
-              className={hasUrgentDup ? '!bg-danger-soft !text-danger !border-transparent hover:!bg-red-200' : ''}
+              className={hasUrgentDup ? '!bg-danger-soft !text-danger !border-transparent hover:!brightness-95' : ''}
             >
               Duplicati
             </Button>
@@ -77,6 +79,11 @@ export default function ProduzionePage() {
               <span aria-hidden className="nudge-x flex items-center justify-center w-9 h-9 rounded-full bg-accent-soft text-accent-ink shrink-0 transition-colors group-hover:bg-accent group-hover:text-ink-900">→</span>
             </Link>
           ))}
+          {!error && aree.length === 0 && (
+            <div className="card col-span-full">
+              <EmptyState title="Nessuna area di montaggio" action={<Button href="/produzione/impostazioni">Apri Impostazioni</Button>} />
+            </div>
+          )}
         </div>
       )}
     </div>

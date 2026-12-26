@@ -9,6 +9,9 @@ import { MultiSelectDropdown } from '@/components/ui/MultiSelectDropdown';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
+import { StatTile } from '@/components/ui/StatTile';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 const BACKEND = typeof window !== 'undefined'
   ? `${window.location.protocol}//${window.location.hostname}:3001`
@@ -245,38 +248,33 @@ export default function ScadenzePage() {
   return (
     <div className="space-y-4">
       <PageHeader
+        back={{ label: 'Risorse Umane', href: '/hr' }}
         title="Scadenze"
         description="Contratti in scadenza: chi è in avviso o già scaduto, per regola"
         actions={manage && <button onClick={() => setShowRules(true)} className="btn-secondary text-sm">Gestisci regole di avviso</button>}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-3">
-        <div className="rounded-card border border-warning/30 bg-warning-soft px-4 py-3 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-warning">In avviso</p>
-          <p className="text-3xl font-semibold text-warning leading-tight mt-1">{counts.avviso}</p>
-        </div>
-        <div className="rounded-card border border-danger/30 bg-danger-soft px-4 py-3 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-danger">Scadute</p>
-          <p className="text-3xl font-semibold text-danger leading-tight mt-1">{counts.scadute}</p>
-        </div>
+        <StatTile label="In avviso" value={counts.avviso} tone="warning" />
+        <StatTile label="Scadute" value={counts.scadute} tone="danger" />
         {ruleCards.map(({ rule, avviso, scadute }) => (
           <div
             key={rule.id}
-            className="rounded-card border border-line bg-white px-4 py-3 col-span-2 lg:col-span-1"
+            className="rounded-card bg-white px-4 py-2.5 shadow-card col-span-2 lg:col-span-1"
             title={`${ruleDescription(rule)} · avviso a ${rule.giorni_avviso} giorni`}
           >
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-sm font-medium text-ink-800 truncate">{rule.label || ruleDescription(rule)}</p>
-              <p className="text-[11px] text-muted whitespace-nowrap">{rule.giorni_avviso} giorni</p>
+              <p className="text-xs text-muted whitespace-nowrap">{rule.giorni_avviso} giorni</p>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 text-center">
+            <div className="mt-1.5 grid grid-cols-2 gap-3">
               <div>
-                <p className="text-3xl font-semibold leading-none text-warning">{avviso}</p>
-                <p className="mt-1 text-xs text-muted">in avviso</p>
+                <p className="text-2xl font-semibold leading-8 tabular-nums text-warning">{avviso}</p>
+                <p className="text-xs text-muted">in avviso</p>
               </div>
               <div>
-                <p className="text-3xl font-semibold leading-none text-danger">{scadute}</p>
-                <p className="mt-1 text-xs text-muted">scadute</p>
+                <p className="text-2xl font-semibold leading-8 tabular-nums text-danger">{scadute}</p>
+                <p className="text-xs text-muted">scadute</p>
               </div>
             </div>
           </div>
@@ -284,8 +282,7 @@ export default function ScadenzePage() {
       </div>
 
       {showRules && manage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowRules(false)}>
-          <div className="card w-full max-w-6xl max-h-[95vh] overflow-y-auto space-y-4 relative" onClick={e => e.stopPropagation()}>
+        <Modal onClose={() => setShowRules(false)} className="card max-w-6xl max-h-[95vh] overflow-y-auto space-y-4 relative">
             <button type="button" onClick={() => setShowRules(false)} aria-label="Chiudi"
               className="absolute top-3 right-3 text-muted hover:text-ink-800 text-xl leading-none w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-100">×</button>
 
@@ -326,7 +323,7 @@ export default function ScadenzePage() {
                         <td className="px-3 py-2 text-muted">{ruleProva(r)}</td>
                         <td className="px-3 py-2 text-muted">{r.giorni_avviso} giorni</td>
                         <td className="px-3 py-2">
-                          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${r.is_active ? 'bg-success-soft text-success border-success/30' : 'bg-stone-50 text-muted border-line'}`}>
+                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${r.is_active ? 'bg-success-soft text-success border-success/30' : 'bg-stone-50 text-muted border-line'}`}>
                             {r.is_active ? 'Attiva' : 'Disattivata'}
                           </span>
                         </td>
@@ -374,22 +371,23 @@ export default function ScadenzePage() {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       <div className="card p-0 overflow-hidden">
-        {/* Fondo bianco: i filtri (grigi) si distinguono; nome e cognome, responsabile e società uno accanto all'altro */}
-        <div className="px-4 py-3 border-b border-stone-100 bg-white space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="search"
-              className="input text-sm w-full min-w-0"
-              placeholder="Cerca nome o cognome"
-              aria-label="Cerca nome o cognome"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
+        <FilterBar
+          active={[search.trim(), respFilter.length, societaFilter.length, cessDa, cessA].filter(Boolean).length}
+          onReset={() => { setSearch(''); setRespFilter([]); setSocietaFilter([]); setCessDa(''); setCessA(''); }}
+        >
+          <input
+            type="search"
+            className="input text-sm"
+            placeholder="Cerca nome o cognome"
+            aria-label="Cerca nome o cognome"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+          <div role="group" aria-label="Responsabile">
             <MultiSelectDropdown
               className="w-full min-w-0"
               allLabel="Tutti i responsabili"
@@ -397,6 +395,8 @@ export default function ScadenzePage() {
               selected={respFilter.map(String)}
               onChange={vals => setRespFilter(vals.map(Number))}
             />
+          </div>
+          <div role="group" aria-label="Società">
             <MultiSelectDropdown
               className="w-full min-w-0"
               allLabel="Tutte le società"
@@ -405,16 +405,17 @@ export default function ScadenzePage() {
               onChange={vals => setSocietaFilter(vals.map(Number))}
             />
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <label className="flex items-center gap-1.5 text-xs text-muted">
-              Cessazione dal
-              <input type="date" className="input text-sm w-40" value={cessDa} max={cessA || undefined} onChange={e => setCessDa(e.target.value)} />
-              al
-              <input type="date" className="input text-sm w-40" value={cessA} min={cessDa || undefined} onChange={e => setCessA(e.target.value)} />
-            </label>
-            <span className="text-xs text-muted">Solo dipendenti in avviso o scaduti</span>
-          </div>
-        </div>
+          {/* I campi data non hanno placeholder: «Dal»/«Al» sta dentro il campo */}
+          <label className="input flex items-center gap-2 focus-within:bg-white focus-within:border-accent">
+            <span className="text-muted">Dal</span>
+            <input type="date" aria-label="Cessazione dal" className="min-w-0 flex-1 bg-transparent outline-none" value={cessDa} max={cessA || undefined} onChange={e => setCessDa(e.target.value)} />
+          </label>
+          <label className="input flex items-center gap-2 focus-within:bg-white focus-within:border-accent">
+            <span className="text-muted">Al</span>
+            <input type="date" aria-label="Cessazione al" className="min-w-0 flex-1 bg-transparent outline-none" value={cessA} min={cessDa || undefined} onChange={e => setCessA(e.target.value)} />
+          </label>
+        </FilterBar>
+        <p className="border-b border-stone-100 px-4 pb-2 text-xs text-muted">Solo dipendenti in avviso o scaduti</p>
 
         <div className={`grid ${COLS} gap-x-3 px-4 py-2.5 bg-stone-50 border-b border-stone-100 text-xs font-medium text-muted uppercase tracking-wide`}>
           {manage && <div>In carico</div>}<div>Cognome</div><div>Nome</div><div>Società</div><div className="text-center">Prova</div>
@@ -448,15 +449,15 @@ export default function ScadenzePage() {
                     </svg>
                   </button>
                   <div className="min-w-0 leading-tight" title={`${ack.user_name ?? '—'} · ${fmtDateTime(ack.acted_at)}`}>
-                    <p className="text-[11px] font-medium text-muted truncate">{ack.user_name ?? '—'}</p>
-                    <p className="text-[10px] text-muted">{fmtDateTime(ack.acted_at)}</p>
+                    <p className="text-xs font-medium text-muted truncate">{ack.user_name ?? '—'}</p>
+                    <p className="text-xs text-muted">{fmtDateTime(ack.acted_at)}</p>
                   </div>
                 </>
               ) : (
                 <button
                   type="button"
                   onClick={e => { e.preventDefault(); e.stopPropagation(); setAck(d.employee.id, 'preso_in_carico'); }}
-                  className="shrink-0 text-[11px] font-medium text-muted border border-stone-300 rounded-full px-2 py-0.5 hover:border-success/30 hover:text-success hover:bg-success-soft transition-colors"
+                  className="shrink-0 text-xs font-medium text-muted border border-stone-300 rounded-full px-2 py-0.5 hover:border-success/30 hover:text-success hover:bg-success-soft transition-colors"
                 >
                   Prendi in carico
                 </button>
@@ -469,7 +470,7 @@ export default function ScadenzePage() {
             <div className="text-sm text-muted">{fmtDate(d.employee.data_cessazione)}</div>
             <div className="text-xs text-muted truncate">{d.rule ? ruleDescription(d.rule) : 'Nessuna regola'}</div>
             <div className="text-center">
-              <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
                 d.overdue ? 'bg-danger-soft text-danger border-danger/30'
                   : d.inAvviso ? 'bg-warning-soft text-warning border-warning/30'
                   : 'bg-stone-50 text-muted border-line'

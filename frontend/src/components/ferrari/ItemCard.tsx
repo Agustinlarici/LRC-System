@@ -124,19 +124,19 @@ export function ItemCard({ item, ultima, abilitato, fileId, rev, modello, opzion
 
   if (!aperta && !ultima) {
     return (
-      <div className="rounded-ctl border border-amber-300 bg-warning-soft/40 px-3 py-1.5 text-sm flex flex-wrap items-center gap-x-3">
-        <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-400 text-amber-950">{item.livello}</span>
+      <div className="rounded-ctl border border-warning/30 bg-warning-soft/40 px-3 py-1.5 text-sm flex flex-wrap items-center gap-x-3">
+        <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-warning text-white">{item.livello}</span>
         <span className="text-ink-700">{item.descrizione}</span>
         {abilitato && <button className="ml-auto text-xs text-accent-ink hover:underline" onClick={() => setAperta(true)}>Definisci</button>}
       </div>
     );
   }
 
-  const bordo = item.livello === 'ROSSO' ? 'border-red-300 bg-danger-soft/40' : 'border-amber-300 bg-warning-soft/40';
+  const bordo = item.livello === 'ROSSO' ? 'border-danger/30 bg-danger-soft/40' : 'border-warning/30 bg-warning-soft/40';
 
   if (ultima && !modifica) {
     return (
-      <div className="rounded-ctl border border-green-200 bg-success-soft/50 px-3 py-2 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="rounded-ctl border border-success/30 bg-success-soft/50 px-3 py-2 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex items-center gap-1 text-success font-medium"><IconaOk /> {DECISIONE_LABEL[ultima.decisione]}</span>
         <span className="text-ink-700">{TIPO_LABEL[item.tipo] ?? item.tipo}: {item.descrizione}</span>
         {ultima.valore_dopo?.valore && <span className="text-ink-900 font-medium">{ultima.valore_dopo.tipo} = {ultima.valore_dopo.valore}</span>}
@@ -151,7 +151,7 @@ export function ItemCard({ item, ultima, abilitato, fileId, rev, modello, opzion
   return (
     <div className={`rounded-ctl border px-3 py-3 text-sm ${bordo}`}>
       <div className="flex flex-wrap items-start gap-2 mb-2">
-        <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${item.livello === 'ROSSO' ? 'bg-red-600 text-white' : 'bg-amber-400 text-amber-950'}`}>{item.livello}</span>
+        <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${item.livello === 'ROSSO' ? 'bg-danger text-white' : 'bg-warning text-white'}`}>{item.livello}</span>
         <span className="font-medium text-ink-900">{TIPO_LABEL[item.tipo] ?? item.tipo}</span>
         <span className="text-ink-700">{item.descrizione}</span>
       </div>

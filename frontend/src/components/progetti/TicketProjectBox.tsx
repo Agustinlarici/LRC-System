@@ -47,15 +47,15 @@ export function TicketProjectBox({ ticketId, ticketTitle, projectId, projectName
   });
 
   return (
-    <div className="p-5 border-b border-gray-100">
-      <p className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-2">Progetto</p>
+    <div className="p-5 border-b border-stone-100">
+      <p className="text-sm font-semibold text-ink-900 mb-2">Progetto</p>
       {projectId ? (
-        <Link href={`/progetti/${projectId}`} className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-base font-medium text-accent-ink hover:underline">
+        <Link href={`/progetti/${projectId}`} className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent-ink hover:underline">
           {projectName ?? 'Apri il progetto'} <span aria-hidden>→</span>
         </Link>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} onClick={createFromTicket} className="btn-primary">Crea progetto da questo ticket</button>
+          <button type="button" disabled={busy} onClick={createFromTicket} className="btn-secondary">Crea progetto da questo ticket</button>
           {projects.length > 0 && (
             <>
               <span className="text-sm text-muted">oppure</span>

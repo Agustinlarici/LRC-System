@@ -10,6 +10,9 @@ import type {
 import { ExcelImportButton } from '../_components/ExcelImportButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { useToast } from '@/components/ui/Toast';
 
 type Tab = 'Aree' | 'Categoria - Area' | 'Regole Parole Chiave' | 'Colori' | 'Attributi BC' | 'Caratteristiche Manuali' | 'Ordine Categorie';
 const TABS: Tab[] = ['Aree', 'Categoria - Area', 'Regole Parole Chiave', 'Colori', 'Attributi BC', 'Caratteristiche Manuali', 'Ordine Categorie'];
@@ -25,6 +28,7 @@ function TabAree() {
   const [descr,   setDescr]   = useState('');
   const [loading, setLoading] = useState(true);
   const [busy,    setBusy]    = useState(false);
+  const { confirm, dialog } = useConfirmDialog();
 
   const load = useCallback(() => {
     api.get<ProdArea[]>('/api/prod/aree').then(setAree).finally(() => setLoading(false));
@@ -41,7 +45,7 @@ function TabAree() {
   }
 
   async function delArea(id: number) {
-    if (!confirm('Eliminare quest\'area? I codici assegnati restano con la loro categoria, ma perdono l\'area.')) return;
+    if (!(await confirm({ title: 'Eliminare quest’area?', message: 'I codici assegnati restano con la loro categoria, ma perdono l’area.', confirmLabel: 'Elimina', danger: true }))) return;
     await api.delete(`/api/prod/aree/${id}`);
     load();
   }
@@ -70,7 +74,7 @@ function TabAree() {
       </div>
 
       <div className="bg-white rounded-card shadow-card divide-y divide-stone-100">
-        {aree.length === 0 && <p className="text-sm text-muted py-4 text-center">Nessuna area</p>}
+        {aree.length === 0 && <EmptyState title="Nessuna area" />}
         {aree.map(a => (
           <div key={a.id} className="px-4 py-3 flex items-center justify-between">
             <p className="font-medium text-ink-900">{a.description}</p>
@@ -78,6 +82,7 @@ function TabAree() {
           </div>
         ))}
       </div>
+      {dialog}
     </div>
   );
 }
@@ -113,6 +118,8 @@ function TabCategoriaArea() {
     return qs ? `?${qs}` : '';
   }, []);
 
+  const { confirm, dialog } = useConfirmDialog();
+  const toast = useToast();
   const load = useCallback((c: string, cat: string, a: string) => {
     Promise.all([
       api.get<ProdArticleAssignment[]>(`/api/prod/article-assignments${buildQs(c, cat, a)}`),
@@ -157,16 +164,16 @@ function TabCategoriaArea() {
   // mostrati) — richiede almeno un filtro, il backend rifiuta altrimenti.
   async function delAllFiltered() {
     if (!hasFilter) return;
-    if (!confirm('Eliminare TUTTI i codici che corrispondono ai filtri impostati? L\'azione non è reversibile.')) return;
+    if (!(await confirm({ title: 'Eliminare TUTTI i codici che corrispondono ai filtri impostati?', message: 'L’azione non è reversibile.', confirmLabel: 'Elimina', danger: true }))) return;
     setBulkBusy(true);
     try {
       const res = await api.delete<{ status: string; count: number }>(
         `/api/prod/article-assignments${buildQs(fCodice, fCategoria, fArea)}`
       );
-      alert(`Eliminati ${res.count} codici.`);
+      toast.success(`Eliminati ${res.count} codici.`);
       load(fCodice, fCategoria, fArea);
     } catch (e) {
-      alert((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setBulkBusy(false);
     }
@@ -227,7 +234,7 @@ function TabCategoriaArea() {
       <div className="bg-white rounded-card shadow-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Codice Articolo</th>
               <th className="py-2.5 px-4 text-left font-medium">Categoria</th>
               <th className="py-2.5 px-4 text-left font-medium">Area</th>
@@ -259,7 +266,7 @@ function TabCategoriaArea() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={4} className="text-center text-muted py-6">Nessun codice trovato</td></tr>
+              <tr><td colSpan={4}><EmptyState title="Nessun codice trovato" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.codice_articolo} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -279,6 +286,7 @@ function TabCategoriaArea() {
           </p>
         )}
       </div>
+      {dialog}
     </div>
   );
 }
@@ -311,6 +319,7 @@ function TabRegole() {
   const [distanza,    setDistanza]    = useState('20');
   const [note,        setNote]        = useState('');
 
+  const { confirm, dialog } = useConfirmDialog();
   const load = useCallback(() => {
     api.get<ProdKeywordRule[]>('/api/prod/keyword-rules').then(setRules).finally(() => setLoading(false));
   }, []);
@@ -416,7 +425,7 @@ function TabRegole() {
   // l'intera tabella per errore.
   async function delAllFiltered() {
     if (!hasFilter || filteredRules.length === 0) return;
-    if (!confirm(`Eliminare TUTTE le ${filteredRules.length} regole che corrispondono ai filtri impostati? L'azione non è reversibile.`)) return;
+    if (!(await confirm({ title: `Eliminare TUTTE le ${filteredRules.length} regole che corrispondono ai filtri impostati?`, message: 'L’azione non è reversibile.', confirmLabel: 'Elimina', danger: true }))) return;
     setBulkBusy(true);
     try {
       await Promise.all(filteredRules.map(r => api.delete(`/api/prod/keyword-rules/${r.id}`)));
@@ -509,7 +518,7 @@ function TabRegole() {
       <div className="bg-white rounded-card shadow-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Per commesse</th>
               <th className="py-2.5 px-4 text-left font-medium">Categoria</th>
               <th className="py-2.5 px-4 text-left font-medium">Cosa scrive</th>
@@ -571,7 +580,7 @@ function TabRegole() {
           </thead>
           <tbody>
             {filteredRules.length === 0 && (
-              <tr><td colSpan={12} className="text-center text-muted py-6">Nessuna regola</td></tr>
+              <tr><td colSpan={12}><EmptyState title="Nessuna regola" /></td></tr>
             )}
             {filteredRules.map(r => {
               if (editRow && editRow.id === r.id) {
@@ -668,6 +677,7 @@ function TabRegole() {
           </tbody>
         </table>
       </div>
+      {dialog}
     </div>
   );
 }
@@ -788,7 +798,7 @@ function TabColori() {
       <div className="bg-white rounded-card shadow-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Parola chiave</th>
               <th className="py-2.5 px-4 text-left font-medium">Colore</th>
               <th className="py-2.5 px-4 text-left font-medium">Priorità</th>
@@ -798,7 +808,7 @@ function TabColori() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="text-center text-muted py-6">Nessuna parola chiave</td></tr>
+              <tr><td colSpan={5}><EmptyState title="Nessuna parola chiave" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -861,7 +871,7 @@ function TabAttributi() {
       <div className="bg-white rounded-card shadow-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Item Attribute ID</th>
               <th className="py-2.5 px-4 text-left font-medium">Nome categoria</th>
               <th className="py-2.5 px-4 text-center font-medium">Attivo</th>
@@ -870,7 +880,7 @@ function TabAttributi() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={4} className="text-center text-muted py-6">Nessun attributo sincronizzato ancora</td></tr>
+              <tr><td colSpan={4}><EmptyState title="Nessun attributo sincronizzato ancora" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.item_attribute_id} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -965,7 +975,7 @@ function TabManuali() {
       <div className="bg-white rounded-card shadow-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Codice</th>
               <th className="py-2.5 px-4 text-left font-medium">Modello</th>
               <th className="py-2.5 px-4 text-left font-medium">Categoria</th>
@@ -975,7 +985,7 @@ function TabManuali() {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={5} className="text-center text-muted py-6">Nessuna caratteristica manuale</td></tr>
+              <tr><td colSpan={5}><EmptyState title="Nessuna caratteristica manuale" /></td></tr>
             )}
             {rows.map(r => (
               <tr key={r.id} className="border-b border-stone-100 hover:bg-accent-soft/50">
@@ -1042,7 +1052,7 @@ function TabOrdineCategorie() {
       </p>
 
       <div className="bg-white rounded-card shadow-card divide-y divide-stone-100 mb-4">
-        {categorie.length === 0 && <p className="text-sm text-muted py-4 text-center">Nessuna categoria trovata ancora</p>}
+        {categorie.length === 0 && <EmptyState title="Nessuna categoria trovata ancora" />}
         {categorie.map((c, i) => (
           <div key={c.categoria} className="px-4 py-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2">

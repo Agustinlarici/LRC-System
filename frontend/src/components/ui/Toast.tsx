@@ -76,12 +76,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             role="alert"
             className={`
-              pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg
+              pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-card shadow-lg
               text-sm font-medium min-w-[260px] max-w-[360px]
               animate-slideIn
               ${t.type === 'success' ? 'bg-emerald-600 text-white' : ''}
-              ${t.type === 'error'   ? 'bg-red-600 text-white'     : ''}
-              ${t.type === 'info'    ? 'bg-blue-600 text-white'    : ''}
+              ${t.type === 'error'   ? 'bg-danger text-white'     : ''}
+              ${t.type === 'info'    ? 'bg-ink-800 text-white'    : ''}
             `}
           >
             {/* Icon */}

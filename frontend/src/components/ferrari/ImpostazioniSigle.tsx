@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Errore } from '@/components/ferrari/Comuni';
 import { IconaChiudi, IconaDestra, IconaGiu, IconaMatita } from '@/components/ferrari/Icone';
+import { FilterBar } from '@/components/ui/FilterBar';
+import { useConfirmDialog, usePromptDialog } from '@/components/ui/PromptDialog';
 
 type Stato = 'colonna' | 'sub' | 'no' | 'alias' | 'nonsigla' | 'da_decidere';
 interface StatoModello {
@@ -51,6 +53,8 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
   const [elencoAperto, setElencoAperto] = useState(false);
   const [testoElenco, setTestoElenco] = useState('');
   const [tipoElenco, setTipoElenco] = useState<'colonna' | 'sub'>('colonna');
+  const { confirm, dialog: conferma } = useConfirmDialog();
+  const { ask, dialog: richiesta } = usePromptDialog();
   const cambiaRef = useRef(onCambia);                         // il chiamante passa una funzione nuova a ogni render: non deve rifare la richiesta
   cambiaRef.current = onCambia;
 
@@ -88,7 +92,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
     }
     if (!mods.length) { setNota('Scegli prima a quali modelli vale (colonna «Modelli»).'); return; }
     const tutti = mods.length === c!.modelli.length;
-    if (tutti && Object.values(s.stati).some(y => y.ambito === 'modello') && !confirm('Questa scelta sostituisce quelle fatte per i singoli modelli. Continuare?')) return;
+    if (tutti && Object.values(s.stati).some(y => y.ambito === 'modello') && !(await confirm({ title: 'Sostituire le scelte dei singoli modelli?', message: 'Questa scelta sostituisce quelle fatte per i singoli modelli.' }))) return;
     try {
       await api.post('/api/ferrari/sigle/imposta', { codice: s.codice, stato, modelli: tutti ? '*' : mods, alias, padre });
       setScelti(x => { const y = { ...x }; delete y[s.codice]; return y; });
@@ -133,8 +137,9 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
     await carica();
   }
   async function scriviDescrizione(s: Voce) {
-    const d = (prompt(`Descrizione di ${s.codice} (compare nella colonna come «DESCRIZIONE (${s.codice})»). Lascia vuoto per non cambiare.`, s.descrizione ?? s.descrizione_proposta ?? '') ?? '').trim();
-    if (!d) return;
+    const attuale = s.descrizione ?? s.descrizione_proposta;
+    const d = await ask({ title: `Descrizione di ${s.codice}`, message: `Compare nella colonna come «DESCRIZIONE (${s.codice})».${attuale ? ` Ora: «${attuale}».` : ''}`, label: 'Descrizione', defaultValue: attuale ?? undefined, confirmLabel: 'Salva' });
+    if (typeof d !== 'string') return;
     try {
       await api.post('/api/ferrari/sigle/descrizioni', { azione: 'imposta', voci: [{ codice: s.codice, descrizione: d }] });
     } catch (e) { setErrore((e as Error).message); }
@@ -145,7 +150,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
     if (!c) return;
     const lista = c.modelli.map(m => m.modello).filter(m => (c.da_decidere[m] ?? 0) > 0);
     const n = lista.reduce((a, m) => a + (c.da_decidere[m] ?? 0), 0);
-    if (!confirm(`${stato === 'colonna' ? `Mettere Sì a TUTTE le ${n} sigle da decidere` : `Mettere «Non mi serve» a TUTTE le ${n} sigle da decidere`} di tutti i modelli?`)) return;
+    if (!(await confirm({ title: `${stato === 'colonna' ? `Mettere Sì a TUTTE le ${n} sigle da decidere` : `Mettere «Non mi serve» a TUTTE le ${n} sigle da decidere`} di tutti i modelli?` }))) return;
     try {
       let decise = 0;
       for (const m of lista) decise += (await api.post<{ decise: number }>('/api/ferrari/sigle/da-decidere', { modello: m, stato })).decise;
@@ -186,7 +191,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
       {nota && <p className="text-xs text-ink-700">{nota}</p>}
 
       {senzaSchede && (
-        <div className="rounded-card border border-sky-300 bg-accent-soft px-4 py-2 text-sm">
+        <div className="rounded-card border border-accent/40 bg-accent-soft px-4 py-2 text-sm">
           Non c&apos;è ancora nessuna scheda: puoi già caricare l&apos;elenco delle sigle (con le descrizioni) qui sotto. Quando leggerai gli Excel le ritroverai pronte;
           quelle nuove che compaiono nelle schede te le chiederò io. <Link href="/ferrari" className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per caricare gli Excel.
         </div>
@@ -211,7 +216,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
       </div>
 
       {proposteDesc.length > 0 && (
-        <div className="rounded-card border border-sky-300 bg-accent-soft px-4 py-3 text-sm">
+        <div className="rounded-card border border-accent/40 bg-accent-soft px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <b>{proposteDesc.length} {proposteDesc.length === 1 ? 'sigla senza descrizione' : 'sigle senza descrizione'}</b>: le schede la hanno. Vuoi aggiungerla? Comparirà nella colonna, per esempio «CARROZZERIA BICOLORE (BIC2)».
             <button className="btn-primary !py-0.5 text-xs" onClick={() => descrizioni('accetta', proposteDesc.map(x => x.codice))}>Aggiungi tutte</button>
@@ -232,7 +237,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
       )}
 
       {conta.da > 0 ? (
-        <div className="rounded-card border border-amber-300 bg-warning-soft px-4 py-3 text-sm">
+        <div className="rounded-card border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
           <b>{conta.da} {conta.da === 1 ? 'sigla' : 'sigle'} da decidere.</b> Per ognuna scegli <b>Sì</b> (compare come colonna nella tabella di «Vedere»), <b>Non mi serve</b> (è una sigla ma non ti interessa)
           oppure <b>Non è una sigla</b> (per esempio un colore o un codice di materiale). In tutti i casi non te lo chiederà più. A destra scegli a quali modelli vale.
           <div className="mt-2 flex flex-wrap gap-2">
@@ -242,21 +247,22 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
           </div>
         </div>
       ) : conta.si > 0 ? (
-        <div className="rounded-card border border-green-300 bg-success-soft px-4 py-2 text-sm">Tutte le sigle sono decise: {conta.si} in tabella. <Link href="/ferrari" className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per guardare le schede.</div>
+        <div className="rounded-card border border-success/30 bg-success-soft px-4 py-2 text-sm">Tutte le sigle sono decise: {conta.si} in tabella. <Link href="/ferrari" className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per guardare le schede.</div>
       ) : (
-        <div className="rounded-card border border-sky-300 bg-accent-soft px-4 py-2 text-sm">Tutte le sigle sono ignorate: la tabella resterà vuota. Metti «Sì» a quelle che vuoi vedere.</div>
+        <div className="rounded-card border border-accent/40 bg-accent-soft px-4 py-2 text-sm">Tutte le sigle sono ignorate: la tabella resterà vuota. Metti «Sì» a quelle che vuoi vedere.</div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <input className="input !w-64 !py-1" placeholder="Cerca sigla o descrizione…" value={cerca} onChange={e => setCerca(e.target.value)} />
-        <select className="input !w-auto !py-1" value={filtro} onChange={e => { setFiltro(e.target.value as Filtro); setScelto(true); }}>
+      <div className="rounded-card border border-line bg-white">
+      <FilterBar className="border-b border-line">
+        <input className="input col-span-2" aria-label="Cerca sigla o descrizione" placeholder="Cerca sigla o descrizione…" value={cerca} onChange={e => setCerca(e.target.value)} />
+        <select className="input col-span-2" aria-label="Filtra le sigle" value={filtro} onChange={e => { setFiltro(e.target.value as Filtro); setScelto(true); }}>
           <option value="tutte">Tutte ({tutte.length})</option><option value="da">Da decidere ({conta.da})</option><option value="si">Sì - in tabella ({conta.si})</option>
           <option value="no">Non mi servono ({conta.no})</option><option value="ns">Non sono sigle ({conta.ns})</option>
         </select>
-        <span className="text-xs text-muted">{righe.length} {righe.length === 1 ? 'sigla' : 'sigle'}</span>
-      </div>
+        <span className="self-center text-xs text-muted">{righe.length} {righe.length === 1 ? 'sigla' : 'sigle'}</span>
+      </FilterBar>
 
-      <div className="max-h-[68vh] overflow-auto rounded-card border border-line bg-white">
+      <div className="max-h-[68vh] overflow-auto rounded-b-card">
         <table className="w-full text-sm border-separate border-spacing-0">
           <thead>
             <tr>{['Sigla', 'Cosa è', 'Decisione', 'Sotto-sigla', 'Dentro quale voce', 'Modelli', ''].map((h, i) => (
@@ -285,7 +291,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
                         title={id === 'colonna' ? 'È una sigla: compare come colonna in Vedere' : id === 'no' ? 'È una sigla ma non ti serve: non verrà più chiesta' : 'Non è una sigla (un colore, un codice di materiale...): non verrà più chiesta'}>{label}</button>
                     ))}
                     <button className={`!py-0.5 text-xs ${st === 'alias' ? 'btn-primary' : 'btn-secondary'}`} title="È un errore di scrittura di un'altra sigla"
-                      onClick={() => { const a = (prompt(`Questo codice (${s.codice}) è un errore di scrittura di quale sigla? (scrivi il codice giusto, es. CEXS)`, x.alias ?? '') ?? '').trim(); if (a) imposta(s, 'alias', a); }}>È…</button>
+                      onClick={async () => { const a = await ask({ title: `${s.codice} è un errore di scrittura di quale sigla?`, message: x.alias ? `Ora: ${x.alias}.` : undefined, label: 'Codice giusto', defaultValue: x.alias ?? undefined, placeholder: 'es. CEXS' }); if (typeof a === 'string') imposta(s, 'alias', a); }}>È…</button>
                   </td>
                   <td className="border-b border-stone-100 px-3 py-1.5">
                     <button className={`!py-0.5 text-xs ${st === 'sub' ? 'btn-primary' : 'btn-secondary'}`}
@@ -304,7 +310,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
                       <summary className="btn-secondary !py-0.5 text-xs cursor-pointer list-none whitespace-nowrap">
                         {senzaSchede ? 'Tutti i modelli' : !sc.length ? 'Scegli i modelli…' : sc.length === c.modelli.length ? `Tutti i modelli (${sc.length})` : sc.length <= 2 ? sc.join(', ') : `${sc.length} modelli`}
                       </summary>
-                      <div className="absolute z-20 mt-1 min-w-[14rem] rounded-card border border-line bg-white p-2 shadow-lg">
+                      <div className="absolute z-20 mt-1 min-w-[14rem] rounded-card border border-line bg-white p-2 shadow-float">
                         <label className="block text-xs font-semibold">
                           <input type="checkbox" checked={sc.length === c.modelli.length} onChange={e => setScelti(z => ({ ...z, [s.codice]: e.target.checked ? c.modelli.map(m => m.modello) : [] }))} /> Seleziona tutti
                         </label>
@@ -314,13 +320,13 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
                             <span className="text-muted">{s.stati[m.modello] ? NOME_STATO[s.stati[m.modello]!.stato] : 'non compare'}</span>
                           </label>
                         ))}
-                        <p className="mt-1 text-[11px] text-muted">Poi premi Sì, Non mi serve o Non è una sigla.</p>
+                        <p className="mt-1 text-xs text-muted">Poi premi Sì, Non mi serve o Non è una sigla.</p>
                       </div>
                     </details>
                   </td>
                   <td className="border-b border-stone-100 px-3 py-1.5 text-right">
                     <button className="text-muted hover:text-danger" title="Togli questa sigla da tutti i modelli (tornerà da decidere)"
-                      onClick={async () => { if (confirm(`Togliere ${s.codice} da tutti i modelli? Tornerà da decidere se compare ancora nelle schede.`)) { try { await api.post('/api/ferrari/sigle/imposta', { codice: s.codice, stato: 'reset', modelli: '*' }); } catch (e) { setErrore((e as Error).message); } await carica(); } }}><IconaChiudi /></button>
+                      onClick={async () => { if (await confirm({ title: `Togliere ${s.codice} da tutti i modelli?`, message: 'Tornerà da decidere se compare ancora nelle schede.', confirmLabel: 'Togli', danger: true })) { try { await api.post('/api/ferrari/sigle/imposta', { codice: s.codice, stato: 'reset', modelli: '*' }); } catch (e) { setErrore((e as Error).message); } await carica(); } }}><IconaChiudi /></button>
                   </td>
                 </tr>
               );
@@ -329,6 +335,9 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
           </tbody>
         </table>
       </div>
+      </div>
+      {conferma}
+      {richiesta}
     </div>
   );
 }

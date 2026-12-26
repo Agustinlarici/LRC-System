@@ -9,6 +9,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 import { ProponiModificaModal } from '../dipendenti/[id]/ProponiModificaModal';
 import type { HrEmployee, HrDepartment } from '@/types';
 
@@ -85,6 +86,8 @@ export default function RichiestePage() {
   const [changes, setChanges] = useState<ChangeRequest[] | null>(null);
   const [people, setPeople] = useState<{ id: number; name: string }[]>([]);
   const [showForm, setShowForm] = useState(false);
+  // Rifiuto di una richiesta: finestra con il motivo (facoltativo)
+  const [rifiuto, setRifiuto] = useState<{ id: number; note: string } | null>(null);
   const [form, setForm] = useState({ employee_id: '', tipo: 'ferie', data_inizio: '', data_fine: '', motivo: '' });
   // Per ogni campo proposto: true = approva (default), false = rifiuta
   const [decisions, setDecisions] = useState<Record<number, boolean>>({});
@@ -155,13 +158,11 @@ export default function RichiestePage() {
     }
   }
 
-  async function act(id: number, action: 'approvata' | 'rifiutata' | 'cancel') {
+  async function act(id: number, action: 'approvata' | 'rifiutata' | 'cancel', note: string | null = null) {
     try {
       if (action === 'cancel') {
         await api.post(`/api/hr/requests/${id}/cancel`);
       } else {
-        const note = action === 'rifiutata' ? window.prompt('Motivo del rifiuto (facoltativo)') : null;
-        if (action === 'rifiutata' && note === null) return;
         await api.post(`/api/hr/requests/${id}/decide`, { stato: action, decision_note: note || null });
       }
       await load();
@@ -246,7 +247,8 @@ export default function RichiestePage() {
           )}
 
           {requests === null ? <SkeletonTable rows={5} cols={5} /> : requests.length === 0 ? (
-            <EmptyState title="Nessuna richiesta" />
+            <div className="card"><EmptyState title="Nessuna richiesta"
+              action={!showForm && <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>Nuova richiesta</button>} /></div>
           ) : (
             <div className="card overflow-x-auto p-0">
               <table className="w-full text-sm">
@@ -275,7 +277,7 @@ export default function RichiestePage() {
                         {r.stato === 'in_attesa' && (
                           <div className="flex justify-end gap-2">
                             {canManage && <button type="button" className="btn-primary" onClick={() => act(r.id, 'approvata')}>Approva</button>}
-                            {canManage && <button type="button" className="btn-danger" onClick={() => act(r.id, 'rifiutata')}>Rifiuta</button>}
+                            {canManage && <button type="button" className="btn-danger" onClick={() => setRifiuto({ id: r.id, note: '' })}>Rifiuta</button>}
                             {(canManage || r.requested_by_user_id === user?.id) && (
                               <button type="button" className="btn-secondary" onClick={() => act(r.id, 'cancel')}>Annulla</button>
                             )}
@@ -306,6 +308,20 @@ export default function RichiestePage() {
         </form>
       )}
 
+      {rifiuto && (
+        <Modal onClose={() => setRifiuto(null)} className="card max-w-md">
+          <form className="space-y-4" onSubmit={e => { e.preventDefault(); setRifiuto(null); act(rifiuto.id, 'rifiutata', rifiuto.note); }}>
+            <h2 className="text-base font-medium text-ink-900">Rifiuta la richiesta</h2>
+            <input autoFocus className="input" placeholder="Motivo del rifiuto (facoltativo)" aria-label="Motivo del rifiuto (facoltativo)"
+              value={rifiuto.note} onChange={e => setRifiuto({ ...rifiuto, note: e.target.value })} />
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setRifiuto(null)}>Annulla</button>
+              <button type="submit" className="btn-danger">Rifiuta</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {proposeFor && (
         <ProponiModificaModal
           employee={proposeFor.employee}
@@ -317,7 +333,8 @@ export default function RichiestePage() {
 
       {tab === 'modifiche' && (
         changes === null ? <SkeletonTable rows={4} cols={4} /> : changes.length === 0 ? (
-          <EmptyState title="Nessuna proposta di modifica" hint="Il capo propone dalla scheda del dipendente: Proponi modifica." />
+          <div className="card"><EmptyState title="Nessuna proposta di modifica" hint="Il capo propone dalla scheda del dipendente: Proponi modifica."
+            action={!showPick && <button type="button" className="btn-primary" onClick={() => setShowPick(true)}>Nuova richiesta</button>} /></div>
         ) : (
           <div className="space-y-4">
             {changes.map(req => {

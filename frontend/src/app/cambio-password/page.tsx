@@ -53,72 +53,75 @@ export default function CambioPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-ink-950 flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
-        <div className="bg-white rounded-2xl shadow-lg p-8">
+        <div className="card !p-8 shadow-float">
           <div className="flex justify-center mb-6">
             <img src="/logo.png" alt="STR" className="h-12 object-contain" />
           </div>
 
-          <h1 className="text-lg font-semibold text-gray-800 mb-1 text-center">Cambio password richiesto</h1>
-          <p className="text-sm text-gray-500 mb-6 text-center">
+          <h1 className="text-lg font-semibold text-ink-900 mb-1 text-center">Cambio password richiesto</h1>
+          <p className="text-sm text-muted mb-6 text-center">
             {user ? `Ciao ${user.display_name}, ` : ''}per motivi di sicurezza devi impostare una nuova password prima di continuare.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password attuale</label>
+              <label htmlFor="password-attuale" className="label">Password attuale</label>
               <input
+                id="password-attuale"
                 type="password"
                 value={currentPassword}
                 onChange={e => setCurrentPassword(e.target.value)}
                 required
                 autoFocus
                 autoComplete="current-password"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nuova password</label>
+              <label htmlFor="password-nuova" className="label">Nuova password</label>
               <input
+                id="password-nuova"
                 type="password"
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
                 required
                 autoComplete="new-password"
                 placeholder="min. 6 caratteri"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Conferma nuova password</label>
+              <label htmlFor="password-conferma" className="label">Conferma nuova password</label>
               <input
+                id="password-conferma"
                 type="password"
                 value={confirmPassword}
                 onChange={e => setConfirmPassword(e.target.value)}
                 required
                 autoComplete="new-password"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="input"
               />
             </div>
 
             {error && (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
+              <p role="alert" className="text-sm text-danger bg-danger-soft rounded-ctl px-3 py-2">{error}</p>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 text-white rounded-lg px-4 py-2.5 text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors"
+              className="btn-primary w-full"
             >
               {loading ? 'Salvataggio…' : 'Imposta nuova password'}
             </button>
           </form>
 
-          <div className="mt-4 pt-4 border-t border-gray-100 text-center">
+          <div className="mt-4 pt-4 border-t border-line text-center">
             <button
               onClick={() => logout().then(() => router.push('/login'))}
-              className="text-xs text-gray-400 hover:text-gray-600 hover:underline"
+              className="text-xs text-muted hover:text-ink-900 hover:underline"
             >
               Esci
             </button>

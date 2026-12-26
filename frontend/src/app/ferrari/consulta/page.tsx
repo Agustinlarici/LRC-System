@@ -6,6 +6,8 @@ import { api } from '@/lib/api';
 import { STATI, fmtData, type Esito, type FileRiga, type StatoFile } from '@/lib/ferrari';
 import { Errore, EsitoDot, StatoBadge } from '@/components/ferrari/Comuni';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 interface Risultati {
   file: { id: number; filename: string; stato: StatoFile; esito: Esito | null; commessa: string | null; modello: string | null; caricato_at: string }[];
@@ -136,7 +138,8 @@ export default function ConsultaPage() {
 
       <section className="card mb-6">
         <h2 className="font-semibold text-ink-900 mb-3">Filtra le schede</h2>
-        <form className="grid grid-cols-2 md:grid-cols-6 gap-3 items-end" onSubmit={filtra}>
+        <form onSubmit={filtra}>
+          <FilterBar className="!px-0 !py-0">
           <div><label className="label">Modello</label><input className="input" placeholder="F171VS" value={modello} onChange={e => setModello(e.target.value)} /></div>
           <div><label className="label">Contiene il codice</label><input className="input" placeholder="CEL2" maxLength={4} value={codice} onChange={e => setCodice(e.target.value)} /></div>
           <div><label className="label">Stato</label>
@@ -149,7 +152,8 @@ export default function ConsultaPage() {
             </select></div>
           <div><label className="label">Dal</label><input className="input" type="date" value={dal} onChange={e => setDal(e.target.value)} /></div>
           <div><label className="label">Al</label><input className="input" type="date" value={al} onChange={e => setAl(e.target.value)} /></div>
-          <button className="btn-secondary md:col-span-6 md:justify-self-start" type="submit">Applica filtri</button>
+          <button className="btn-secondary self-end justify-self-start" type="submit">Applica filtri</button>
+          </FilterBar>
         </form>
         {schede && (
           <div className="mt-4 overflow-x-auto">
@@ -166,7 +170,7 @@ export default function ConsultaPage() {
                     <td className="py-1.5 text-muted">{fmtData(f.caricato_at)}</td>
                   </tr>
                 ))}
-                {schede.length === 0 && <tr><td className="py-4 text-center text-muted">Nessuna scheda</td></tr>}
+                {schede.length === 0 && <tr><td><EmptyState title="Nessuna scheda" hint="Cambia i filtri qui sopra." /></td></tr>}
               </tbody>
             </table>
           </div>

@@ -11,6 +11,8 @@ import type { StatoCartella } from '@/components/ferrari/InfoCartella';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { IconSettings } from '@/components/icons/ModuleIcons';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterBar } from '@/components/ui/FilterBar';
 
 interface Riga {
   id: number; commessa: string; modello: string | null;
@@ -217,11 +219,11 @@ export default function VederePage() {
               label="Altro"
               title={ia ? (ia.config.attiva ? (ia.connessione.stato === 'non_raggiungibile' ? 'PC IA non raggiungibile' : 'Analisi con IA accesa') : 'Analisi con IA spenta') : undefined}
               adornment={<>
-                <span className={`h-2 w-2 rounded-full ${!ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-amber-500' : 'bg-green-600'}`} aria-hidden />
-                {inElaborazione > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-4 text-white">{inElaborazione}</span>}
+                <span className={`h-2 w-2 rounded-full ${!ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-warning' : 'bg-success'}`} aria-hidden />
+                {inElaborazione > 0 && <span className="rounded-full bg-accent px-1.5 text-xs font-bold leading-4 text-white">{inElaborazione}</span>}
               </>}
               items={[
-                { label: 'Elaborazione', href: '/ferrari/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
+                { label: 'Elaborazione', href: '/ferrari/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-xs font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
                 { label: 'Controllo SOP', href: '/ferrari/sop', title: "Carica l'Excel del SOP e confrontalo con le schede" },
                 ...(puoGestire && cartella?.config.percorso ? [{ label: inCorso ? 'Lettura cartella…' : 'Leggi cartella', onClick: leggiCartella, disabled: inCorso, title: `Legge ${cartella.config.percorso}`, separatore: true }] : []),
                 { label: 'Scarica Excel', onClick: esportaExcel, disabled: !m || righe.length === 0, separatore: true },
@@ -232,7 +234,7 @@ export default function VederePage() {
               <Link href="/ferrari/impostazioni" className={`${btnLink} group-gear`}>
                 <IconSettings className="gear h-4 w-4" />
                 Impostazioni
-                {daFare > 0 && <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold leading-4 text-white">{daFare}</span>}
+                {daFare > 0 && <span className="rounded-full bg-brand px-1.5 text-xs font-bold leading-4 text-white">{daFare}</span>}
               </Link>
             )}
             {puoGestire && (
@@ -260,37 +262,46 @@ export default function VederePage() {
 
       <VistaToggle />
 
-      {!vuoto && (
-        <div className="d-print-none mb-4 flex flex-wrap items-center gap-2">
-          <select className="input !w-auto" value={modello} onChange={e => { setModello(e.target.value); carica(e.target.value); }}>
-            {m?.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
-          </select>
-          <input className="input !w-48" placeholder="Commessa…" value={fCommessa} onChange={e => setFCommessa(e.target.value)} />
-          <input className="input !w-56" placeholder="Sigla o caratteristica…" value={fTesto} onChange={e => setFTesto(e.target.value)} />
-          <span className="text-sm text-muted">{righe.length === (m?.righe.length ?? 0) ? `${righe.length} commesse` : `${righe.length} di ${m?.righe.length} commesse`}</span>
-        </div>
-      )}
-
       <div className="print-a4">
         <div className="only-print mb-4 text-center">
           <h1 className="text-2xl font-bold text-ink-900">Programma produzione (schede)</h1>
           <p className="text-muted">Modello {m?.modello}</p>
         </div>
 
+        <div className="rounded-card border border-line bg-white print:border-0">
+      {!vuoto && (
+        <FilterBar className="border-b border-line" active={[fCommessa, fTesto].filter(Boolean).length} onReset={() => { setFCommessa(''); setFTesto(''); }}>
+          <select className="input" aria-label="Modello" value={modello} onChange={e => { setModello(e.target.value); carica(e.target.value); }}>
+            {m?.modelli.map(x => <option key={x.modello} value={x.modello}>{x.modello} ({x.schede})</option>)}
+          </select>
+          <input className="input" placeholder="Commessa…" value={fCommessa} onChange={e => setFCommessa(e.target.value)} />
+          <input className="input" placeholder="Sigla o caratteristica…" value={fTesto} onChange={e => setFTesto(e.target.value)} />
+          <span className="self-center text-sm text-muted">{righe.length === (m?.righe.length ?? 0) ? `${righe.length} commesse` : `${righe.length} di ${m?.righe.length} commesse`}</span>
+        </FilterBar>
+      )}
+
         {vuoto ? (
-          <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">
-            <p className="text-base font-semibold text-ink-700">Non c&apos;è ancora nessuna scheda</p>
-            {puoGestire && <p className="mt-1">Premi «Carica Excel», oppure scegli la cartella degli Excel nelle <Link href="/ferrari/impostazioni#cartella" className="text-accent-ink hover:underline">Impostazioni</Link>.</p>}
+          <div>
+            <EmptyState title="Non c'è ancora nessuna scheda" hint={puoGestire ? 'Carica un Excel, oppure scegli la cartella degli Excel.' : undefined}
+              action={puoGestire && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/ferrari/impostazioni#cartella" className="btn-secondary">Scegli la cartella</Link>
+                <button type="button" className="btn-primary" disabled={occupato} onClick={() => inputRef.current?.click()}>Carica Excel</button>
+              </div>
+            )} />
           </div>
         ) : m!.termini.length === 0 ? (
-          <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">
+          <div className="p-10 text-center text-sm text-muted">
             Per {m!.modello} non hai ancora scelto nessuna sigla da mostrare.{' '}
             {puoGestire && <Link href="/ferrari/impostazioni#sigle" className="text-accent-ink hover:underline">Scegli le sigle</Link>}
           </div>
         ) : righe.length === 0 ? (
-          <div className="rounded-card border border-line bg-white p-10 text-center text-sm text-muted">Nessuna commessa trovata</div>
+          <div>
+            <EmptyState title="Nessuna commessa trovata"
+              action={(fCommessa || fTesto) && <button type="button" className="btn-secondary" onClick={() => { setFCommessa(''); setFTesto(''); }}>Azzera la ricerca</button>} />
+          </div>
         ) : (
-          <div className="overflow-auto max-h-[75vh] rounded-card border border-line bg-white print:max-h-none print:overflow-visible print:border-0">
+          <div className="overflow-auto max-h-[75vh] rounded-b-card print:max-h-none print:overflow-visible">
             <table className="w-full text-sm operator-sheet">
               <thead>
                 {raggruppata && (
@@ -332,6 +343,7 @@ export default function VederePage() {
             </table>
           </div>
         )}
+        </div>
       </div>
 
       <style>{`
