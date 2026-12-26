@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar,
@@ -48,10 +49,10 @@ function esitoColor(esito: string | null): string {
 }
 
 function rateColor(rate: number | null): string {
-  if (rate == null)                      return 'text-gray-400';
-  if (rate >= QUALITA_TARGET)             return 'text-green-600';
-  if (rate >= QUALITA_TARGET * 0.9)       return 'text-yellow-500';
-  return 'text-red-600';
+  if (rate == null)                      return 'text-muted';
+  if (rate >= QUALITA_TARGET)             return 'text-success';
+  if (rate >= QUALITA_TARGET * 0.9)       return 'text-warning';
+  return 'text-danger';
 }
 
 function fmtDay(dateStr: string): string {
@@ -92,8 +93,8 @@ function RateTooltip({ active, payload, label }: {
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs space-y-1">
-      <p className="font-medium text-gray-700 mb-1">{label}</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs space-y-1">
+      <p className="font-medium text-ink-700 mb-1">{label}</p>
       {payload.map((p, i) => (
         <p key={i} style={{ color: p.color }} className="font-medium">
           {p.name}: {p.value != null ? `${p.value.toFixed(1)}%` : '—'}
@@ -109,8 +110,8 @@ function StackedTooltip({ active, payload, label }: {
   if (!active || !payload?.length) return null;
   const total = payload.reduce((s, p) => s + (p.value ?? 0), 0);
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs space-y-1">
-      <p className="font-medium text-gray-700 mb-1">{label} — {total.toLocaleString('it-IT')} pz</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs space-y-1">
+      <p className="font-medium text-ink-700 mb-1">{label} — {total.toLocaleString('it-IT')} pz</p>
       {payload.filter(p => p.value > 0).map((p, i) => (
         <p key={i} style={{ color: p.color }} className="font-medium">
           {p.name}: {p.value.toLocaleString('it-IT')}
@@ -127,19 +128,19 @@ function RankedRateBars({ rows }: { rows: Array<{ label: string; total: number; 
     <div className="space-y-2.5">
       {rows.map(r => (
         <div key={r.label} className="flex items-center gap-2">
-          <span className="text-sm text-gray-700 truncate w-32 shrink-0">{r.label}</span>
-          <div className="flex-1 bg-gray-100 rounded-full h-2 min-w-0">
+          <span className="text-sm text-ink-700 truncate w-32 shrink-0">{r.label}</span>
+          <div className="flex-1 bg-stone-100 rounded-full h-2 min-w-0">
             <div
               className="h-2 rounded-full bg-red-400"
               style={{ width: `${Math.min(100, r.nonAcceptRate ?? 0)}%` }}
             />
           </div>
           <span className={`text-xs font-medium shrink-0 w-14 text-right ${
-            r.nonAcceptRate == null ? 'text-gray-400' : r.nonAcceptRate <= 3 ? 'text-green-600' : r.nonAcceptRate <= 10 ? 'text-yellow-500' : 'text-red-600'
+            r.nonAcceptRate == null ? 'text-muted' : r.nonAcceptRate <= 3 ? 'text-success' : r.nonAcceptRate <= 10 ? 'text-warning' : 'text-danger'
           }`}>
             {r.nonAcceptRate != null ? `${r.nonAcceptRate.toFixed(1)}%` : '—'}
           </span>
-          <span className="text-[10px] text-gray-400 shrink-0 w-14 text-right">{r.total.toLocaleString('it-IT')} pz</span>
+          <span className="text-[10px] text-muted shrink-0 w-14 text-right">{r.total.toLocaleString('it-IT')} pz</span>
         </div>
       ))}
     </div>
@@ -270,28 +271,28 @@ export default function QualitaPage() {
     <div className="space-y-4">
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-lg font-medium text-gray-900">Qualità</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Tasso di accettazione, tendenza e criticità per modello/componente — dalla delibera</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500">Giorni:</span>
-          {DAY_OPTIONS.map(n => (
-            <button
-              key={n}
-              onClick={() => setDaysParam(n)}
-              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
-                daysParam === n ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >{n}g</button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        title="Qualità"
+        description={<>Tasso di accettazione, tendenza e criticità per modello/componente — dalla delibera</>}
+        actions={<>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">Giorni:</span>
+            {DAY_OPTIONS.map(n => (
+              <button
+                key={n}
+                onClick={() => setDaysParam(n)}
+                className={`px-2.5 py-1 text-xs rounded-ctl font-medium transition-colors ${
+                  daysParam === n ? 'bg-ink-900 text-white' : 'bg-stone-100 text-muted hover:bg-stone-200'
+                }`}
+              >{n}g</button>
+            ))}
+          </div>
+        </>}
+      />
 
       {/* ── Filters ────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-gray-500">Filtri:</span>
+        <span className="text-xs text-muted">Filtri:</span>
         <SingleSelectFilter
           label="Fase delibera"
           options={deliberaFasi.map(f => f.fase)}
@@ -303,18 +304,18 @@ export default function QualitaPage() {
         {(selModelli.size > 0 || selComponenti.size > 0) && (
           <button
             onClick={() => { setSelModelli(new Set()); setSelComponenti(new Set()); }}
-            className="text-xs text-gray-400 hover:text-gray-600 underline"
+            className="text-xs text-muted hover:text-muted underline"
           >
             Rimuovi filtri
           </button>
         )}
-        {loading && <span className="text-xs text-gray-400">Aggiornamento…</span>}
+        {loading && <span className="text-xs text-muted">Aggiornamento…</span>}
       </div>
 
-      {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-10 text-center">{error}</div>}
+      {error && <div className="text-sm text-danger bg-danger-soft border border-danger/30 rounded-ctl px-4 py-10 text-center">{error}</div>}
 
       {!error && summary && periodAgg.nonClassificato > 0 && (
-        <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5">
+        <p className="text-xs text-muted bg-stone-50 border border-line rounded-ctl px-3 py-1.5">
           {periodAgg.nonClassificato.toLocaleString('it-IT')} pezzi nel periodo senza esito registrato (grigio nei grafici) — esclusi dal tasso di accettazione, non contati come rilavorazione.
         </p>
       )}
@@ -323,42 +324,42 @@ export default function QualitaPage() {
         <>
           {/* ── Headline KPIs ──────────────────────────────────────────── */}
           <div className="card p-0 overflow-hidden">
-            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-gray-100 lg:divide-y-0 lg:divide-x">
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-line lg:divide-y-0 lg:divide-x">
               <div className="p-5">
-                <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Tasso accettazione (oggi)</p>
+                <p className="text-sm font-medium text-muted uppercase tracking-wide">Tasso accettazione (oggi)</p>
                 <p className={`text-4xl font-semibold leading-none mt-2 ${rateColor(todayRate)}`}>
                   {todayRate != null ? `${todayRate.toFixed(1)}%` : '—'}
                 </p>
-                <p className="text-xs text-gray-400 mt-2">obiettivo {QUALITA_TARGET}%</p>
+                <p className="text-xs text-muted mt-2">obiettivo {QUALITA_TARGET}%</p>
               </div>
               <div className="p-5">
-                <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Deliberati oggi</p>
-                <p className="text-4xl font-semibold text-gray-900 leading-none mt-2">{todayAgg.totale.toLocaleString('it-IT')}</p>
-                <p className="text-xs text-gray-400 mt-2">pezzi passati dalla delibera</p>
+                <p className="text-sm font-medium text-muted uppercase tracking-wide">Deliberati oggi</p>
+                <p className="text-4xl font-semibold text-ink-900 leading-none mt-2">{todayAgg.totale.toLocaleString('it-IT')}</p>
+                <p className="text-xs text-muted mt-2">pezzi passati dalla delibera</p>
               </div>
               <div className="p-5">
-                <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Da rilavorare (oggi)</p>
+                <p className="text-sm font-medium text-muted uppercase tracking-wide">Da rilavorare (oggi)</p>
                 <p className="text-4xl font-semibold leading-none mt-2" style={{ color: '#f59e0b' }}>
                   {todayAgg.rilavorare.toLocaleString('it-IT')}
                 </p>
-                <p className="text-xs text-gray-400 mt-2">{todayAgg.classificati > 0 ? (todayAgg.rilavorare / todayAgg.classificati * 100).toFixed(1) : '0.0'}% dei classificati</p>
+                <p className="text-xs text-muted mt-2">{todayAgg.classificati > 0 ? (todayAgg.rilavorare / todayAgg.classificati * 100).toFixed(1) : '0.0'}% dei classificati</p>
               </div>
               <div className="p-5">
-                <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Respinti (oggi)</p>
+                <p className="text-sm font-medium text-muted uppercase tracking-wide">Respinti (oggi)</p>
                 <p className="text-4xl font-semibold leading-none mt-2" style={{ color: '#dc2626' }}>
                   {todayAgg.respinti.toLocaleString('it-IT')}
                 </p>
-                <p className="text-xs text-gray-400 mt-2">{todayAgg.classificati > 0 ? (todayAgg.respinti / todayAgg.classificati * 100).toFixed(1) : '0.0'}% dei classificati</p>
+                <p className="text-xs text-muted mt-2">{todayAgg.classificati > 0 ? (todayAgg.respinti / todayAgg.classificati * 100).toFixed(1) : '0.0'}% dei classificati</p>
               </div>
             </div>
           </div>
 
           {/* ═══ SEZIONE: OGGI ═══════════════════════════════════════════ */}
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider pt-1">Oggi</p>
+          <p className="text-xs font-semibold text-muted uppercase tracking-wider pt-1">Oggi</p>
 
           <div className="card">
-            <p className="text-base font-medium text-gray-700 mb-1">Oggi, per ora</p>
-            <p className="text-xs text-gray-400 mb-2">Esiti delibera per fascia oraria.</p>
+            <p className="text-base font-medium text-ink-700 mb-1">Oggi, per ora</p>
+            <p className="text-xs text-muted mb-2">Esiti delibera per fascia oraria.</p>
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={hourlyChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -375,30 +376,30 @@ export default function QualitaPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="card">
-              <p className="text-base font-medium text-gray-700 mb-1">Criticità per modello — oggi</p>
-              <p className="text-xs text-gray-400 mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
+              <p className="text-base font-medium text-ink-700 mb-1">Criticità per modello — oggi</p>
+              <p className="text-xs text-muted mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
               {modelloRankingOggi.length > 0
                 ? <RankedRateBars rows={modelloRankingOggi} />
-                : <p className="text-sm text-gray-400 text-center py-8">Nessun dato oggi</p>}
+                : <p className="text-sm text-muted text-center py-8">Nessun dato oggi</p>}
             </div>
             <div className="card">
-              <p className="text-base font-medium text-gray-700 mb-1">Criticità per componente — oggi</p>
-              <p className="text-xs text-gray-400 mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
+              <p className="text-base font-medium text-ink-700 mb-1">Criticità per componente — oggi</p>
+              <p className="text-xs text-muted mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
               {componenteRankingOggi.length > 0
                 ? <RankedRateBars rows={componenteRankingOggi} />
-                : <p className="text-sm text-gray-400 text-center py-8">Nessun dato oggi</p>}
+                : <p className="text-sm text-muted text-center py-8">Nessun dato oggi</p>}
             </div>
           </div>
 
           {/* ═══ SEZIONE: STORICO ════════════════════════════════════════ */}
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider pt-2">Storico — ultimi {daysParam} giorni</p>
+          <p className="text-xs font-semibold text-muted uppercase tracking-wider pt-2">Storico — ultimi {daysParam} giorni</p>
 
           <div className="card">
             <div className="flex items-baseline justify-between mb-1">
-              <p className="text-base font-medium text-gray-700">Tendenza tasso di accettazione</p>
-              <p className="text-sm text-gray-500">Media periodo: <span className={rateColor(periodRate)}>{periodRate != null ? `${periodRate.toFixed(1)}%` : '—'}</span></p>
+              <p className="text-base font-medium text-ink-700">Tendenza tasso di accettazione</p>
+              <p className="text-sm text-muted">Media periodo: <span className={rateColor(periodRate)}>{periodRate != null ? `${periodRate.toFixed(1)}%` : '—'}</span></p>
             </div>
-            <p className="text-xs text-gray-400 mb-2">Punti: tasso giornaliero. Linea blu: media mobile {MA_WINDOW} giorni. Riferimento verde: obiettivo {QUALITA_TARGET}%.</p>
+            <p className="text-xs text-muted mb-2">Punti: tasso giornaliero. Linea blu: media mobile {MA_WINDOW} giorni. Riferimento verde: obiettivo {QUALITA_TARGET}%.</p>
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={rateChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -413,8 +414,8 @@ export default function QualitaPage() {
           </div>
 
           <div className="card">
-            <p className="text-base font-medium text-gray-700 mb-1">Volumi per esito — storico</p>
-            <p className="text-xs text-gray-400 mb-2">Ultimi {daysParam} giorni.</p>
+            <p className="text-base font-medium text-ink-700 mb-1">Volumi per esito — storico</p>
+            <p className="text-xs text-muted mb-2">Ultimi {daysParam} giorni.</p>
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={volumeChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -431,18 +432,18 @@ export default function QualitaPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="card">
-              <p className="text-base font-medium text-gray-700 mb-1">Criticità per modello — storico</p>
-              <p className="text-xs text-gray-400 mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
+              <p className="text-base font-medium text-ink-700 mb-1">Criticità per modello — storico</p>
+              <p className="text-xs text-muted mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
               {modelloRanking.length > 0
                 ? <RankedRateBars rows={modelloRanking} />
-                : <p className="text-sm text-gray-400 text-center py-8">Nessun dato</p>}
+                : <p className="text-sm text-muted text-center py-8">Nessun dato</p>}
             </div>
             <div className="card">
-              <p className="text-base font-medium text-gray-700 mb-1">Criticità per componente — storico</p>
-              <p className="text-xs text-gray-400 mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
+              <p className="text-base font-medium text-ink-700 mb-1">Criticità per componente — storico</p>
+              <p className="text-xs text-muted mb-3">% non accettato (rilavorazione + respinto), peggiore in cima.</p>
               {componenteRanking.length > 0
                 ? <RankedRateBars rows={componenteRanking} />
-                : <p className="text-sm text-gray-400 text-center py-8">Nessun dato</p>}
+                : <p className="text-sm text-muted text-center py-8">Nessun dato</p>}
             </div>
           </div>
         </>

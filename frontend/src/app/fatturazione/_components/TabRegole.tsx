@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
@@ -42,6 +43,7 @@ function corpoDa(b: Bozza, attiva: boolean): { body: Omit<Regola, 'id'> } | { er
 }
 
 export function TabRegole({ manage }: { manage: boolean }) {
+  const { confirm, dialog } = useConfirmDialog();
   const toast = useToast();
   const [regole, setRegole] = useState<Regola[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,9 +92,9 @@ export function TabRegole({ manage }: { manage: boolean }) {
     });
   }, [regole, fArt, fParola, fNote, fCerca]);
 
-  function eliminaFiltrate() {
+  async function eliminaFiltrate() {
     if (!hasFilter || filtrate.length === 0) return;
-    if (!confirm(`Eliminare TUTTE le ${filtrate.length} regole che corrispondono ai filtri impostati? L'azione non è reversibile.`)) return;
+    if (!await confirm({ title: `Eliminare TUTTE le ${filtrate.length} regole che corrispondono ai filtri impostati? L'azione non è reversibile.`, danger: true, confirmLabel: 'Elimina' })) return;
     void esegui(() => api.post('/api/fatturazione/regole/elimina', { ids: filtrate.map(r => r.id) }), 'Regole eliminate');
   }
 
@@ -104,7 +106,7 @@ export function TabRegole({ manage }: { manage: boolean }) {
   const setE = (p: Partial<Bozza>) => setEdit(e => (e ? { ...e, b: { ...e.b, ...p } } : e));
   const nd = <span className="text-stone-300">–</span>;
 
-  return (
+  return (<>
     <div className="space-y-4">
       {manage && (
         <div className="space-y-3 rounded-card border border-line bg-white p-4">
@@ -226,7 +228,7 @@ export function TabRegole({ manage }: { manage: boolean }) {
                     {manage && (
                       <>
                         <button onClick={() => setEdit({ id: r.id, b: bozzaDa(r) })} className="mr-3 text-xs text-accent-ink">Modifica</button>
-                        <button onClick={() => { if (confirm('Eliminare questa regola?')) void esegui(() => api.delete(`/api/fatturazione/regole/${r.id}`)); }} className="text-xs text-danger">Elimina</button>
+                        <button onClick={async () => { if (await confirm({ title: 'Eliminare questa regola?', danger: true, confirmLabel: 'Elimina' })) void esegui(() => api.delete(`/api/fatturazione/regole/${r.id}`)); }} className="text-xs text-danger">Elimina</button>
                       </>
                     )}
                   </td>
@@ -237,5 +239,6 @@ export function TabRegole({ manage }: { manage: boolean }) {
         </table>
       </div>
     </div>
-  );
+    {dialog}
+  </>);
 }

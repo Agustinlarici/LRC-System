@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@/lib/auth';
 
@@ -60,15 +61,15 @@ type DashboardData = {
 // ─── Color helpers ────────────────────────────────────────────────────────────
 
 function kpiTextColor(value: number, target: number): string {
-  if (value >= target)        return 'text-green-600';
-  if (value >= target * 0.9)  return 'text-yellow-500';
-  return 'text-red-600';
+  if (value >= target)        return 'text-success';
+  if (value >= target * 0.9)  return 'text-warning';
+  return 'text-danger';
 }
 
 function oeeTextColor(oee: number): string {
-  if (oee >= OEE_TARGET) return 'text-green-600';
-  if (oee >= 60)         return 'text-yellow-500';
-  return 'text-red-600';
+  if (oee >= OEE_TARGET) return 'text-success';
+  if (oee >= 60)         return 'text-warning';
+  return 'text-danger';
 }
 
 function oeeStatus(oee: number): 'verde' | 'giallo' | 'rosso' {
@@ -78,7 +79,7 @@ function oeeStatus(oee: number): 'verde' | 'giallo' | 'rosso' {
 }
 
 function prodBarColor(reali: number, pianificati: number): string {
-  if (pianificati === 0) return 'bg-gray-300';
+  if (pianificati === 0) return 'bg-stone-300';
   const r = reali / pianificati;
   if (r >= PROD_WARN_PCT) return 'bg-green-500';
   if (r >= 0.6)           return 'bg-yellow-400';
@@ -95,9 +96,9 @@ function ratioPct(reale: number, pianificata: number): number {
 }
 
 function ratioText(pct: number): string {
-  if (pct >= PROD_WARN_PCT * 100) return 'text-green-600';
-  if (pct >= 60)                  return 'text-yellow-500';
-  return 'text-red-600';
+  if (pct >= PROD_WARN_PCT * 100) return 'text-success';
+  if (pct >= 60)                  return 'text-warning';
+  return 'text-danger';
 }
 
 const BORDER_COLOR: Record<string, string> = {
@@ -111,7 +112,7 @@ const DOT_COLOR: Record<string, string> = {
   verde:        'bg-green-500',
   giallo:       'bg-yellow-400',
   rosso:        'bg-red-500 animate-pulse',
-  nessun_turno: 'bg-gray-300',
+  nessun_turno: 'bg-stone-300',
 };
 
 function fmtTime(iso: string): string {
@@ -152,7 +153,7 @@ function OeeGauge({ value, size, strokeWidth, fontSizeClass }: {
   return (
     <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <path d={trackD} fill="none" strokeWidth={strokeWidth} strokeLinecap="round" stroke="currentColor" className="text-gray-200" />
+        <path d={trackD} fill="none" strokeWidth={strokeWidth} strokeLinecap="round" stroke="currentColor" className="text-stone-300" />
         {progressD && (
           <path
             d={progressD} fill="none" strokeWidth={strokeWidth} strokeLinecap="round"
@@ -162,7 +163,7 @@ function OeeGauge({ value, size, strokeWidth, fontSizeClass }: {
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
         <span className={`font-semibold leading-none ${colorClass} ${fontSizeClass}`}>
-          {value.toFixed(1)}<span className="text-[0.4em] font-medium text-gray-400 align-top">%</span>
+          {value.toFixed(1)}<span className="text-[0.4em] font-medium text-muted align-top">%</span>
         </span>
       </div>
     </div>
@@ -204,11 +205,11 @@ export default function ExecutiveDashboardPage() {
   }, [fetchData, selectedDate, todayStr]);
 
   if (loading) {
-    return <div className="text-sm text-gray-400 py-16 text-center">Caricamento…</div>;
+    return <div className="text-sm text-muted py-16 text-center">Caricamento…</div>;
   }
   if (error) {
     return (
-      <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-10 text-center">
+      <div className="text-sm text-danger bg-danger-soft border border-danger/30 rounded-ctl px-4 py-10 text-center">
         {error}
       </div>
     );
@@ -222,75 +223,75 @@ export default function ExecutiveDashboardPage() {
     <div className="space-y-6">
 
       {/* ── Page header ────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-lg font-medium text-gray-900">Dashboard Produzione</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Stato in tempo reale delle linee — OEE, produzione e qualità</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {data.is_historical ? (
-            <span className="text-xs text-blue-500 font-medium">Storico — {selectedDate}</span>
-          ) : (
-            <span className="text-xs text-gray-400">Aggiornato alle {fmtTime(aggiornato_at)}</span>
-          )}
-          <input
-            type="date"
-            value={selectedDate}
-            max={todayStr}
-            onChange={e => { setSelectedDate(e.target.value); setLoading(true); }}
-            className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-      </div>
+      <PageHeader
+        title="Dashboard Produzione"
+        description={<>Stato in tempo reale delle linee — OEE, produzione e qualità</>}
+        actions={<>
+          <div className="flex items-center gap-3">
+            {data.is_historical ? (
+              <span className="text-xs text-accent-ink font-medium">Storico — {selectedDate}</span>
+            ) : (
+              <span className="text-xs text-muted">Aggiornato alle {fmtTime(aggiornato_at)}</span>
+            )}
+            <input
+              type="date"
+              value={selectedDate}
+              max={todayStr}
+              onChange={e => { setSelectedDate(e.target.value); setLoading(true); }}
+              className="border border-line rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+            />
+          </div>
+        </>}
+      />
 
       {/* ── KPI stat strip ─────────────────────────────────────────────────── */}
       <div className="card p-0 overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-gray-100 lg:divide-y-0 lg:divide-x">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-line lg:divide-y-0 lg:divide-x">
 
           {/* OEE — headline gauge, gets extra visual emphasis */}
           <div className={`p-5 flex items-center gap-5 border-l-4 ${BORDER_COLOR[oeeStatus(kpi.oee_generale)]}`}>
             <OeeGauge value={kpi.oee_generale} size={148} strokeWidth={12} fontSizeClass="text-5xl" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">OEE</p>
-              <p className="text-xs text-gray-400 mt-1">obiettivo {OEE_TARGET}%</p>
+              <p className="text-sm font-semibold text-muted uppercase tracking-wide">OEE</p>
+              <p className="text-xs text-muted mt-1">obiettivo {OEE_TARGET}%</p>
             </div>
           </div>
 
           {/* Tempo Perso */}
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Tempo Perso</p>
-            <p className="text-5xl font-semibold text-gray-900 leading-none mt-2">
-              {kpi.tempo_perso_min}<span className="text-lg font-medium text-gray-400 ml-1">min</span>
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">Tempo Perso</p>
+            <p className="text-5xl font-semibold text-ink-900 leading-none mt-2">
+              {kpi.tempo_perso_min}<span className="text-lg font-medium text-muted ml-1">min</span>
             </p>
-            <p className="text-xs text-gray-400 mt-2">
+            <p className="text-xs text-muted mt-2">
               {kpi.fermi_count} {kpi.fermi_count === 1 ? 'fermo' : 'fermi'}
             </p>
           </div>
 
           {/* Produzione */}
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Produzione</p>
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">Produzione</p>
             <p className="text-5xl font-semibold leading-none mt-2">
               <span className={ratioText(prodPct)}>{kpi.produzione_reale}</span>
-              <span className="text-xl font-medium text-gray-400"> / {kpi.produzione_pianificata}</span>
+              <span className="text-xl font-medium text-muted"> / {kpi.produzione_pianificata}</span>
             </p>
-            <p className="text-xs text-gray-400 mt-2">pezzi reali / attesi ad ora</p>
+            <p className="text-xs text-muted mt-2">pezzi reali / attesi ad ora</p>
           </div>
 
           {/* Qualità */}
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Qualità</p>
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">Qualità</p>
             {kpi.qualita_pct != null ? (
               <>
                 <p className={`text-5xl font-semibold leading-none mt-2 ${kpiTextColor(kpi.qualita_pct, QUALITA_TARGET)}`}>
                   {kpi.qualita_pct.toFixed(1)}%
                 </p>
-                <p className="text-xs text-gray-400 mt-2">obiettivo {QUALITA_TARGET}%</p>
+                <p className="text-xs text-muted mt-2">obiettivo {QUALITA_TARGET}%</p>
               </>
             ) : (
               <>
-                <p className="text-5xl font-semibold text-gray-300 leading-none mt-2">—</p>
-                <p className="text-xs text-gray-400 mt-2">nessun dato delibera oggi</p>
+                <p className="text-5xl font-semibold text-stone-300 leading-none mt-2">—</p>
+                <p className="text-xs text-muted mt-2">nessun dato delibera oggi</p>
               </>
             )}
           </div>
@@ -309,23 +310,23 @@ export default function ExecutiveDashboardPage() {
             <div className="flex items-center justify-between gap-2 min-w-0 mb-4">
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`w-2.5 h-2.5 rounded-full shrink-0 inline-block ${DOT_COLOR[l.status]}`} />
-                <span className="font-medium text-gray-900 text-base truncate">{l.nome}</span>
+                <span className="font-medium text-ink-900 text-base truncate">{l.nome}</span>
               </div>
               {l.ferma_adesso && l.ferma_da_min != null && (
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 shrink-0 whitespace-nowrap">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-danger-soft text-danger shrink-0 whitespace-nowrap">
                   Ferma {l.ferma_da_min} min
                 </span>
               )}
             </div>
 
             {!l.turno_oggi ? (
-              <p className="text-xs text-gray-400 text-center py-3">Nessun turno configurato</p>
+              <p className="text-xs text-muted text-center py-3">Nessun turno configurato</p>
             ) : (
               <>
                 {/* OEE gauge — hero metric, centered on top */}
-                <div className="flex flex-col items-center pb-4 mb-4 border-b border-gray-100">
+                <div className="flex flex-col items-center pb-4 mb-4 border-b border-line">
                   <OeeGauge value={l.oee} size={128} strokeWidth={10} fontSizeClass="text-3xl" />
-                  <p className="text-sm font-medium text-gray-400 uppercase tracking-wide mt-2">OEE</p>
+                  <p className="text-sm font-medium text-muted uppercase tracking-wide mt-2">OEE</p>
                 </div>
 
                 {/* Contributing bars — thin */}
@@ -333,10 +334,10 @@ export default function ExecutiveDashboardPage() {
                   {/* Disponibilità */}
                   <div>
                     <div className="flex justify-between items-baseline mb-1">
-                      <span className="text-sm font-medium text-gray-400 uppercase tracking-wide">Disponibilità</span>
-                      <span className="text-sm font-medium text-gray-900">{l.disponibilita.toFixed(1)}%</span>
+                      <span className="text-sm font-medium text-muted uppercase tracking-wide">Disponibilità</span>
+                      <span className="text-sm font-medium text-ink-900">{l.disponibilita.toFixed(1)}%</span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                    <div className="w-full bg-stone-200 rounded-full h-1.5 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${l.disponibilita >= 90 ? 'bg-green-500' : l.disponibilita >= 70 ? 'bg-yellow-400' : 'bg-red-500'}`}
                         style={{ width: `${Math.min(100, l.disponibilita)}%` }}
@@ -347,14 +348,14 @@ export default function ExecutiveDashboardPage() {
                   {/* Produzione */}
                   <div>
                     <div className="flex justify-between items-baseline mb-1">
-                      <span className="text-sm font-medium text-gray-400 uppercase tracking-wide">Produzione</span>
+                      <span className="text-sm font-medium text-muted uppercase tracking-wide">Produzione</span>
                       <span className="text-sm">
-                        <span className="font-medium text-gray-900">{l.pezzi_reali}</span>
-                        <span className="text-gray-500"> / {l.avanzamento_previsto}</span>
-                        <span className="text-gray-400"> · su {l.pezzi_pianificati}</span>
+                        <span className="font-medium text-ink-900">{l.pezzi_reali}</span>
+                        <span className="text-muted"> / {l.avanzamento_previsto}</span>
+                        <span className="text-muted"> · su {l.pezzi_pianificati}</span>
                       </span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                    <div className="w-full bg-stone-200 rounded-full h-1.5 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${prodBarColor(l.pezzi_reali, l.avanzamento_previsto)}`}
                         style={{ width: `${prodBarPct(l.pezzi_reali, l.avanzamento_previsto)}%` }}
@@ -365,19 +366,19 @@ export default function ExecutiveDashboardPage() {
                   {/* Qualità */}
                   <div>
                     <div className="flex justify-between items-baseline mb-1">
-                      <span className="text-sm font-medium text-gray-400 uppercase tracking-wide">Qualità</span>
+                      <span className="text-sm font-medium text-muted uppercase tracking-wide">Qualità</span>
                       {l.pezzi_deliberati > 0 ? (
                         <span className="text-sm">
-                          <span className="font-medium text-gray-900">{l.pezzi_conformi} OK</span>
-                          <span className={l.pezzi_deliberati - l.pezzi_conformi > 0 ? 'text-red-600 font-medium' : 'text-gray-400'}>
+                          <span className="font-medium text-ink-900">{l.pezzi_conformi} OK</span>
+                          <span className={l.pezzi_deliberati - l.pezzi_conformi > 0 ? 'text-danger font-medium' : 'text-muted'}>
                             {' '}· {l.pezzi_deliberati - l.pezzi_conformi} scrap
                           </span>
                         </span>
                       ) : (
-                        <span className="text-sm text-gray-400">nessun dato</span>
+                        <span className="text-sm text-muted">nessun dato</span>
                       )}
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                    <div className="w-full bg-stone-200 rounded-full h-1.5 overflow-hidden">
                       {l.pezzi_deliberati > 0 && (
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
@@ -405,31 +406,31 @@ export default function ExecutiveDashboardPage() {
         if (tutteLeFormate.length === 0) return null;
         return (
           <div className="card p-5">
-            <p className="text-lg font-medium text-gray-700 mb-3">Fermate del giorno</p>
+            <p className="text-lg font-medium text-ink-700 mb-3">Fermate del giorno</p>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-gray-400 border-b border-gray-100">
+                  <tr className="text-left text-muted border-b border-line">
                     <th className="pb-2 font-medium">Linea</th>
                     <th className="pb-2 font-medium">Inizio</th>
                     <th className="pb-2 font-medium">Fine</th>
                     <th className="pb-2 font-medium text-right">Durata</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-line">
                   {tutteLeFormate.map((f, i) => (
-                    <tr key={i} className={f.fine === null ? 'bg-red-50' : ''}>
-                      <td className="py-2 font-medium text-gray-800">{f.linea}</td>
-                      <td className="py-2 text-gray-600">{fmtTime(f.inizio)}</td>
-                      <td className="py-2 text-gray-600">
+                    <tr key={i} className={f.fine === null ? 'bg-danger-soft' : ''}>
+                      <td className="py-2 font-medium text-ink-900">{f.linea}</td>
+                      <td className="py-2 text-muted">{fmtTime(f.inizio)}</td>
+                      <td className="py-2 text-muted">
                         {f.fine ? fmtTime(f.fine) : (
-                          <span className="inline-flex items-center gap-1 text-red-600 font-semibold">
+                          <span className="inline-flex items-center gap-1 text-danger font-semibold">
                             <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse inline-block" />
                             in corso
                           </span>
                         )}
                       </td>
-                      <td className="py-2 text-right font-medium text-gray-700">{f.durata_min} min</td>
+                      <td className="py-2 text-right font-medium text-ink-700">{f.durata_min} min</td>
                     </tr>
                   ))}
                 </tbody>

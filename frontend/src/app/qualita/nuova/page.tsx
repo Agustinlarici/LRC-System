@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect } from 'react';
 import { NuovaSegnalazioneFlow } from './NuovaSegnalazioneFlow';
 import { FullscreenButton } from '../FullscreenButton';
@@ -9,13 +10,14 @@ export default function NuovaSegnalazionePage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Nuova segnalazione</h1>
-          <p className="text-sm text-gray-500 mt-1">Segnala un difetto disegnando direttamente sull'immagine del componente</p>
-        </div>
-        <FullscreenButton href="/qualita/tablet/nuova" />
-      </div>
+      <PageHeader
+        title="Nuova segnalazione"
+        description={<>Segnala un difetto disegnando direttamente sull'immagine del componente</>}
+        back={{ label: 'Qualità', href: '/qualita' }}
+        actions={<>
+          <FullscreenButton href="/qualita/tablet/nuova" />
+        </>}
+      />
 
       <NuovaSegnalazioneFlow tablet />
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import Link from 'next/link';
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
@@ -69,14 +69,14 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs max-w-52">
-      <p className="font-semibold text-gray-900 mb-1">{d.commessa_code}</p>
-      {d.model_code  && <p className="text-gray-500">Modello: {d.model_code}</p>}
-      {d.componente  && <p className="text-gray-500">Comp.: {d.componente}</p>}
-      <p className="text-gray-500 mt-1">Ingresso: {d.line_entry_ts ? fmtDatetime(d.line_entry_ts) : '–'}</p>
-      <p className="text-gray-500">Fase A: {fmtDatetime(d.ts_a)}</p>
-      <p className="text-gray-500">Fase B: {fmtDatetime(d.ts_b)}</p>
-      <p className="font-bold text-blue-600 mt-1">{d.hours_net.toFixed(1)} h lavorative</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs max-w-52">
+      <p className="font-semibold text-ink-900 mb-1">{d.commessa_code}</p>
+      {d.model_code  && <p className="text-muted">Modello: {d.model_code}</p>}
+      {d.componente  && <p className="text-muted">Comp.: {d.componente}</p>}
+      <p className="text-muted mt-1">Ingresso: {d.line_entry_ts ? fmtDatetime(d.line_entry_ts) : '–'}</p>
+      <p className="text-muted">Fase A: {fmtDatetime(d.ts_a)}</p>
+      <p className="text-muted">Fase B: {fmtDatetime(d.ts_b)}</p>
+      <p className="font-bold text-accent-ink mt-1">{d.hours_net.toFixed(1)} h lavorative</p>
     </div>
   );
 }
@@ -117,18 +117,18 @@ function MappingManager({ categories }: { categories: SpmaCategory[] }) {
   }
 
   return (
-    <div className="border border-gray-200 rounded-xl overflow-hidden">
+    <div className="border border-line rounded-ctl overflow-hidden">
       <button
         onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors text-sm font-medium text-gray-700"
+        className="w-full flex items-center justify-between px-4 py-3 bg-stone-50 hover:bg-stone-100 transition-colors text-sm font-medium text-ink-700"
       >
         <span>Equivalenze componenti (iKnow ↔ Avanzamento Prod)</span>
-        <span className="text-gray-400">{open ? '▲' : '▼'}</span>
+        <span className="text-muted">{open ? '▲' : '▼'}</span>
       </button>
 
       {open && (
         <div className="p-4 space-y-3 bg-white">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted">
             Collega il nome del componente in iKnow/WebThron alla categoria Avanzamento Prod.
             Puoi aggiungere più equivalenze per la stessa categoria.
           </p>
@@ -139,31 +139,31 @@ function MappingManager({ categories }: { categories: SpmaCategory[] }) {
               value={iknow} onChange={e => setIknow(e.target.value)}
               placeholder="Nome componente iKnow (es. PARAURTI ANT)"
               list="iknow-map-list"
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 min-w-40 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="border border-line rounded-ctl px-3 py-2 text-sm flex-1 min-w-40 focus:outline-none focus:ring-2 focus:ring-accent"
               onKeyDown={e => e.key === 'Enter' && add()}
             />
             <datalist id="iknow-map-list">
               {compAll.map(c => <option key={c} value={c} />)}
             </datalist>
             <select value={catId} onChange={e => setCatId(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
               <option value="">Categoria Avanzamento Prod</option>
               {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <button onClick={add} disabled={busy || !iknow.trim() || !catId}
-              className="bg-blue-600 text-white px-3 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+              className="bg-ink-900 text-white px-3 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
               Aggiungi
             </button>
           </div>
 
           {/* Table */}
           {maps.length === 0 ? (
-            <p className="text-xs text-gray-400 text-center py-3">Nessuna equivalenza configurata</p>
+            <p className="text-xs text-muted text-center py-3">Nessuna equivalenza configurata</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-gray-100">
+            <div className="overflow-x-auto rounded-ctl border border-line">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="bg-gray-50 text-gray-500 border-b border-gray-100">
+                  <tr className="bg-stone-50 text-muted border-b border-line">
                     <th className="py-2 px-3 text-left font-medium">Componente iKnow</th>
                     <th className="py-2 px-3 text-left font-medium">Categoria Avanzamento Prod</th>
                     <th className="py-2 px-3" />
@@ -171,11 +171,11 @@ function MappingManager({ categories }: { categories: SpmaCategory[] }) {
                 </thead>
                 <tbody>
                   {maps.map(m => (
-                    <tr key={m.id} className="border-b border-gray-50 hover:bg-gray-50">
+                    <tr key={m.id} className="border-b border-line hover:bg-stone-50">
                       <td className="py-1.5 px-3 font-mono">{m.componente_iknow}</td>
-                      <td className="py-1.5 px-3 text-gray-600">{m.category_name}</td>
+                      <td className="py-1.5 px-3 text-muted">{m.category_name}</td>
                       <td className="py-1.5 px-3 text-right">
-                        <button onClick={() => del(m.id)} className="text-red-400 hover:text-red-600 transition-colors">×</button>
+                        <button onClick={() => del(m.id)} className="text-danger hover:text-danger transition-colors">×</button>
                       </td>
                     </tr>
                   ))}
@@ -308,23 +308,23 @@ export default function LeadTimePage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <Link href="/dashboards" className="text-sm text-gray-500 hover:text-gray-700">← Dashboard</Link>
-        <h1 className="text-3xl font-bold text-gray-900 mt-2">Tempi tra Fasi</h1>
-        <p className="mt-1 text-gray-500">Ore lavorative nette tra due eventi di produzione per ogni commessa</p>
-      </div>
+      <PageHeader
+        title="Tempi tra Fasi"
+        description={<>Ore lavorative nette tra due eventi di produzione per ogni commessa</>}
+        back={{ label: 'Dashboard', href: '/dashboards' }}
+      />
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6">
+      <div className="bg-white rounded-ctl border border-line p-5 mb-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 
           {/* Categoria SPMA — required */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <label className="block text-xs font-medium text-gray-500 mb-1">
-              Componente <span className="text-red-400">*</span>
+            <label className="block text-xs font-medium text-muted mb-1">
+              Componente <span className="text-danger">*</span>
             </label>
             <select value={categoryId} onChange={e => setCategoryId(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
               <option value="">Seleziona componente</option>
               {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -332,49 +332,49 @@ export default function LeadTimePage() {
 
           {/* Fase A */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">
-              Fase A — da <span className="text-red-400">*</span>
+            <label className="block text-xs font-medium text-muted mb-1">
+              Fase A — da <span className="text-danger">*</span>
             </label>
             <select value={fase_a} onChange={e => setFaseA(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
               <option value="">Seleziona</option>
-              <option value="SPMA_PIANO">📋 Montaggio componente (Avanzamento Prod)</option>
+              <option value="SPMA_PIANO">Montaggio componente (Avanzamento Prod)</option>
               {fasi.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
           </div>
 
           {/* Fase B */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">
-              Fase B — a <span className="text-red-400">*</span>
+            <label className="block text-xs font-medium text-muted mb-1">
+              Fase B — a <span className="text-danger">*</span>
             </label>
             <select value={fase_b} onChange={e => setFaseB(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
               <option value="">Seleziona</option>
-              <option value="SPMA_PIANO">📋 Montaggio componente (Avanzamento Prod)</option>
+              <option value="SPMA_PIANO">Montaggio componente (Avanzamento Prod)</option>
               {fasi.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
           </div>
 
           {/* Date from */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Da data ingresso</label>
+            <label className="block text-xs font-medium text-muted mb-1">Da data ingresso</label>
             <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
           </div>
 
           {/* Date to */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">A data ingresso</label>
+            <label className="block text-xs font-medium text-muted mb-1">A data ingresso</label>
             <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
           </div>
 
           {/* Linea */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Linea (opz.)</label>
+            <label className="block text-xs font-medium text-muted mb-1">Linea (opz.)</label>
             <select value={lineId} onChange={e => setLineId(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
               <option value="">Tutte le linee</option>
               {lines.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
@@ -382,9 +382,9 @@ export default function LeadTimePage() {
 
           {/* Modello */}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Modello (opz.)</label>
+            <label className="block text-xs font-medium text-muted mb-1">Modello (opz.)</label>
             <select value={modelFilter} onChange={e => setModelFilter(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              className="w-full border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
               <option value="">Tutti i modelli</option>
               {allModels.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
@@ -393,20 +393,20 @@ export default function LeadTimePage() {
 
         <div className="mt-4 flex items-center justify-between">
           {!canLoad && (
-            <p className="text-xs text-gray-400">Seleziona componente e due fasi per calcolare</p>
+            <p className="text-xs text-muted">Seleziona componente e due fasi per calcolare</p>
           )}
           <div className="ml-auto">
             <button onClick={load} disabled={loading || !canLoad}
-              className="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium
-                         hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+              className="bg-ink-900 text-white px-5 py-2 rounded-ctl text-sm font-medium
+                         hover:bg-ink-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
               {loading ? 'Calcolo...' : 'Calcola'}
             </button>
           </div>
         </div>
       </div>
 
-      {error   && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
-      {warning && <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-700">⚠ {warning}</div>}
+      {error   && <div className="mb-4 p-3 bg-danger-soft border border-danger/30 rounded-ctl text-sm text-danger">{error}</div>}
+      {warning && <div className="mb-4 p-3 bg-warning-soft border border-warning/30 rounded-ctl text-sm text-warning">{warning}</div>}
 
       {/* Stats */}
       {stats && (
@@ -417,31 +417,31 @@ export default function LeadTimePage() {
             { label: 'Mediana',   val: stats.median.toFixed(1),                              unit: ' h'},
             { label: 'Min / Max', val: `${stats.min.toFixed(1)} / ${stats.max.toFixed(1)}`,  unit: ' h'},
           ].map(s => (
-            <div key={s.label} className="bg-white rounded-xl border border-gray-200 p-4 text-center">
-              <p className="text-2xl font-bold text-gray-900">{s.val}{s.unit}</p>
-              <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
+            <div key={s.label} className="bg-white rounded-ctl border border-line p-4 text-center">
+              <p className="text-2xl font-bold text-ink-900">{s.val}{s.unit}</p>
+              <p className="text-xs text-muted mt-0.5">{s.label}</p>
             </div>
           ))}
         </div>
       )}
 
       {loaded && chartData.length === 0 && !loading && (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center text-gray-400">
+        <div className="bg-white rounded-ctl border border-line p-12 text-center text-muted">
           Nessun dato per i filtri selezionati
         </div>
       )}
 
       {/* Chart */}
       {chartData.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5 mb-6">
-          <h2 className="text-sm font-medium text-gray-700 mb-3">
+        <div className="bg-white rounded-ctl border border-line p-5 mb-6">
+          <h2 className="text-sm font-medium text-ink-700 mb-3">
             Ore lavorative nette — {chartData.length} commesse
-            {stats && <span className="text-gray-400 ml-2">· media {stats.avg.toFixed(1)} h</span>}
+            {stats && <span className="text-muted ml-2">· media {stats.avg.toFixed(1)} h</span>}
           </h2>
 
           {/* Zone config panel */}
           {canLoad && (
-            <div className="mb-4 border border-gray-100 rounded-xl overflow-hidden">
+            <div className="mb-4 border border-line rounded-ctl overflow-hidden">
               <button
                 onClick={() => {
                   const opening = !zoneOpen;
@@ -454,7 +454,7 @@ export default function LeadTimePage() {
                     });
                   }
                 }}
-                className="w-full flex items-center justify-between px-4 py-2.5 bg-gray-50 hover:bg-gray-100 transition-colors text-xs font-medium text-gray-600"
+                className="w-full flex items-center justify-between px-4 py-2.5 bg-stone-50 hover:bg-stone-100 transition-colors text-xs font-medium text-muted"
               >
                 <span className="flex items-center gap-2">
                   {zone ? (<>
@@ -473,22 +473,22 @@ export default function LeadTimePage() {
                     Configura zone di colore
                   </>)}
                 </span>
-                <span className="text-gray-400">{zoneOpen ? '▲' : '▼'}</span>
+                <span className="text-muted">{zoneOpen ? '▲' : '▼'}</span>
               </button>
 
               {zoneOpen && zoneEdit && (
                 <div className="px-4 py-3 bg-white space-y-3">
                   {/* Direction toggle */}
                   <div>
-                    <p className="text-[10px] font-medium text-gray-500 mb-1.5">Direzione — cosa significa un valore alto?</p>
+                    <p className="text-[10px] font-medium text-muted mb-1.5">Direzione — cosa significa un valore alto?</p>
                     <div className="flex gap-2">
                       {(['higher_worse', 'higher_better'] as const).map(d => (
                         <button key={d}
                           onClick={() => setZoneEdit(z => z ? { ...z, direction: d } : z)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                          className={`px-3 py-1.5 rounded-ctl text-xs font-medium border transition-colors ${
                             zoneEdit.direction === d
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                              ? 'bg-ink-900 border-accent text-white'
+                              : 'border-line text-muted hover:bg-stone-50'
                           }`}
                         >
                           {d === 'higher_worse' ? '↑ Più alto = peggio (ritardo)' : '↑ Più alto = meglio (velocità)'}
@@ -507,15 +507,15 @@ export default function LeadTimePage() {
                       <input type="number" min={0} step={0.5}
                         value={zoneEdit.verde}
                         onChange={e => setZoneEdit(z => z ? { ...z, verde: e.target.value } : z)}
-                        className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                        className="w-24 border border-line rounded-ctl px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-medium text-yellow-600 mb-1">Giallo — sotto (ore)</label>
+                      <label className="block text-[10px] font-medium text-warning mb-1">Giallo — sotto (ore)</label>
                       <input type="number" min={0} step={0.5}
                         value={zoneEdit.amarillo}
                         onChange={e => setZoneEdit(z => z ? { ...z, amarillo: e.target.value } : z)}
-                        className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                        className="w-24 border border-line rounded-ctl px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-warning"
                       />
                     </div>
                     <div className="flex gap-2">
@@ -541,7 +541,7 @@ export default function LeadTimePage() {
                             setZoneSaving(false);
                           }
                         }}
-                        className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                        className="bg-ink-900 text-white px-3 py-1.5 rounded-ctl text-xs font-medium hover:bg-ink-800 disabled:opacity-50 transition-colors"
                       >
                         {zoneSaving ? 'Salvo...' : 'Salva'}
                       </button>
@@ -553,7 +553,7 @@ export default function LeadTimePage() {
                             setZoneEdit(null);
                             setZoneOpen(false);
                           }}
-                          className="text-red-400 hover:text-red-600 px-3 py-1.5 text-xs transition-colors"
+                          className="text-danger hover:text-danger px-3 py-1.5 text-xs transition-colors"
                         >
                           Rimuovi
                         </button>
@@ -569,14 +569,14 @@ export default function LeadTimePage() {
           <div className="flex gap-2">
 
             {/* Y-axis controls (left of chart) */}
-            <div className="flex flex-col items-center justify-between py-1 w-16 shrink-0 text-xs text-gray-500">
+            <div className="flex flex-col items-center justify-between py-1 w-16 shrink-0 text-xs text-muted">
               <div className="flex flex-col items-center gap-1">
-                <span className="text-gray-400 text-[10px]">máx</span>
+                <span className="text-muted text-[10px]">máx</span>
                 <input
                   type="number"
                   value={yMax}
                   onChange={e => setYMax(e.target.value)}
-                  className="w-14 border border-gray-200 rounded-lg px-1 py-1 text-xs text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-14 border border-line rounded-ctl px-1 py-1 text-xs text-right focus:outline-none focus:ring-2 focus:ring-accent"
                 />
               </div>
               <button
@@ -587,7 +587,7 @@ export default function LeadTimePage() {
                   setYMin(String(Math.floor(minVal / 10) * 10));
                   setYMax(String(Math.ceil((avgVal * 3) / 10) * 10));
                 }}
-                className="text-gray-400 hover:text-blue-600 transition-colors text-base leading-none"
+                className="text-muted hover:text-accent-ink transition-colors text-base leading-none"
                 title="Ripristina range automatico"
               >↺</button>
               <div className="flex flex-col items-center gap-1">
@@ -595,9 +595,9 @@ export default function LeadTimePage() {
                   type="number"
                   value={yMin}
                   onChange={e => setYMin(e.target.value)}
-                  className="w-14 border border-gray-200 rounded-lg px-1 py-1 text-xs text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-14 border border-line rounded-ctl px-1 py-1 text-xs text-right focus:outline-none focus:ring-2 focus:ring-accent"
                 />
-                <span className="text-gray-400 text-[10px]">mín</span>
+                <span className="text-muted text-[10px]">mín</span>
               </div>
             </div>
 
@@ -670,10 +670,10 @@ export default function LeadTimePage() {
 
       {/* Table */}
       {chartData.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+        <div className="bg-white rounded-ctl border border-line overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-gray-500">
+              <tr className="border-b border-line bg-stone-50 text-muted">
                 <th className="py-3 px-4 text-left font-medium">#</th>
                 <th className="py-3 px-4 text-left font-medium">Commessa</th>
                 <th className="py-3 px-4 text-left font-medium">Modello</th>
@@ -685,17 +685,17 @@ export default function LeadTimePage() {
             </thead>
             <tbody>
               {chartData.slice(0, displayCount).map(p => (
-                <tr key={p.commessa_code} className="border-b border-gray-100 hover:bg-gray-50">
-                  <td className="py-2.5 px-4 text-gray-400">{p.idx}</td>
+                <tr key={p.commessa_code} className="border-b border-line hover:bg-stone-50">
+                  <td className="py-2.5 px-4 text-muted">{p.idx}</td>
                   <td className="py-2.5 px-4 font-mono font-medium">{p.commessa_code}</td>
-                  <td className="py-2.5 px-4 text-gray-600">{p.model_code || '–'}</td>
-                  <td className="py-2.5 px-4 text-gray-500 whitespace-nowrap">
+                  <td className="py-2.5 px-4 text-muted">{p.model_code || '–'}</td>
+                  <td className="py-2.5 px-4 text-muted whitespace-nowrap">
                     {p.line_entry_ts ? fmtDatetime(p.line_entry_ts) : '–'}
                   </td>
-                  <td className="py-2.5 px-4 text-gray-500 whitespace-nowrap">{fmtDatetime(p.ts_a)}</td>
-                  <td className="py-2.5 px-4 text-gray-500 whitespace-nowrap">{fmtDatetime(p.ts_b)}</td>
+                  <td className="py-2.5 px-4 text-muted whitespace-nowrap">{fmtDatetime(p.ts_a)}</td>
+                  <td className="py-2.5 px-4 text-muted whitespace-nowrap">{fmtDatetime(p.ts_b)}</td>
                   <td className={`py-2.5 px-4 text-right font-semibold tabular-nums ${
-                    p.hours_net < 8 ? 'text-red-600' : 'text-gray-900'
+                    p.hours_net < 8 ? 'text-danger' : 'text-ink-900'
                   }`}>
                     {p.hours_net.toFixed(1)} h
                   </td>
@@ -705,7 +705,7 @@ export default function LeadTimePage() {
           </table>
           {/* Infinite scroll sentinel */}
           {displayCount < chartData.length && (
-            <div ref={sentinelRef} className="py-3 text-center text-xs text-gray-400">
+            <div ref={sentinelRef} className="py-3 text-center text-xs text-muted">
               Mostrando {Math.min(displayCount, chartData.length)} di {chartData.length} · Scorri per caricare altri...
             </div>
           )}

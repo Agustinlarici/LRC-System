@@ -244,27 +244,27 @@ export default function HeatmapPage() {
       {/* ── Month selector ────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 flex-wrap">
         <button onClick={prevMonth}
-          className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600 text-lg">
+          className="w-8 h-8 flex items-center justify-center rounded-ctl border border-line hover:bg-stone-50 text-muted text-lg">
           ‹
         </button>
-        <span className="text-lg font-semibold text-gray-800 min-w-[160px] text-center">
+        <span className="text-lg font-semibold text-ink-900 min-w-[160px] text-center">
           {MONTH_NAMES[month]} {year}
         </span>
         <button onClick={nextMonth} disabled={isCurrentMonth}
-          className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600 text-lg disabled:opacity-30 disabled:cursor-not-allowed">
+          className="w-8 h-8 flex items-center justify-center rounded-ctl border border-line hover:bg-stone-50 text-muted text-lg disabled:opacity-30 disabled:cursor-not-allowed">
           ›
         </button>
-        {loading && <span className="text-xs text-gray-400 ml-1">Caricamento…</span>}
+        {loading && <span className="text-xs text-muted ml-1">Caricamento…</span>}
 
         {/* ── Block-size toggle ──────────────────────────────────────────── */}
-        <div className="ml-auto flex items-center gap-1 bg-gray-100 rounded-lg p-0.5">
+        <div className="ml-auto flex items-center gap-1 bg-stone-100 rounded-ctl p-0.5">
           {([4, 8, 'day'] as const).map(size => (
             <button key={size}
               onClick={() => setBlockSize(size)}
               className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors
                 ${blockSize === size
-                  ? 'bg-white text-gray-800 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'}`}>
+                  ? 'bg-white text-ink-900 shadow-sm'
+                  : 'text-muted hover:text-ink-700'}`}>
               {size === 'day' ? 'Giorno' : `${size}h`}
             </button>
           ))}
@@ -272,18 +272,18 @@ export default function HeatmapPage() {
       </div>
 
       {error && (
-        <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-3">{error}</div>
+        <div className="text-sm text-danger bg-danger-soft border border-danger/30 rounded-ctl px-4 py-3">{error}</div>
       )}
 
       {/* ── Legend ────────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
+      <div className="flex items-center gap-3 text-xs text-muted flex-wrap">
         <span className="font-medium">OEE (D×P):</span>
         {[
           { color: 'bg-green-500',  label: '≥ 80%' },
           { color: 'bg-yellow-400', label: '60–79%' },
           { color: 'bg-orange-400', label: '40–59%' },
           { color: 'bg-red-500',    label: '< 40%' },
-          { color: 'bg-gray-100 border border-gray-200', label: 'Fuori turno' },
+          { color: 'bg-stone-100 border border-line', label: 'Fuori turno' },
         ].map(({ color, label }) => (
           <span key={label} className="flex items-center gap-1">
             <span className={`w-3 h-3 rounded-sm inline-block ${color}`} /> {label}
@@ -307,7 +307,7 @@ export default function HeatmapPage() {
                 return (
                   <div key={d}
                     className={`w-8 shrink-0 mx-px text-center text-xs font-medium
-                      ${isToday ? 'text-blue-600 font-bold' : 'text-gray-600'}`}>
+                      ${isToday ? 'text-accent-ink font-bold' : 'text-muted'}`}>
                     {d}
                   </div>
                 );
@@ -324,7 +324,7 @@ export default function HeatmapPage() {
                 return (
                   <div key={d}
                     className={`w-8 shrink-0 mx-px text-center text-[11px] font-medium
-                      ${isWeekend ? 'text-red-500' : 'text-gray-500'}`}>
+                      ${isWeekend ? 'text-danger' : 'text-muted'}`}>
                     {DOW_LABELS[dow]}
                   </div>
                 );
@@ -341,7 +341,7 @@ export default function HeatmapPage() {
 
                   {/* Line header */}
                   <div className="flex items-center mb-0.5">
-                    <div className="w-[120px] shrink-0 text-xs font-bold text-gray-700 truncate pr-1"
+                    <div className="w-[120px] shrink-0 text-xs font-bold text-ink-700 truncate pr-1"
                       title={linea.nome}>
                       {linea.nome}
                     </div>
@@ -357,7 +357,7 @@ export default function HeatmapPage() {
                         : null;
                       return (
                         <div key={d}
-                          className="w-8 shrink-0 mx-px text-center text-[10px] font-semibold text-gray-600">
+                          className="w-8 shrink-0 mx-px text-center text-[10px] font-semibold text-muted">
                           {avg !== null ? Math.round(avg) : ''}
                         </div>
                       );
@@ -377,7 +377,7 @@ export default function HeatmapPage() {
                     return (
                       <div key={ora} className="flex items-center mb-px">
                         <div className="w-[120px] shrink-0" />
-                        <div className="w-9 shrink-0 text-[11px] font-medium text-gray-600 text-right pr-1.5 select-none">
+                        <div className="w-9 shrink-0 text-[11px] font-medium text-muted text-right pr-1.5 select-none">
                           {blockSize === 'day' ? 'giorno' : `${pad(ora)}-${pad(blockEnd)}`}
                         </div>
                         {data.days.map(d => {
@@ -405,8 +405,8 @@ export default function HeatmapPage() {
                             <div key={d}
                               className={`w-8 shrink-0 mx-px rounded-sm flex items-center justify-center
                                 transition-all select-none ${cellHeight}
-                                ${cell ? oeeColor(cell.oee) : 'bg-gray-100'}
-                                ${selected ? 'ring-2 ring-blue-500 ring-offset-1 z-10' : ''}
+                                ${cell ? oeeColor(cell.oee) : 'bg-stone-100'}
+                                ${selected ? 'ring-2 ring-accent ring-offset-1 z-10' : ''}
                                 ${cell ? 'cursor-pointer hover:opacity-75' : ''}`}
                               onClick={() => cell && openDetail(linea.id, ds)}
                               onMouseEnter={e => {
@@ -442,28 +442,28 @@ export default function HeatmapPage() {
       {data && !loading && (bestDay || worstDay || mostStopsLine) && (
         <div className="grid grid-cols-3 gap-4 pt-2">
           {bestDay && (
-            <div className="card border border-green-200 bg-green-50">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Miglior giorno</p>
-              <p className="text-2xl font-bold text-green-700">
+            <div className="card border border-success/30 bg-success-soft">
+              <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Miglior giorno</p>
+              <p className="text-2xl font-bold text-success">
                 {bestDay.day} {MONTH_NAMES[month].slice(0, 3)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">OEE medio {bestDay.avg.toFixed(1)}%</p>
+              <p className="text-xs text-muted mt-1">OEE medio {bestDay.avg.toFixed(1)}%</p>
             </div>
           )}
           {worstDay && (
-            <div className="card border border-red-200 bg-red-50">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Giorno critico</p>
-              <p className="text-2xl font-bold text-red-700">
+            <div className="card border border-danger/30 bg-danger-soft">
+              <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Giorno critico</p>
+              <p className="text-2xl font-bold text-danger">
                 {worstDay.day} {MONTH_NAMES[month].slice(0, 3)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">OEE medio {worstDay.avg.toFixed(1)}%</p>
+              <p className="text-xs text-muted mt-1">OEE medio {worstDay.avg.toFixed(1)}%</p>
             </div>
           )}
           {mostStopsLine && (
-            <div className="card border border-orange-200 bg-orange-50">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Più fermate</p>
-              <p className="text-xl font-bold text-orange-700 truncate">{mostStopsLine.nome}</p>
-              <p className="text-xs text-gray-500 mt-1">{mostStopsLine.stops} fermate nel mese</p>
+            <div className="card border border-warning/30 bg-warning-soft">
+              <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Più fermate</p>
+              <p className="text-xl font-bold text-warning truncate">{mostStopsLine.nome}</p>
+              <p className="text-xs text-muted mt-1">{mostStopsLine.stops} fermate nel mese</p>
             </div>
           )}
         </div>
@@ -472,40 +472,40 @@ export default function HeatmapPage() {
       {/* ── Tooltip ───────────────────────────────────────────────────────── */}
       {tooltip && (
         <div
-          className="fixed z-50 bg-gray-900 text-white text-xs rounded-lg px-3 py-2 shadow-xl pointer-events-none"
+          className="fixed z-50 bg-ink-900 text-white text-xs rounded-ctl px-3 py-2 shadow-xl pointer-events-none"
           style={{ left: tooltip.x, top: tooltip.y }}>
           <p className="font-semibold mb-1">
             {tooltip.lineName} — {fmtDate(tooltip.cell.data)}{blockSize !== 'day' ? ` ${pad(tooltip.cell.ora)}h-${pad(tooltip.cell.ora + (blockSize as number))}h` : ''}
           </p>
           <p className="text-sm font-bold">{tooltip.cell.oee.toFixed(1)}% OEE</p>
-          <div className="mt-1 space-y-0.5 text-gray-300">
+          <div className="mt-1 space-y-0.5 text-stone-300">
             <p>Disponibilità {tooltip.cell.disponibilita.toFixed(1)}%</p>
             <p>Performance {tooltip.cell.performance.toFixed(1)}%</p>
             <p>Produzione {tooltip.cell.pezzi_reali} / {tooltip.cell.pezzi_attesi} pz</p>
             <p>Fermo {tooltip.cell.minuti_fermo} min ({tooltip.cell.fermi_count} fermate)</p>
           </div>
-          <p className="mt-1.5 text-gray-500 text-[10px]">Clicca per dettagli giornata</p>
+          <p className="mt-1.5 text-muted text-[10px]">Clicca per dettagli giornata</p>
         </div>
       )}
 
       {/* ── Detail panel ──────────────────────────────────────────────────── */}
       {selectedCell && (
-        <div className="fixed inset-y-0 right-0 w-80 bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+        <div className="fixed inset-y-0 right-0 w-80 bg-white border-l border-line shadow-xl z-40 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-line">
             <div>
-              <p className="font-semibold text-gray-800 text-sm">
+              <p className="font-semibold text-ink-900 text-sm">
                 {detail?.nome ?? data?.linee.find(l => l.id === selectedCell.lineaId)?.nome}
               </p>
-              <p className="text-xs text-gray-400">{fmtDate(selectedCell.date)}</p>
+              <p className="text-xs text-muted">{fmtDate(selectedCell.date)}</p>
             </div>
             <button onClick={() => { setSelectedCell(null); setDetail(null); }}
-              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-400">
+              className="w-7 h-7 flex items-center justify-center rounded-ctl hover:bg-stone-100 text-muted">
               ✕
             </button>
           </div>
 
           {detailLoading && (
-            <div className="flex-1 flex items-center justify-center text-sm text-gray-400">
+            <div className="flex-1 flex items-center justify-center text-sm text-muted">
               Caricamento…
             </div>
           )}
@@ -513,7 +513,7 @@ export default function HeatmapPage() {
           {!detailLoading && detail && (
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
 
-              <div className={`rounded-xl px-4 py-3 ${oeeColor(detail.oee)}`}>
+              <div className={`rounded-ctl px-4 py-3 ${oeeColor(detail.oee)}`}>
                 <p className="text-white text-xs font-semibold uppercase tracking-wide">OEE giornaliero</p>
                 <p className="text-white text-3xl font-bold">{detail.oee.toFixed(1)}%</p>
               </div>
@@ -524,44 +524,44 @@ export default function HeatmapPage() {
                   { label: 'Perf.', value: `${detail.performance.toFixed(1)}%` },
                   { label: 'Qual.', value: `${detail.qualita.toFixed(1)}%` },
                 ].map(({ label, value }) => (
-                  <div key={label} className="bg-gray-50 rounded-lg py-2">
-                    <p className="text-[10px] text-gray-400 uppercase font-semibold">{label}</p>
-                    <p className="text-sm font-bold text-gray-700">{value}</p>
+                  <div key={label} className="bg-stone-50 rounded-ctl py-2">
+                    <p className="text-[10px] text-muted uppercase font-semibold">{label}</p>
+                    <p className="text-sm font-bold text-ink-700">{value}</p>
                   </div>
                 ))}
               </div>
 
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Produzione</span>
+                  <span className="text-muted">Produzione</span>
                   <span className="font-medium">{detail.pezzi_reali} / {detail.pezzi_pianificati} pz</span>
                 </div>
                 {detail.pezzi_deliberati > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Delibera</span>
+                    <span className="text-muted">Delibera</span>
                     <span className="font-medium">{detail.pezzi_conformi} OK / {detail.pezzi_deliberati}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Turno</span>
+                  <span className="text-muted">Turno</span>
                   <span className="font-medium">{detail.minuti_turno} min</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Tempo perso</span>
-                  <span className="font-medium text-red-600">{detail.minuti_fermo} min</span>
+                  <span className="text-muted">Tempo perso</span>
+                  <span className="font-medium text-danger">{detail.minuti_fermo} min</span>
                 </div>
               </div>
 
               {detail.fermate.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                  <p className="text-xs font-semibold text-muted uppercase tracking-wide mb-2">
                     Fermate ({detail.fermate.length})
                   </p>
                   <div className="space-y-1.5">
                     {detail.fermate.map((f, i) => (
-                      <div key={i} className="bg-red-50 border border-red-100 rounded-lg px-3 py-2 text-xs">
-                        <span className="font-medium text-red-700">{f.durata_min} min</span>
-                        <span className="text-gray-500 ml-2">{fmtTime(f.inizio)} → {fmtTime(f.fine)}</span>
+                      <div key={i} className="bg-danger-soft border border-danger/30 rounded-ctl px-3 py-2 text-xs">
+                        <span className="font-medium text-danger">{f.durata_min} min</span>
+                        <span className="text-muted ml-2">{fmtTime(f.inizio)} → {fmtTime(f.fine)}</span>
                       </div>
                     ))}
                   </div>
@@ -569,7 +569,7 @@ export default function HeatmapPage() {
               )}
 
               {detail.fermate.length === 0 && detail.has_data && (
-                <p className="text-sm text-gray-400 text-center py-2">Nessuna fermata registrata</p>
+                <p className="text-sm text-muted text-center py-2">Nessuna fermata registrata</p>
               )}
             </div>
           )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
@@ -24,6 +25,7 @@ function corpoDa(b: Bozza, attiva: boolean): { body: Omit<RegolaForn, 'id'> } | 
 }
 
 export function TabRegoleFornitore({ manage }: { manage: boolean }) {
+  const { confirm, dialog } = useConfirmDialog();
   const toast = useToast();
   const [regole, setRegole] = useState<RegolaForn[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,7 @@ export function TabRegoleFornitore({ manage }: { manage: boolean }) {
   const set = (p: Partial<Bozza>) => setNuova(b => ({ ...b, ...p }));
   const setE = (p: Partial<Bozza>) => setEdit(e => (e ? { ...e, b: { ...e.b, ...p } } : e));
 
-  return (
+  return (<>
     <div className="space-y-4">
       {manage && (
         <div className="space-y-3 rounded-card border border-line bg-white p-4">
@@ -128,7 +130,7 @@ export function TabRegoleFornitore({ manage }: { manage: boolean }) {
                     {manage && (
                       <>
                         <button onClick={() => setEdit({ id: r.id, b: { marca: r.marca, articolo: r.article_code, fornitore: r.fornitore, prezzo: String(r.prezzo), nome: r.nome } })} className="mr-3 text-xs text-accent-ink">Modifica</button>
-                        <button onClick={() => { if (confirm('Eliminare questa regola?')) void esegui(() => api.delete(`/api/fatturazione/regole-fornitore/${r.id}`)); }} className="text-xs text-danger">Elimina</button>
+                        <button onClick={async () => { if (await confirm({ title: 'Eliminare questa regola?', danger: true, confirmLabel: 'Elimina' })) void esegui(() => api.delete(`/api/fatturazione/regole-fornitore/${r.id}`)); }} className="text-xs text-danger">Elimina</button>
                       </>
                     )}
                   </td>
@@ -139,5 +141,6 @@ export function TabRegoleFornitore({ manage }: { manage: boolean }) {
         </table>
       </div>
     </div>
-  );
+    {dialog}
+  </>);
 }

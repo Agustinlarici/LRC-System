@@ -1,7 +1,8 @@
 'use client';
 
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { PageHeader } from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import { api } from '@/lib/api';
 import type { SpmaLine, SpmaCalendarEntry } from '@/types';
 
@@ -21,6 +22,7 @@ function formatTime(t: string) {
 }
 
 export default function SpmaCalendarioPage() {
+  const { confirm, dialog } = useConfirmDialog();
   const [lines,      setLines]      = useState<SpmaLine[]>([]);
   const [lineId,     setLineId]     = useState('');
   const [weekOffset, setWeekOffset] = useState(0);
@@ -75,7 +77,7 @@ export default function SpmaCalendarioPage() {
   }
 
   async function del(id: number) {
-    if (!confirm('Eliminare questa voce?')) return;
+    if (!await confirm({ title: 'Eliminare questa voce?', danger: true, confirmLabel: 'Elimina' })) return;
     await api.delete(`/api/spma/calendar/${id}`);
     setEntries(prev => prev.filter(e => e.id !== id));
   }
@@ -117,40 +119,40 @@ export default function SpmaCalendarioPage() {
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
   }
 
-  return (
+  return (<>
     <div>
-      <div className="mb-6">
-        <Link href="/spma/impostazioni" className="text-sm text-gray-500 hover:text-gray-700">← Impostazioni</Link>
-        <h1 className="text-3xl font-bold text-gray-900 mt-2">Calendario Avanzamento Prod</h1>
-        <p className="mt-1 text-gray-500">Orari di lavoro giornalieri per linea. Le voci generate automaticamente dall'import non vengono sovrascritte.</p>
-      </div>
+      <PageHeader
+        title="Calendario Avanzamento Prod"
+        description={<>Orari di lavoro giornalieri per linea. Le voci generate automaticamente dall&apos;import non vengono sovrascritte.</>}
+        back={{ label: 'Impostazioni', href: '/spma/impostazioni' }}
+      />
 
       {/* Controls */}
       <div className="flex gap-3 mb-5 flex-wrap items-center">
         <select value={lineId} onChange={e => setLineId(e.target.value)}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
           <option value="">Seleziona linea</option>
           {lines.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
         <div className="flex items-center gap-1">
           <button onClick={() => setWeekOffset(w => w - 1)}
-            className="border border-gray-200 rounded px-2 py-1 text-sm hover:bg-gray-50">‹</button>
-          <span className="text-sm text-gray-600 px-2">
+            className="border border-line rounded px-2 py-1 text-sm hover:bg-stone-50">‹</button>
+          <span className="text-sm text-muted px-2">
             {from} — {to}
           </span>
           <button onClick={() => setWeekOffset(w => w + 1)}
-            className="border border-gray-200 rounded px-2 py-1 text-sm hover:bg-gray-50">›</button>
+            className="border border-line rounded px-2 py-1 text-sm hover:bg-stone-50">›</button>
           <button onClick={() => setWeekOffset(0)}
-            className="border border-gray-200 rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-50 ml-1">Oggi</button>
+            className="border border-line rounded px-2 py-1 text-xs text-muted hover:bg-stone-50 ml-1">Oggi</button>
         </div>
       </div>
 
       {/* Week grid */}
       {lineId && (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto mb-6">
+        <div className="bg-white rounded-ctl border border-line overflow-x-auto mb-6">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-gray-500">
+              <tr className="border-b border-line bg-stone-50 text-muted">
                 <th className="py-2.5 px-4 text-left font-medium">Data</th>
                 <th className="py-2.5 px-4 text-left font-medium">Inizio</th>
                 <th className="py-2.5 px-4 text-left font-medium">Fine</th>
@@ -160,7 +162,7 @@ export default function SpmaCalendarioPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={5} className="py-8 text-center text-gray-400">Caricamento...</td></tr>
+                <tr><td colSpan={5} className="py-8 text-center text-muted">Caricamento...</td></tr>
               ) : weekDates.map(date => {
                 const entry  = entryByDate.get(date);
                 const isEdit = editId === entry?.id;
@@ -168,9 +170,9 @@ export default function SpmaCalendarioPage() {
                 const isWknd = dn === 'Sab' || dn === 'Dom';
 
                 return (
-                  <tr key={date} className={`border-b border-gray-100 ${isWknd ? 'bg-gray-50' : 'hover:bg-gray-50'}`}>
+                  <tr key={date} className={`border-b border-line ${isWknd ? 'bg-stone-50' : 'hover:bg-stone-50'}`}>
                     <td className="py-2 px-4 font-medium">
-                      <span className={`${isWknd ? 'text-gray-400' : 'text-gray-700'}`}>
+                      <span className={`${isWknd ? 'text-muted' : 'text-ink-700'}`}>
                         {dn} {fmtDate(date)}
                       </span>
                     </td>
@@ -179,40 +181,40 @@ export default function SpmaCalendarioPage() {
                         <>
                           <td className="py-1.5 px-4">
                             <input type="time" value={editStart} onChange={e => setEditStart(e.target.value)}
-                              className="border border-gray-200 rounded px-2 py-1 text-sm" />
+                              className="border border-line rounded px-2 py-1 text-sm" />
                           </td>
                           <td className="py-1.5 px-4">
                             <input type="time" value={editEnd} onChange={e => setEditEnd(e.target.value)}
-                              className="border border-gray-200 rounded px-2 py-1 text-sm" />
+                              className="border border-line rounded px-2 py-1 text-sm" />
                           </td>
                           <td className="py-1.5 px-4" />
                           <td className="py-1.5 px-4 text-right">
                             <button onClick={() => saveEdit(entry.id)} disabled={busy}
-                              className="text-xs bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700 disabled:opacity-50 mr-1">
+                              className="text-xs bg-ink-900 text-white px-2 py-1 rounded hover:bg-ink-800 disabled:opacity-50 mr-1">
                               Salva
                             </button>
                             <button onClick={() => setEditId(null)}
-                              className="text-xs text-gray-500 hover:text-gray-700">
+                              className="text-xs text-muted hover:text-ink-700">
                               Annulla
                             </button>
                           </td>
                         </>
                       ) : (
                         <>
-                          <td className="py-2 px-4 text-gray-700">{formatTime(entry.start_time)}</td>
-                          <td className="py-2 px-4 text-gray-700">{formatTime(entry.end_time)}</td>
+                          <td className="py-2 px-4 text-ink-700">{formatTime(entry.start_time)}</td>
+                          <td className="py-2 px-4 text-ink-700">{formatTime(entry.end_time)}</td>
                           <td className="py-2 px-4">
-                            <span className={`text-xs px-1.5 py-0.5 rounded ${entry.auto_generated ? 'bg-gray-100 text-gray-500' : 'bg-blue-100 text-blue-600'}`}>
+                            <span className={`text-xs px-1.5 py-0.5 rounded ${entry.auto_generated ? 'bg-stone-100 text-muted' : 'bg-accent-soft text-accent-ink'}`}>
                               {entry.auto_generated ? 'Auto' : 'Manuale'}
                             </span>
                           </td>
                           <td className="py-2 px-4 text-right flex gap-2 justify-end">
                             <button onClick={() => startEdit(entry)}
-                              className="text-xs text-blue-600 hover:text-blue-800 transition-colors">
+                              className="text-xs text-accent-ink hover:text-accent-ink transition-colors">
                               Modifica
                             </button>
                             <button onClick={() => del(entry.id)}
-                              className="text-xs text-red-500 hover:text-red-700 transition-colors">
+                              className="text-xs text-danger hover:text-danger transition-colors">
                               Elimina
                             </button>
                           </td>
@@ -220,9 +222,9 @@ export default function SpmaCalendarioPage() {
                       )
                     ) : (
                       <>
-                        <td className="py-2 px-4 text-gray-300">–</td>
-                        <td className="py-2 px-4 text-gray-300">–</td>
-                        <td className="py-2 px-4 text-gray-300 text-xs">Non lavorativo</td>
+                        <td className="py-2 px-4 text-stone-300">–</td>
+                        <td className="py-2 px-4 text-stone-300">–</td>
+                        <td className="py-2 px-4 text-stone-300 text-xs">Non lavorativo</td>
                         <td className="py-2 px-4" />
                       </>
                     )}
@@ -236,32 +238,33 @@ export default function SpmaCalendarioPage() {
 
       {/* Add manual entry */}
       {lineId && (
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <h2 className="text-sm font-semibold text-gray-700 mb-3">Aggiungi giorno manualmente</h2>
+        <div className="bg-white rounded-ctl border border-line p-4">
+          <h2 className="text-sm font-semibold text-ink-700 mb-3">Aggiungi giorno manualmente</h2>
           <div className="flex gap-2 flex-wrap items-end">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">Data</label>
+              <label className="text-xs text-muted">Data</label>
               <input type="date" value={addDate} onChange={e => setAddDate(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">Inizio</label>
+              <label className="text-xs text-muted">Inizio</label>
               <input type="time" value={addStart} onChange={e => setAddStart(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">Fine</label>
+              <label className="text-xs text-muted">Fine</label>
               <input type="time" value={addEnd} onChange={e => setAddEnd(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
             <button onClick={addEntry} disabled={busy || !addDate || !addStart || !addEnd}
-              className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+              className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
               Aggiungi
             </button>
           </div>
-          <p className="text-xs text-gray-400 mt-2">Se il giorno esiste già, verrà sovrascritto e marcato come manuale.</p>
+          <p className="text-xs text-muted mt-2">Se il giorno esiste già, verrà sovrascritto e marcato come manuale.</p>
         </div>
       )}
     </div>
-  );
+    {dialog}
+  </>);
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LabelList,
@@ -86,8 +87,8 @@ function SingleBarTooltip({ active, payload, label }: {
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs">
-      <p className="font-medium text-gray-700">{label}: <span className="text-blue-600">{payload[0].value.toLocaleString('it-IT')}</span> pz</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs">
+      <p className="font-medium text-ink-700">{label}: <span className="text-accent-ink">{payload[0].value.toLocaleString('it-IT')}</span> pz</p>
     </div>
   );
 }
@@ -98,8 +99,8 @@ function StackedTooltip({ active, payload, label }: {
   if (!active || !payload?.length) return null;
   const total = payload.reduce((s, p) => s + (p.value ?? 0), 0);
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs space-y-1">
-      <p className="font-medium text-gray-700 mb-1">{label} — {total.toLocaleString('it-IT')} pz</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs space-y-1">
+      <p className="font-medium text-ink-700 mb-1">{label} — {total.toLocaleString('it-IT')} pz</p>
       {payload.filter(p => p.value > 0).map((p, i) => (
         <p key={i} style={{ color: p.color }} className="font-medium">
           {p.name}: {p.value.toLocaleString('it-IT')}
@@ -117,11 +118,11 @@ function RankedBars({ rows, labelKey }: { rows: Array<Record<string, unknown>>; 
     <div className="space-y-2.5">
       {rows.map((r, i) => (
         <div key={i} className="flex items-center gap-2">
-          <span className="text-sm text-gray-700 truncate w-32 shrink-0">{String(r[labelKey])}</span>
-          <div className="flex-1 bg-gray-100 rounded-full h-2 min-w-0">
-            <div className="h-2 rounded-full bg-blue-400" style={{ width: `${pct(r.quantita as number, max)}%` }} />
+          <span className="text-sm text-ink-700 truncate w-32 shrink-0">{String(r[labelKey])}</span>
+          <div className="flex-1 bg-stone-100 rounded-full h-2 min-w-0">
+            <div className="h-2 rounded-full bg-ink-900" style={{ width: `${pct(r.quantita as number, max)}%` }} />
           </div>
-          <span className="text-xs text-gray-500 shrink-0 w-14 text-right">{(r.quantita as number).toLocaleString('it-IT')}</span>
+          <span className="text-xs text-muted shrink-0 w-14 text-right">{(r.quantita as number).toLocaleString('it-IT')}</span>
         </div>
       ))}
     </div>
@@ -266,28 +267,28 @@ export default function QuantitaPage() {
     <div className="space-y-4">
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-lg font-medium text-gray-900">Pezzi Prodotti</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Pezzi contati in una fase — oggi e storico, filtrabile per modello/componente/esito</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500">Giorni:</span>
-          {DAY_OPTIONS.map(n => (
-            <button
-              key={n}
-              onClick={() => setDaysParam(n)}
-              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
-                daysParam === n ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >{n}g</button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        title="Pezzi Prodotti"
+        description={<>Pezzi contati in una fase — oggi e storico, filtrabile per modello/componente/esito</>}
+        actions={<>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">Giorni:</span>
+            {DAY_OPTIONS.map(n => (
+              <button
+                key={n}
+                onClick={() => setDaysParam(n)}
+                className={`px-2.5 py-1 text-xs rounded-ctl font-medium transition-colors ${
+                  daysParam === n ? 'bg-ink-900 text-white' : 'bg-stone-100 text-muted hover:bg-stone-200'
+                }`}
+              >{n}g</button>
+            ))}
+          </div>
+        </>}
+      />
 
       {/* ── Filters ────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-gray-500">Filtri:</span>
+        <span className="text-xs text-muted">Filtri:</span>
         <SingleSelectFilter
           label="Fase"
           options={filterOptions?.fasi.map(f => f.fase) ?? []}
@@ -302,40 +303,40 @@ export default function QuantitaPage() {
         {(selModelli.size > 0 || selComponenti.size > 0 || selEsiti.size > 0) && (
           <button
             onClick={() => { setSelModelli(new Set()); setSelComponenti(new Set()); setSelEsiti(new Set()); }}
-            className="text-xs text-gray-400 hover:text-gray-600 underline"
+            className="text-xs text-muted hover:text-muted underline"
           >
             Rimuovi filtri
           </button>
         )}
-        {loading && <span className="text-xs text-gray-400">Aggiornamento…</span>}
+        {loading && <span className="text-xs text-muted">Aggiornamento…</span>}
       </div>
 
-      {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-10 text-center">{error}</div>}
+      {error && <div className="text-sm text-danger bg-danger-soft border border-danger/30 rounded-ctl px-4 py-10 text-center">{error}</div>}
 
       {!error && summary && (
         <>
           {/* ── Today ──────────────────────────────────────────────────── */}
           <div className="card p-0 overflow-hidden">
-            <div className={`grid divide-y divide-gray-100 lg:divide-y-0 lg:divide-x ${currentFaseIsDelibera ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 lg:grid-cols-2'}`}>
+            <div className={`grid divide-y divide-line lg:divide-y-0 lg:divide-x ${currentFaseIsDelibera ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 lg:grid-cols-2'}`}>
               <div className="p-5">
-                <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Totale oggi</p>
-                <p className="text-5xl font-semibold text-gray-900 leading-none mt-2">{todayTotal.toLocaleString('it-IT')}</p>
-                <p className="text-xs text-gray-400 mt-2">pezzi in {selFase}</p>
+                <p className="text-sm font-medium text-muted uppercase tracking-wide">Totale oggi</p>
+                <p className="text-5xl font-semibold text-ink-900 leading-none mt-2">{todayTotal.toLocaleString('it-IT')}</p>
+                <p className="text-xs text-muted mt-2">pezzi in {selFase}</p>
               </div>
               {currentFaseIsDelibera && todayByEsito.map(([esito, qty]) => (
                 <div key={esito} className="p-5">
-                  <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">{esito}</p>
+                  <p className="text-sm font-medium text-muted uppercase tracking-wide">{esito}</p>
                   <p className="text-5xl font-semibold leading-none mt-2" style={{ color: esitoColor(esito) }}>
                     {qty.toLocaleString('it-IT')}
                   </p>
-                  <p className="text-xs text-gray-400 mt-2">{pct(qty, todayTotal)}% di oggi</p>
+                  <p className="text-xs text-muted mt-2">{pct(qty, todayTotal)}% di oggi</p>
                 </div>
               ))}
               {!currentFaseIsDelibera && (
                 <div className="p-5">
-                  <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Periodo ({daysParam}g)</p>
-                  <p className="text-5xl font-semibold text-gray-900 leading-none mt-2">{periodTotal.toLocaleString('it-IT')}</p>
-                  <p className="text-xs text-gray-400 mt-2">pezzi totali nel periodo selezionato</p>
+                  <p className="text-sm font-medium text-muted uppercase tracking-wide">Periodo ({daysParam}g)</p>
+                  <p className="text-5xl font-semibold text-ink-900 leading-none mt-2">{periodTotal.toLocaleString('it-IT')}</p>
+                  <p className="text-xs text-muted mt-2">pezzi totali nel periodo selezionato</p>
                 </div>
               )}
             </div>
@@ -343,8 +344,8 @@ export default function QuantitaPage() {
 
           {/* ── Today by hour ──────────────────────────────────────────── */}
           <div className="card">
-            <p className="text-base font-medium text-gray-700 mb-1">Andamento di oggi, per ora</p>
-            <p className="text-xs text-gray-400 mb-2">Pezzi contati in &quot;{selFase}&quot; per fascia oraria.</p>
+            <p className="text-base font-medium text-ink-700 mb-1">Andamento di oggi, per ora</p>
+            <p className="text-xs text-muted mb-2">Pezzi contati in &quot;{selFase}&quot; per fascia oraria.</p>
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={hourlyChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -360,8 +361,8 @@ export default function QuantitaPage() {
 
           {/* ── Today by modello / componente ───────────────────────────── */}
           <div className="card">
-            <p className="text-base font-medium text-gray-700 mb-1">Produzione di oggi, per modello e componente</p>
-            <p className="text-xs text-gray-400 mb-3">Pezzi contati oggi in &quot;{selFase}&quot; fino ad ora, per ogni componente di ogni modello.</p>
+            <p className="text-base font-medium text-ink-700 mb-1">Produzione di oggi, per modello e componente</p>
+            <p className="text-xs text-muted mb-3">Pezzi contati oggi in &quot;{selFase}&quot; fino ad ora, per ogni componente di ogni modello.</p>
             {todayByModello.length > 0 ? (
               <div className="flex gap-6 overflow-x-auto pb-2">
                 {todayByModello.map(({ modello, componenti, totale }) => {
@@ -370,8 +371,8 @@ export default function QuantitaPage() {
                   return (
                     <div key={modello} className="flex-1 min-w-[260px]">
                       <div className="flex items-baseline justify-between mb-1">
-                        <span className="text-sm font-medium text-gray-700">{modello}</span>
-                        <span className="text-xs text-gray-400">{totale.toLocaleString('it-IT')} pz</span>
+                        <span className="text-sm font-medium text-ink-700">{modello}</span>
+                        <span className="text-xs text-muted">{totale.toLocaleString('it-IT')} pz</span>
                       </div>
                       <ResponsiveContainer width="100%" height={220 + axisHeight}>
                         <BarChart data={componenti} margin={{ top: 20, right: 16, bottom: 8, left: -16 }}>
@@ -394,17 +395,17 @@ export default function QuantitaPage() {
                 })}
               </div>
             ) : (
-              <p className="text-sm text-gray-400 text-center py-8">Nessun pezzo contato oggi</p>
+              <p className="text-sm text-muted text-center py-8">Nessun pezzo contato oggi</p>
             )}
           </div>
 
           {/* ── Historical daily ───────────────────────────────────────── */}
           <div className="card">
             <div className="flex items-baseline justify-between mb-1">
-              <p className="text-base font-medium text-gray-700">Storico giornaliero</p>
-              <p className="text-sm text-gray-500">{periodTotal.toLocaleString('it-IT')} pz totali nel periodo</p>
+              <p className="text-base font-medium text-ink-700">Storico giornaliero</p>
+              <p className="text-sm text-muted">{periodTotal.toLocaleString('it-IT')} pz totali nel periodo</p>
             </div>
-            <p className="text-xs text-gray-400 mb-2">Pezzi contati in &quot;{selFase}&quot; per giorno, ultimi {daysParam} giorni.</p>
+            <p className="text-xs text-muted mb-2">Pezzi contati in &quot;{selFase}&quot; per giorno, ultimi {daysParam} giorni.</p>
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={dailyChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -421,18 +422,18 @@ export default function QuantitaPage() {
           {/* ── Breakdown by modello / componente ──────────────────────── */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="card">
-              <p className="text-base font-medium text-gray-700 mb-1">Per modello</p>
-              <p className="text-xs text-gray-400 mb-3">Pezzi totali nel periodo, per modello.</p>
+              <p className="text-base font-medium text-ink-700 mb-1">Per modello</p>
+              <p className="text-xs text-muted mb-3">Pezzi totali nel periodo, per modello.</p>
               {summary.by_modello.length > 0
                 ? <RankedBars rows={summary.by_modello as unknown as Array<Record<string, unknown>>} labelKey="modello" />
-                : <p className="text-sm text-gray-400 text-center py-8">Nessun dato</p>}
+                : <p className="text-sm text-muted text-center py-8">Nessun dato</p>}
             </div>
             <div className="card">
-              <p className="text-base font-medium text-gray-700 mb-1">Per componente</p>
-              <p className="text-xs text-gray-400 mb-3">Pezzi totali nel periodo, per componente.</p>
+              <p className="text-base font-medium text-ink-700 mb-1">Per componente</p>
+              <p className="text-xs text-muted mb-3">Pezzi totali nel periodo, per componente.</p>
               {summary.by_componente.length > 0
                 ? <RankedBars rows={summary.by_componente as unknown as Array<Record<string, unknown>>} labelKey="componente" />
-                : <p className="text-sm text-gray-400 text-center py-8">Nessun dato</p>}
+                : <p className="text-sm text-muted text-center py-8">Nessun dato</p>}
             </div>
           </div>
         </>
