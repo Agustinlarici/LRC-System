@@ -15,7 +15,7 @@ function raggruppa(valori: Valore[]): Testi {
   return out;
 }
 
-export function Valori({ puoModificare }: { puoModificare: boolean }) {
+export function Valori({ puoModificare, onSalvati }: { puoModificare: boolean; onSalvati?: () => void }) {
   const [testi, setTesti] = useState<Testi | null>(null);
   const [aperti, setAperti] = useState<Set<string>>(new Set());
   const [nuovo, setNuovo] = useState('');
@@ -47,7 +47,7 @@ export function Valori({ puoModificare }: { puoModificare: boolean }) {
         valori.push({ gruppo: g, alias: m[1]!, valore: m[2] ?? m[1]! });
       }
     }
-    try { await regoleApi.salvaValori(valori); setTesti(raggruppa(valori)); setMsg(`${valori.length} righe salvate.`); } catch (e) { setErrore((e as Error).message); }
+    try { await regoleApi.salvaValori(valori); setTesti(raggruppa(valori)); setMsg(`${valori.length} righe salvate.`); onSalvati?.(); } catch (e) { setErrore((e as Error).message); }
   }
 
   return (

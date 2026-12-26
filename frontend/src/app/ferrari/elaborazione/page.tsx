@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
@@ -100,6 +101,7 @@ function Dettaglio({ d }: { d: DettaglioJob | null }) {
 }
 
 export default function ElaborazionePage() {
+  const perc = usePercorso();
   const { canManage } = useAuth();
   const puoGestire = canManage('ferrari_schede');
   const [schede, setSchede] = useState<SchedaIa[] | null>(null);
@@ -143,7 +145,7 @@ export default function ElaborazionePage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Programma produzione (schede)', href: '/ferrari' }}
+        back={{ label: perc.casa, href: perc.a('/ferrari') }}
         title="Elaborazione"
         badge={<StatoIaBadge s={stato} />}
         description="Cosa sta facendo il programma con ogni scheda, tappa per tappa."
@@ -151,7 +153,7 @@ export default function ElaborazionePage() {
           <>
             <Button onClick={carica} aria-label="Aggiorna"><IconaAggiorna /> Aggiorna</Button>
             {puoGestire && attiva && <Button disabled={occupato} onClick={() => azione(async () => { const r = await iaApi.accodaMancanti(); setErrore(r.accodate ? null : 'Tutte le schede hanno gia\' un\'analisi'); })}>Analizza le schede mancanti</Button>}
-            {puoGestire && <Button href="/ferrari/impostazioni#avanzate">Impostazioni IA</Button>}
+            {puoGestire && <Button href={perc.a('/ferrari/impostazioni#avanzate')}>Impostazioni IA</Button>}
           </>
         }
       />
@@ -164,7 +166,7 @@ export default function ElaborazionePage() {
       )}
       {stato && !stato.config.attiva && (
         <div className="mb-4 rounded-card border border-line bg-white px-4 py-2.5 text-sm text-muted">
-          L&apos;analisi con IA e&apos; spenta: le schede sono pronte appena lette. {puoGestire && <Link href="/ferrari/impostazioni#avanzate" className="font-medium text-accent-ink underline">Accendila nelle Impostazioni</Link>}
+          L&apos;analisi con IA e&apos; spenta: le schede sono pronte appena lette. {puoGestire && <Link href={perc.a('/ferrari/impostazioni#avanzate')} className="font-medium text-accent-ink underline">Accendila nelle Impostazioni</Link>}
         </div>
       )}
       {stato && <Riepilogo stato={stato} />}

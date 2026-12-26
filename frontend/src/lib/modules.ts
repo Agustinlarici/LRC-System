@@ -115,7 +115,7 @@ export const MODULES: ModuleConfig[] = [
   },
   // Per spostare «Ordini produzione» in Amministrazione basta cambiare `group` qui sotto (vedi docs/ORDINI-PRODUZIONE.md).
   {
-    href: '/ordini-produzione', label: 'Ordini produzione', group: 'IT',
+    href: '/ordini-produzione', label: 'Schede commesse', group: 'Logistica',
     description: 'Schede Excel e nota ordine: componenti, regole, confronto e alert; Prezzi (prova) a confronto con la fatturazione (permesso Fatturazione). Usa il permesso di Programma produzione schede',
     sidebar: 'IconFactory', hidden: false, moduleKey: 'ferrari_schede',
   },

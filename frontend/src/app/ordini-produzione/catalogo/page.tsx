@@ -10,8 +10,7 @@ import { OrdiniNav } from '@/components/ordini-produzione/Nav';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
-import { FilterBar } from '@/components/ui/FilterBar';
+import { useModelloScelto } from '@/lib/ordini-modello';
 import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // «Ordini produzione»: sezione nuova, separata da «Programma produzione (schede)» (che resta com'è finché questa non e' finita).
@@ -21,7 +20,7 @@ export default function CatalogoPage() {
   const { canManage } = useAuth();
   const puoModificare = canManage('ferrari_schede');
   const [dati, setDati] = useState<ElencoCatalogo | null>(null);
-  const [modello, setModello] = useState('');
+  const [modello] = useModelloScelto();
   const [errore, setErrore] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [occupato, setOccupato] = useState(false);
@@ -86,27 +85,9 @@ export default function CatalogoPage() {
         )}
       />
       <Errore messaggio={errore} />
-      <OrdiniNav />
+      <OrdiniNav aggiorna={dati} />
 
-      <ComeFunziona className="mb-4" riga="Un codice articolo = un componente: le proposte valgono solo se le approvi.">
-        <p>
-          Per ogni modello, i suoi componenti. «Cerca negli ordini» legge le descrizioni (es. <i>F171VS-PARAURTI ANTERIORE</i>) e propone i componenti.
-          Una proposta vale solo se la approvi; quello che scrivi tu non lo cambia mai il programma.
-          Per molti codici insieme: <b>Carica Excel</b> con le colonne <b>Codice</b>, <b>Modello</b>, <b>Componente</b> (una riga per codice; quello che carichi è approvato subito e aggiorna il componente se il codice esiste già). «Scarica Excel» dà lo stesso formato.
-        </p>
-      </ComeFunziona>
       {info && <div className="mb-4 rounded-ctl border border-line bg-white px-4 py-2 text-sm">{info}</div>}
-
-      {dati && dati.modelli.length > 0 && (
-        <div className="card d-print-none mb-4 !p-0">
-          <FilterBar>
-            <select className="input" aria-label="Modello" value={modello} onChange={e => setModello(e.target.value)}>
-              <option value="">Tutti i modelli</option>
-              {dati.modelli.map(m => <option key={m.modello} value={m.modello}>{m.modello} ({m.n})</option>)}
-            </select>
-          </FilterBar>
-        </div>
-      )}
 
       {daApprovare.length > 0 && (
         <section className="card mb-6 overflow-x-auto !p-0">

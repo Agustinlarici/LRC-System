@@ -28,7 +28,7 @@ const MODULE_BY_PREFIX: [string, string][] = [
   ['/qualita',          'Qualità'],
   ['/produzione',       'Programma Produzione'],
   ['/ferrari',          'Programma produzione (schede)'],
-  ['/ordini-produzione', 'Ordini produzione'],
+  ['/ordini-produzione', 'Schede commesse'],
   ['/hr',               'HR'],
 ];
 

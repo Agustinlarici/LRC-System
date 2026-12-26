@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -43,6 +44,7 @@ function sintesi(s: Voce) {
 
 /** Impostazioni → Sigle: per ogni sigla si sceglie «Sì» (colonna), «Non mi serve» o «Non è una sigla», e a quali modelli vale. */
 export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) => void }) {
+  const perc = usePercorso();
   const [c, setC] = useState<ConfigSigle | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [nota, setNota] = useState<string | null>(null);
@@ -193,7 +195,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
       {senzaSchede && (
         <div className="rounded-card border border-accent/40 bg-accent-soft px-4 py-2 text-sm">
           Non c&apos;è ancora nessuna scheda: puoi già caricare l&apos;elenco delle sigle (con le descrizioni) qui sotto. Quando leggerai gli Excel le ritroverai pronte;
-          quelle nuove che compaiono nelle schede te le chiederò io. <Link href="/ferrari" className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per caricare gli Excel.
+          quelle nuove che compaiono nelle schede te le chiederò io. <Link href={perc.a('/ferrari')} className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per caricare gli Excel.
         </div>
       )}
 
@@ -247,7 +249,7 @@ export function ImpostazioniSigle({ onCambia }: { onCambia?: (c: ConfigSigle) =>
           </div>
         </div>
       ) : conta.si > 0 ? (
-        <div className="rounded-card border border-success/30 bg-success-soft px-4 py-2 text-sm">Tutte le sigle sono decise: {conta.si} in tabella. <Link href="/ferrari" className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per guardare le schede.</div>
+        <div className="rounded-card border border-success/30 bg-success-soft px-4 py-2 text-sm">Tutte le sigle sono decise: {conta.si} in tabella. <Link href={perc.a('/ferrari')} className="font-semibold text-accent-ink hover:underline">Vai a «Vedere»</Link> per guardare le schede.</div>
       ) : (
         <div className="rounded-card border border-accent/40 bg-accent-soft px-4 py-2 text-sm">Tutte le sigle sono ignorate: la tabella resterà vuota. Metti «Sì» a quelle che vuoi vedere.</div>
       )}

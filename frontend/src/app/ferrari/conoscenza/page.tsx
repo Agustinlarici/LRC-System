@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -23,6 +24,7 @@ type Vista = 'proposte' | 'approvate' | 'aggiungi' | 'impostazioni';
 const ambito = (m: string | null) => (m ? `solo ${m}` : 'tutti i modelli');
 
 export default function ConoscenzaPage() {
+  const perc = usePercorso();
   const { user, canManage } = useAuth();
   const toast = useToast();
   const { ask, dialog } = usePromptDialog();
@@ -132,7 +134,7 @@ export default function ConoscenzaPage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Programma produzione (schede)', href: '/ferrari' }}
+        back={{ label: perc.casa, href: perc.a('/ferrari') }}
         title="Conoscenza"
         description={<>Codici e componenti del testo libero che la VM e la IA conoscono. Una regola vale solo dopo l&apos;approvazione di un supervisore.
           {dati && <> Versione attuale: <strong>{dati.versione}</strong>.</>}</>}
@@ -163,7 +165,7 @@ export default function ConoscenzaPage() {
                 <td className="py-2 px-3">{c.significato}{c.categoria && <span className="text-muted"> · {c.categoria}</span>}</td>
                 <td className="py-2 px-3 text-muted">{ambito(c.modello)}</td>
                 <td className="py-2 px-3 text-muted text-xs">{c.proposto_da}<br />{fmtData(c.proposto_at)}{mio(c) && <span className="text-warning"> (tua)</span>}</td>
-                <td className="py-2 px-3 text-xs">{c.file_origine_id && <Link className="text-accent-ink hover:underline" href={`/ferrari/${c.file_origine_id}`}>scheda #{c.file_origine_id}</Link>}</td>
+                <td className="py-2 px-3 text-xs">{c.file_origine_id && <Link className="text-accent-ink hover:underline" href={perc.a(`/ferrari/${c.file_origine_id}`)}>scheda #{c.file_origine_id}</Link>}</td>
               </tr>
             ))}
           </Tabella>
@@ -182,7 +184,7 @@ export default function ConoscenzaPage() {
                 <td className="py-2 px-3">{TIPI_COMPONENTE_LABEL[c.tipo] ?? c.tipo}{c.tipo !== 'NEUTRO' && <> = <strong>{c.valore}</strong></>}</td>
                 <td className="py-2 px-3 text-muted">{ambito(c.modello)}</td>
                 <td className="py-2 px-3 text-muted text-xs">{c.proposto_da}<br />{fmtData(c.proposto_at)}{mio(c) && <span className="text-warning"> (tua)</span>}</td>
-                <td className="py-2 px-3 text-xs">{c.file_origine_id && <Link className="text-accent-ink hover:underline" href={`/ferrari/${c.file_origine_id}`}>scheda #{c.file_origine_id}</Link>}</td>
+                <td className="py-2 px-3 text-xs">{c.file_origine_id && <Link className="text-accent-ink hover:underline" href={perc.a(`/ferrari/${c.file_origine_id}`)}>scheda #{c.file_origine_id}</Link>}</td>
               </tr>
             ))}
           </Tabella>

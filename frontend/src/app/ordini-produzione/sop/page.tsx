@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
@@ -25,7 +26,9 @@ const num = (n: number) => n.toLocaleString('it-IT');
 export default function OrdiniSopPage() {
   const { canManage, user } = useAuth();
   const puoGestire = canManage('ferrari_schede');
-  const [tab, setTab] = useState<Scheda>('differenze');
+  const soloRegole = usePathname().endsWith('/regole');      // passo «Regole SOP»
+  const [scheda, setTab] = useState<Scheda>('differenze');
+  const tab: Scheda = soloRegole ? 'regole' : scheda;
   const [imp, setImp] = useState<ImportSop | null | undefined>(undefined);      // undefined = sto leggendo, null = nessun SOP caricato
   const [conf, setConf] = useState<ConfrontoSop | null>(null);
   const [calcolo, setCalcolo] = useState(false);
@@ -123,7 +126,7 @@ export default function OrdiniSopPage() {
           onAnnulla={() => setDialogo(null)} onConferma={nota => { const d = dialogo; setDialogo(null); void segna(d.ds, true, nota); }} />
       )}
       <PageHeader
-        title="Controllo SOP"
+        title={soloRegole ? 'Regole SOP' : 'Controllo SOP'}
         description="Il riepilogo fatto a mano contro quello che le regole leggono dalle schede"
         actions={
           <>
@@ -137,16 +140,18 @@ export default function OrdiniSopPage() {
           </>
         }
       />
-      <OrdiniNav />
+      <OrdiniNav aggiorna={conf} />
       <Errore messaggio={errore} />
-      <Tabs tabs={(puoGestire ? ['differenze', 'colonne', 'regole'] : ['differenze', 'colonne']) as readonly Scheda[]} value={tab} onChange={setTab}
-        labels={{ differenze: 'Differenze', colonne: 'Per colonna', regole: 'Regole' }} badges={{ differenze: daVedere }} />
+      {!soloRegole && (
+        <Tabs tabs={['differenze', 'colonne'] as readonly Scheda[]} value={tab} onChange={setTab}
+          labels={{ differenze: 'Differenze', colonne: 'Per colonna', regole: 'Regole' }} badges={{ differenze: daVedere }} />
+      )}
 
       {tab === 'regole' && puoGestire ? <SopRegole colonneSop={imp?.colonne ?? []} onCambia={() => { if (imp) void confronta(); }} /> : imp === undefined ? (
         <p className="py-10 text-center text-sm text-muted">Caricamento…</p>
       ) : imp === null ? (
         <div className="rounded-card border border-line bg-white">
-          <EmptyState title="Nessun SOP caricato" hint="Carica l'Excel del SOP (una riga per commessa): la VM lo confronta con quello che le regole di Ordini produzione leggono dalle schede."
+          <EmptyState title="Nessun SOP caricato" hint="Carica l'Excel del SOP (una riga per commessa): la VM lo confronta con quello che le regole di Schede commesse leggono dalle schede."
             action={puoGestire ? <label className="btn-primary cursor-pointer">Carica il SOP<input type="file" accept=".xls,.xlsx" className="hidden" onChange={e => { void carica(e.target.files?.[0]); e.target.value = ''; }} /></label> : undefined} />
         </div>
       ) : (
@@ -241,7 +246,7 @@ export default function OrdiniSopPage() {
                       {differenze.slice(0, limite).map((d, i) => (
                         <tr key={`${d.commessa}-${d.colonna}-${i}`} className={`hover:bg-stone-50 ${d.visto ? 'text-muted' : ''}`}>
                           {puoGestire && <td className="px-4 py-2"><input type="checkbox" checked={!!d.visto} aria-label={`Differenza vista: commessa ${d.commessa}, ${d.colonna}`} onChange={e => { if (e.target.checked) setDialogo({ ds: [d], titolo: 'Segna come vista', messaggio: `Commessa ${d.commessa}, ${d.colonna}`, iniziale: '', conferma: 'Segna come vista' }); else void segna([d], false); }} /></td>}
-                          <td className="px-4 py-2 font-semibold"><Link href={`/ferrari/${d.file_id}`} className="text-accent-ink hover:underline">{d.commessa}</Link></td>
+                          <td className="px-4 py-2 font-semibold"><Link href={`/ordini-produzione/scheda/${d.file_id}`} className="text-accent-ink hover:underline">{d.commessa}</Link></td>
                           <td className="px-4 py-2">{d.colonna}</td>
                           <td className="px-4 py-2 font-mono text-xs">{d.sop || '—'}</td>
                           <td className="px-4 py-2 font-mono text-xs">{d.vm || '—'}</td>

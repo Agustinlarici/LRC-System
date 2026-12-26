@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -23,6 +24,7 @@ interface EsitoImport {
 const TIPO_LABEL = { 'to-ai': 'Verso la IA', 'from-ai': 'Risposta della IA', knowledge: 'Conoscenza' } as const;
 
 export default function ScambioPage() {
+  const perc = usePercorso();
   const { canManage } = useAuth();
   const toast = useToast();
   const puoOperare = canManage('ferrari_schede');
@@ -99,7 +101,7 @@ export default function ScambioPage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Programma produzione (schede)', href: '/ferrari' }}
+        back={{ label: perc.casa, href: perc.a('/ferrari') }}
         title="Scambio con la PC IA"
         description="La PC IA non è nel dominio: i file viaggiano in pacchetti firmati (.zip) che si copiano a mano (USB, cartella o OneDrive)."
       />
@@ -155,7 +157,7 @@ export default function ScambioPage() {
               {esitoImport.report.map(r => (
                 <tr key={r.file_id} className="border-b border-stone-100">
                   <td className="py-1.5 pr-4">
-                    {r.id ? <Link className="text-accent-ink hover:underline" href={`/ferrari/${r.id}`}>Scheda #{r.id}</Link> : r.file_id}
+                    {r.id ? <Link className="text-accent-ink hover:underline" href={perc.a(`/ferrari/${r.id}`)}>Scheda #{r.id}</Link> : r.file_id}
                   </td>
                   <td className="py-1.5 pr-4">{r.esito ?? '—'}</td>
                   <td className="py-1.5 pr-4">{r.stato ?? '—'}</td>
@@ -182,7 +184,7 @@ export default function ScambioPage() {
             <tbody>
               {inviate.map(f => (
                 <tr key={f.id} className="border-b border-stone-100">
-                  <td className="py-1.5 pr-4"><Link className="text-accent-ink hover:underline" href={`/ferrari/${f.id}`}>{f.commessa ?? f.filename}</Link></td>
+                  <td className="py-1.5 pr-4"><Link className="text-accent-ink hover:underline" href={perc.a(`/ferrari/${f.id}`)}>{f.commessa ?? f.filename}</Link></td>
                   <td className="py-1.5 pr-4 text-muted">{f.modello}</td>
                   <td className="py-1.5 pr-4 text-muted">inviata {fmtData(f.inviato_ia_at)}</td>
                   <td className="py-1.5 text-right">

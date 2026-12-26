@@ -161,8 +161,8 @@ export default function CommessePage() {
 
   const puntoIa = !ia || !ia.config.attiva ? 'bg-stone-300' : ia.connessione.stato === 'non_raggiungibile' ? 'bg-warning' : 'bg-success';
   const altro: ActionMenuItem[] = [
-    { label: 'Elaborazione IA', href: '/ferrari/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-xs font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
-    ...(puoCaricare ? [{ label: 'Revisione e impostazioni', href: '/ferrari/impostazioni', title: 'Sigle da decidere, revisione e modifiche dalla PC IA (finché i due sistemi convivono)' }] : []),
+    { label: 'Elaborazione IA', href: '/ordini-produzione/elaborazione', adornment: inElaborazione > 0 ? <span className="rounded-full bg-accent px-1.5 text-xs font-bold leading-4 text-white">{inElaborazione}</span> : undefined },
+    ...(puoCaricare ? [{ label: 'Sigle e revisione', href: '/ordini-produzione/impostazioni', title: 'Sigle da decidere, revisione e modifiche dalla PC IA' }] : []),
     ...(puoCaricare && cartella?.config.percorso ? [{ label: inCorso ? 'Lettura cartella…' : 'Leggi cartella', disabled: inCorso, title: `Legge ${cartella.config.percorso}`, onClick: () => void leggiCartella() }] : []),
   ];
   const termini = t?.termini ?? [];
