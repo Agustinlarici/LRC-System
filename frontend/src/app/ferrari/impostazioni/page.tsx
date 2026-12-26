@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -26,6 +27,7 @@ interface Contatori { da_decidere: Record<string, number>; proposte_sigle: Propo
 const scheda = (h: string): Scheda => (SCHEDE.find(s => s.id === h.replace('#', ''))?.id ?? 'sigle');
 
 export default function ImpostazioniPage() {
+  const perc = usePercorso();
   const { canManage } = useAuth();
   const puoGestire = canManage('ferrari_schede');
   const [tab, setTab] = useState<Scheda>('sigle');
@@ -78,7 +80,7 @@ export default function ImpostazioniPage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Programma produzione (schede)', href: '/ferrari' }}
+        back={{ label: perc.casa, href: perc.a('/ferrari') }}
         title="Impostazioni schede"
         description="Cartella degli Excel, sigle, modelli, componenti e categorie."
       />
@@ -110,7 +112,7 @@ export default function ImpostazioniPage() {
                 <p className="mb-3 text-xs text-muted">Non servono nell&apos;uso di ogni giorno.</p>
                 <div className="flex flex-wrap gap-2">
                   {[['/ferrari/schede', 'Revisione'], ['/ferrari/consulta', 'Consulta'], ['/ferrari/conoscenza', 'Conoscenza'], ['/ferrari/scambio', 'Scambio con la IA']].map(([h, l]) => (
-                    <Link key={h} href={h!} className="btn-secondary">{l}</Link>
+                    <Link key={h} href={perc.a(h!)} className="btn-secondary">{l}</Link>
                   ))}
                 </div>
               </div>

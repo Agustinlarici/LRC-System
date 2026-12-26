@@ -9,13 +9,12 @@ import { associazioniApi, type Associazione } from '@/lib/ordini-associazioni';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Errore } from '@/components/ferrari/Comuni';
 import { OrdiniNav } from '@/components/ordini-produzione/Nav';
-import { Valori } from '@/components/ordini-produzione/Valori';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { ExcelImportButton } from '@/app/produzione/_components/ExcelImportButton';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { useModelloScelto } from '@/lib/ordini-modello';
 import { FilterBar } from '@/components/ui/FilterBar';
 import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
@@ -72,6 +71,7 @@ export default function RegolePage() {
   const [busy, setBusy] = useState(false);
   const [nuova, setNuova] = useState<Bozza>(VUOTA);
   const [edit, setEdit] = useState<{ id: number; b: Bozza } | null>(null);
+  const [modello] = useModelloScelto();
   const [fComp, setFComp] = useState('');
   const [fSigla, setFSigla] = useState('');
   const [fParola, setFParola] = useState('');
@@ -135,9 +135,9 @@ export default function RegolePage() {
   const filtrate = useMemo(() => {
     const k = fComp.trim().toLowerCase(), s = fSigla.trim().toUpperCase(), p = fParola.trim().toUpperCase(), e = fEtich.trim().toLowerCase();
     return (regole ?? []).filter(r =>
-      (!fSenza || senzaComponente(r)) && (!fUnLato || unLato(r)) && (!k || r.componenti.some(c => c.toLowerCase().includes(k))) && (!s || (r.scheda?.sigle ?? []).some(x => x.toUpperCase().includes(s)))
+      (!modello || r.modello === modello || r.modello === '*') && (!fSenza || senzaComponente(r)) && (!fUnLato || unLato(r)) && (!k || r.componenti.some(c => c.toLowerCase().includes(k))) && (!s || (r.scheda?.sigle ?? []).some(x => x.toUpperCase().includes(s)))
       && (!p || (r.nota?.passi ?? []).some(x => x.cerca.some(w => w.toUpperCase().includes(p)))) && (!e || r.etichetta.toLowerCase().includes(e)));
-  }, [regole, fComp, fSigla, fParola, fEtich, fSenza, fUnLato, senzaComponente]);
+  }, [regole, modello, fComp, fSigla, fParola, fEtich, fSenza, fUnLato, senzaComponente]);
 
   const { confirm, dialog } = useConfirmDialog();
   const cell = 'input !px-1.5 !py-1 !text-xs';
@@ -164,31 +164,32 @@ export default function RegolePage() {
           </div>
         )} />
       <Errore messaggio={errore} />
-      <OrdiniNav />
+      <OrdiniNav aggiorna={regole} />
       {!regole ? <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div> : (
         <div className="space-y-4">
           {puoModificare && (
             <div className="space-y-3 rounded-card border border-line bg-white p-4">
-              <ComeFunziona riga="Compila la parte «Scheda», la parte «Nota», o tutte e due.">
-                <p>
-                  <b>Scheda:</b> scrivi la sigla (es. DRM1) e cosa leggo. Con «Colori, altrimenti il testo» cerca i colori della tabella «Colori e varianti» in tutta la riga della sigla
-                  (descrizione, valore, nota e testo libero); se non ne trova, mette quello che c&apos;è. La distanza limita la ricerca ai primi N caratteri dopo la sigla.
-                  <br /><b>Nota:</b> fino a 3 parole in ordine, ognuna con la sua distanza in caratteri; virgola = alternative; @COLORI = gruppo di valori; PAROL* = prefisso. Sono parole intere, senza distinguere maiuscole e accenti.
-                  <br />Una riga può usare solo la scheda, solo la nota o tutte e due. Componenti: più d&apos;uno separati da virgola; se lo lasci vuoto, la regola va ai componenti a cui le sue sigle sono associate (pagina Associazioni).
-                </p>
-              </ComeFunziona>
-              <div className="grid gap-2 md:grid-cols-[6rem_2fr_1fr_1.5fr_2fr_6rem]">
+              <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Per chi vale <span className="font-normal normal-case tracking-normal">— modello, componente e nome della colonna</span></p>
+              <div className="grid gap-2 md:grid-cols-[10rem_2fr_1fr]">
                 <input className="input" value={nuova.modello} onChange={e => set({ modello: e.target.value })} placeholder="Modello (* = tutti)" />
                 <input className="input" list="comp-nomi" value={nuova.componenti} onChange={e => set({ componenti: e.target.value })} placeholder="Componenti (es. Spoiler, Paraurti ant.)" />
                 <input className="input" value={nuova.etichetta} onChange={e => set({ etichetta: e.target.value })} placeholder="Etichetta (es. Colore)" />
+              </div>
+              <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Nella scheda <span className="font-normal normal-case tracking-normal">— quale sigla e cosa leggere</span></p>
+              <div className="grid gap-2 md:grid-cols-[1fr_1.5fr]">
                 <input className="input" value={nuova.sigle} onChange={e => set({ sigle: e.target.value })} placeholder="Sigle scheda (es. DRM1)" />
                 <select className="input" value={nuova.leggi} onChange={e => set({ leggi: e.target.value as Leggi })} aria-label="Cosa leggo nella scheda">
                   {(Object.keys(LEGGI) as Leggi[]).map(k => <option key={k} value={k}>{LEGGI[k]}</option>)}
                 </select>
-                <input className="input" type="number" min={1} value={nuova.dsc} onChange={e => set({ dsc: e.target.value })} placeholder="Dist. scheda" title="Solo con «Colori»: entro quanti caratteri dopo la sigla (vuoto = tutta la riga)" />
-                <input className="input" value={nuova.gru} onChange={e => set({ gru: e.target.value })} placeholder="Gruppo colori (vuoto = COLORI)" title="Solo con «Colori»: il gruppo di «Colori e varianti» in cui cercare il colore nella scheda (es. CECM)" />
-                <input className="input" value={nuova.cda} onChange={e => set({ cda: e.target.value })} placeholder="Colore da (es. CECM)" title="Solo con «Colori»: se la sigla vale solo «SI», il colore si prende da queste sigle (es. CECM vale per tutti i carboni speciali). Se la sigla ha un colore suo, vale quello." />
               </div>
+              {nuova.leggi === 'colori' && (
+                <div className="grid gap-2 md:grid-cols-3">
+                  <input className="input" type="number" min={1} value={nuova.dsc} onChange={e => set({ dsc: e.target.value })} placeholder="Dist. scheda" title="Solo con «Colori»: entro quanti caratteri dopo la sigla (vuoto = tutta la riga)" />
+                  <input className="input" value={nuova.gru} onChange={e => set({ gru: e.target.value })} placeholder="Gruppo colori (vuoto = COLORI)" title="Solo con «Colori»: il gruppo di «Colori e varianti» in cui cercare il colore nella scheda (es. CECM)" />
+                  <input className="input" value={nuova.cda} onChange={e => set({ cda: e.target.value })} placeholder="Colore da (es. CECM)" title="Solo con «Colori»: se la sigla vale solo «SI», il colore si prende da queste sigle (es. CECM vale per tutti i carboni speciali). Se la sigla ha un colore suo, vale quello." />
+                </div>
+              )}
+              <p className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Nella nota ordine <span className="font-normal normal-case tracking-normal">— fino a 3 parole, in ordine</span></p>
               <div className="grid gap-2 md:grid-cols-3">
                 {([['c1', 'd1', 'Nota: cerca (es. GPE1)'], ['c2', 'd2', 'Poi cerca (es. @COLORI)'], ['c3', 'd3', 'Poi cerca']] as const).map(([c, d, ph]) => (
                   <div key={c} className="flex gap-2">
@@ -281,7 +282,7 @@ export default function RegolePage() {
                   }
                   return (
                     <tr key={r.id} className={`border-b border-stone-100 hover:bg-accent-soft/50 ${r.attiva ? '' : 'opacity-60'}`}>
-                      <td className="px-3 py-2 font-mono">{r.modello === '*' ? <span className="italic text-muted">tutti</span> : r.modello}</td>
+                      <td className="px-3 py-2 font-mono">{r.modello === '*' ? <span className="whitespace-nowrap font-sans italic text-muted">tutti i modelli</span> : r.modello}</td>
                       <td className="max-w-[220px] px-3 py-2">{(() => {
                           const d = destinazioni(r);
                           if (d.scritti.length > 0) return d.scritti.join(', ');
@@ -320,7 +321,6 @@ export default function RegolePage() {
             </table>
           </div>
           </div>
-          <Valori puoModificare={puoModificare} />
         </div>
       )}
       {dialog}

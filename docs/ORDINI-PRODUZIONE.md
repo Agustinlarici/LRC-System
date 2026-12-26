@@ -6,14 +6,21 @@ Oggi sta nel menu **IT**; è pensata per passare ad **Amministrazione**.
 
 ## Pagine (`/ordini-produzione`)
 
-| Pagina | Cosa fa | Permesso |
+In vista ci sono solo **Commesse** e **Componenti**. «Configurazione» (solo con gestione di `ferrari_schede`) guida in sei passi,
+con il modello scelto in alto, lo stato calcolato dai dati e un aiuto «i» per ogni passo:
+
+| Passo | Pagina | Cosa fa |
 |---|---|---|
-| Commesse | Carica schede (stessa rotta di `/ferrari`: analisi IA, sigle ereditate), tabella commessa × sigle delle regole, Stato | `ferrari_schede` |
-| Componenti | Per commessa: pezzi (Spoiler…) con i valori e l'origine (scheda+nota / solo scheda / solo nota / non coincide) | `ferrari_schede` |
-| Analisi in diretta | Carica una scheda e mostra tutto passo per passo: Excel, VM, IA, confronto VM ↔ IA e nota ordine (testo delle righe d'ordine + cosa ne ha estratto il programma). Salva la scheda come «Commesse». Usa le API esistenti; `GET /api/ferrari/ordini-componenti?testi=1` (max 5 commesse) aggiunge i testi della nota | `ferrari_schede` |
-| Regole | Una regola, scritta una volta, assegnata a uno o più componenti; «Colori e varianti» (`@COLORI`) | `ferrari_schede` |
-| Catalogo componenti | Componenti per modello (proposti dai pedidi, approvati da una persona) | `ferrari_schede` |
-| Prezzi (prova) | Confronto riga per riga fra fatturazione attuale e prezzo calcolato dai componenti; regole di prezzo | **`fatturazione`** |
+| 1 Componenti | `catalogo` | Componenti per modello (proposti dagli ordini, approvati da una persona) |
+| 2 Colori | `colori` | Come si scrive ogni colore (`@COLORI` e altri gruppi) |
+| 3 Regole | `regole` | Cosa leggere nella scheda e nella nota; una regola può valere per più componenti |
+| 4 Associazioni | `associazioni` | A quale componente appartiene ogni sigla |
+| 5 Regole SOP | `sop/regole` | Da dove viene ogni colonna del SOP |
+| 6 Controllo SOP | `sop` | Differenze fra il SOP e quello che leggono le regole |
+
+Le voci di «Altro» sono Categorie, Prezzi (prova, permesso **`fatturazione`**), Impostazioni schede ed Elaborazione IA.
+Scheda, elaborazione, impostazioni, revisione, scambio, consulta e conoscenza sono le stesse pagine di `/ferrari`, aperte sotto
+`/ordini-produzione` (`lib/ordini-percorso.ts` tiene i collegamenti nella sezione).
 
 I prezzi non si vedono con il solo permesso delle schede: le rotte `/api/ferrari/prezzi/*` usano `requireModule/requireManage('fatturazione')`.
 

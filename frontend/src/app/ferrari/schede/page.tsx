@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -19,6 +20,7 @@ const PAGINA = 50;
 interface EsitoCarica { filename: string; id?: number; stato?: string; duplicato?: boolean; sostituisce?: number[]; stessa_commessa?: number[]; motivo?: string; errore?: string }
 
 export default function SchedePage() {
+  const perc = usePercorso();
   const { canManage } = useAuth();
   const puoOperare = canManage('ferrari_schede');
 
@@ -80,7 +82,7 @@ export default function SchedePage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Programma produzione (schede)', href: '/ferrari' }}
+        back={{ label: perc.casa, href: perc.a('/ferrari') }}
         title="Revisione delle schede"
         description="Excel di allestimento ricevuti da Ferrari: analisi con IA locale e con la VM, confronto e revisione."
       />
@@ -101,12 +103,12 @@ export default function SchedePage() {
       {riepilogo && (riepilogo.proposte.codici + riepilogo.proposte.componenti > 0 || riepilogo.ia_in_ritardo > 0) && (
         <div className="mb-6 flex flex-wrap gap-3 text-sm">
           {riepilogo.proposte.codici + riepilogo.proposte.componenti > 0 && (
-            <Link href="/ferrari/conoscenza" className="rounded-ctl bg-warning-soft border border-warning/30 text-warning px-3 py-2 hover:bg-warning-soft">
+            <Link href={perc.a('/ferrari/conoscenza')} className="rounded-ctl bg-warning-soft border border-warning/30 text-warning px-3 py-2 hover:bg-warning-soft">
               {riepilogo.proposte.codici + riepilogo.proposte.componenti} regole proposte aspettano l&apos;approvazione del supervisore
             </Link>
           )}
           {riepilogo.ia_in_ritardo > 0 && (
-            <Link href="/ferrari/scambio" className="rounded-ctl bg-danger-soft border border-danger/30 text-danger px-3 py-2 hover:bg-danger-soft">
+            <Link href={perc.a('/ferrari/scambio')} className="rounded-ctl bg-danger-soft border border-danger/30 text-danger px-3 py-2 hover:bg-danger-soft">
               {riepilogo.ia_in_ritardo} schede inviate alla IA senza risposta oltre il tempo previsto
             </Link>
           )}
@@ -143,7 +145,7 @@ export default function SchedePage() {
               {r.stessa_commessa && r.stessa_commessa.length > 0 && (
                 <span className="text-warning">attenzione: esiste già la scheda #{r.stessa_commessa.join(', #')} con la stessa commessa ma una variante diversa</span>
               )}
-              {r.id && <Link href={`/ferrari/${r.id}`} className="ml-auto text-accent-ink hover:underline">apri</Link>}
+              {r.id && <Link href={perc.a(`/ferrari/${r.id}`)} className="ml-auto text-accent-ink hover:underline">apri</Link>}
             </div>
           ))}
         </div>
@@ -195,7 +197,7 @@ export default function SchedePage() {
             ) : righe.map(r => (
               <tr key={r.id} className="border-b border-stone-100 hover:bg-stone-50">
                 <td className="py-2 px-4">
-                  <Link href={`/ferrari/${r.id}`} className="font-medium text-accent-ink hover:underline">{r.commessa ?? r.filename}</Link>
+                  <Link href={perc.a(`/ferrari/${r.id}`)} className="font-medium text-accent-ink hover:underline">{r.commessa ?? r.filename}</Link>
                   <div className="text-xs text-muted truncate max-w-[260px]">{r.filename}</div>
                 </td>
                 <td className="py-2 px-4">

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -20,6 +21,7 @@ import { ActionMenu } from '@/components/ui/ActionMenu';
 const IA_STATO = { in_attesa: 'in attesa di risposta', ricevuta: 'risposta ricevuta', assente: 'assente (solo VM)' } as const;
 
 export default function SchedaPage() {
+  const perc = usePercorso();
   const { id: idParam } = useParams<{ id: string }>();
   const id = Number(idParam);
   const { canManage } = useAuth();
@@ -112,7 +114,7 @@ export default function SchedaPage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Revisione delle schede', href: '/ferrari/schede' }}
+        back={{ label: 'Revisione delle schede', href: perc.a('/ferrari/schede') }}
         title={`Commessa ${f.commessa ?? '—'}`}
         badge={<><StatoBadge stato={f.stato} /> <EsitoDot esito={f.esito} /></>}
         description={
@@ -154,18 +156,18 @@ export default function SchedaPage() {
       )}
       {f.sostituito_da && (
         <div className="mb-4 rounded-ctl bg-stone-100 border border-line px-4 py-2 text-sm text-ink-700">
-          Questa scheda è stata sostituita da una versione più recente: <Link className="text-accent-ink hover:underline" href={`/ferrari/${f.sostituito_da}`}>scheda #{f.sostituito_da}</Link>.
+          Questa scheda è stata sostituita da una versione più recente: <Link className="text-accent-ink hover:underline" href={perc.a(`/ferrari/${f.sostituito_da}`)}>scheda #{f.sostituito_da}</Link>.
         </div>
       )}
       {f.sostituisce && f.sostituisce.length > 0 && (
         <div className="mb-4 rounded-ctl bg-accent-soft border border-accent/40 px-4 py-2 text-sm text-accent-ink">
-          Sostituisce {f.sostituisce.map(x => <Link key={x} className="underline mr-2" href={`/ferrari/${x}`}>scheda #{x}</Link>)}
+          Sostituisce {f.sostituisce.map(x => <Link key={x} className="underline mr-2" href={perc.a(`/ferrari/${x}`)}>scheda #{x}</Link>)}
         </div>
       )}
       {f.stato === 'IN_ATTESA_IA' && (
         <div className="mb-4 rounded-ctl bg-accent-soft border border-accent/40 px-4 py-2 text-sm text-accent-ink">
           {f.inviato_ia_at ? `Inviata alla IA il ${fmtData(f.inviato_ia_at)}.` : 'Non ancora inviata alla IA.'}{' '}
-          <Link className="underline" href="/ferrari/scambio">Vai a Scambio con la IA</Link>
+          <Link className="underline" href={perc.a('/ferrari/scambio')}>Vai a Scambio con la IA</Link>
         </div>
       )}
 

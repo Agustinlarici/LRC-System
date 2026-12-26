@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -19,6 +20,7 @@ interface Risultati {
 interface Audit { id: number; ts: string; username: string | null; azione: string; entita: string | null; entita_id: string | null; dettagli: Record<string, unknown> | null }
 
 export default function ConsultaPage() {
+  const perc = usePercorso();
   const [q, setQ] = useState('');
   const [ris, setRis] = useState<Risultati | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export default function ConsultaPage() {
   return (
     <div>
       <PageHeader
-        back={{ label: 'Programma produzione (schede)', href: '/ferrari' }}
+        back={{ label: perc.casa, href: perc.a('/ferrari') }}
         title="Consulta"
         description="Cerca in schede, codici, componenti, decisioni e storico."
       />
@@ -99,7 +101,7 @@ export default function ConsultaPage() {
           <div className="mt-5 space-y-5 text-sm">
             <Gruppo titolo="Schede" n={ris.file.length}>
               {ris.file.map(f => (
-                <Link key={f.id} href={`/ferrari/${f.id}`} className="flex items-center gap-3 px-3 py-2 hover:bg-stone-50">
+                <Link key={f.id} href={perc.a(`/ferrari/${f.id}`)} className="flex items-center gap-3 px-3 py-2 hover:bg-stone-50">
                   <span className="font-medium text-accent-ink">{f.commessa ?? f.filename}</span>
                   <span className="text-muted">{f.modello}</span><StatoBadge stato={f.stato} /><EsitoDot esito={f.esito} mostraTesto={false} />
                   <span className="ml-auto text-muted">{fmtData(f.caricato_at)}</span>
@@ -120,7 +122,7 @@ export default function ConsultaPage() {
             </Gruppo>
             <Gruppo titolo="Decisioni" n={ris.decisioni.length}>
               {ris.decisioni.map(d => (
-                <Link key={d.id} href={`/ferrari/${d.file_id}`} className="block px-3 py-2 hover:bg-stone-50">
+                <Link key={d.id} href={perc.a(`/ferrari/${d.file_id}`)} className="block px-3 py-2 hover:bg-stone-50">
                   <span className="font-medium">{d.decisione}</span> · {d.username} · <span className="text-muted">{fmtData(d.creata_at)}</span>
                   {d.motivo && <div className="text-ink-700">{d.motivo}</div>}
                 </Link>
@@ -162,7 +164,7 @@ export default function ConsultaPage() {
               <tbody>
                 {schede.map(f => (
                   <tr key={f.id} className="border-b border-stone-100 hover:bg-stone-50">
-                    <td className="py-1.5 pr-4"><Link className="text-accent-ink hover:underline font-medium" href={`/ferrari/${f.id}`}>{f.commessa ?? f.filename}</Link></td>
+                    <td className="py-1.5 pr-4"><Link className="text-accent-ink hover:underline font-medium" href={perc.a(`/ferrari/${f.id}`)}>{f.commessa ?? f.filename}</Link></td>
                     <td className="py-1.5 pr-4">{f.modello}</td>
                     <td className="py-1.5 pr-4">{f.paese}</td>
                     <td className="py-1.5 pr-4"><StatoBadge stato={f.stato} /></td>
@@ -199,7 +201,7 @@ export default function ConsultaPage() {
                   <td className="py-1.5 pr-3">{a.username ?? 'sistema'}</td>
                   <td className="py-1.5 pr-3 font-mono text-xs">{a.azione}</td>
                   <td className="py-1.5 pr-3">
-                    {a.entita === 'file' && a.entita_id ? <Link className="text-accent-ink hover:underline" href={`/ferrari/${a.entita_id}`}>scheda #{a.entita_id}</Link> : `${a.entita ?? ''} ${a.entita_id ?? ''}`}
+                    {a.entita === 'file' && a.entita_id ? <Link className="text-accent-ink hover:underline" href={perc.a(`/ferrari/${a.entita_id}`)}>scheda #{a.entita_id}</Link> : `${a.entita ?? ''} ${a.entita_id ?? ''}`}
                   </td>
                   <td className="py-1.5 text-xs text-muted break-all">{a.dettagli ? JSON.stringify(a.dettagli) : ''}</td>
                 </tr>

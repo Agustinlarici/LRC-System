@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { useToast } from '@/components/ui/Toast';
-import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
+import { useModelloScelto } from '@/lib/ordini-modello';
 import { useConfirmDialog } from '@/components/ui/PromptDialog';
 
 // «Ordini produzione» → Associazioni: quali sigle della scheda appartengono a quale componente.
@@ -30,7 +30,7 @@ export default function AssociazioniPage() {
   const [nomi, setNomi] = useState<{ modello: string; nome: string }[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [fModello, setFModello] = useState('');
+  const [fModello] = useModelloScelto();
   const [fComp, setFComp] = useState('');
   const [fSigla, setFSigla] = useState('');
   const [fStato, setFStato] = useState<'' | Associazione['stato']>('proposta');
@@ -66,8 +66,8 @@ export default function AssociazioniPage() {
     return m;
   }, [voci]);
   const filtrate = useMemo(() => {
-    const m = fModello.trim().toUpperCase(), c = fComp.trim().toLowerCase(), s = fSigla.trim().toUpperCase();
-    return (voci ?? []).filter(v => (!m || v.modello.includes(m)) && (!c || v.componente.toLowerCase().includes(c)) && (!s || v.sigla.includes(s)) && (!fStato || v.stato === fStato)
+    const m = fModello, c = fComp.trim().toLowerCase(), s = fSigla.trim().toUpperCase();
+    return (voci ?? []).filter(v => (!m || v.modello === m) && (!c || v.componente.toLowerCase().includes(c)) && (!s || v.sigla.includes(s)) && (!fStato || v.stato === fStato)
     );
   }, [voci, fModello, fComp, fSigla, fStato]);
   const conteggi = useMemo(() => ({ proposta: (voci ?? []).filter(v => v.stato === 'proposta').length }), [voci]);
@@ -78,15 +78,9 @@ export default function AssociazioniPage() {
       <PageHeader title="Associazioni" description="A quale componente appartiene ogni sigla della scheda"
         actions={puoModificare && <button className="btn-primary" onClick={calcola} disabled={busy}>Calcola proposte</button>} />
       <Errore messaggio={errore} />
-      <OrdiniNav />
+      <OrdiniNav aggiorna={voci} />
       {!voci ? <div className="card space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-24 w-full" /></div> : (
         <div className="space-y-4">
-          <ComeFunziona riga="Le proposte non cambiano niente finché non le approvi.">
-            <p>
-              «Calcola proposte» legge le note degli articoli di ogni componente del catalogo e propone ogni sigla (di qualsiasi scheda caricata o di una regola) che compare nelle note di almeno due commesse, dalla più frequente alla meno frequente. Nessuna percentuale minima: decidi tu.
-              Non cambia niente da solo: approva quelle giuste. Una regola senza componenti scritti si applica ai componenti a cui le sue sigle sono associate. Quello che scrivi a mano vale sempre.
-            </p>
-          </ComeFunziona>
           {puoModificare && (
             <div className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-white p-3">
               <input className="input !w-32" value={nuova.modello} onChange={e => setNuova(n => ({ ...n, modello: e.target.value }))} placeholder="Modello" list="as-mod" />
@@ -107,7 +101,7 @@ export default function AssociazioniPage() {
                   <th className="px-4 py-2.5 text-left font-medium">Stato</th><th className="px-4 py-2.5" />
                 </tr>
                 <tr className="border-b border-line">
-                  <th className="px-4 pb-2"><input className={filtro} value={fModello} onChange={e => setFModello(e.target.value)} placeholder="Filtra modello" aria-label="Filtra per modello" /></th>
+                  <th />
                   <th className="px-4 pb-2"><input className={filtro} value={fComp} onChange={e => setFComp(e.target.value)} placeholder="Filtra componente" aria-label="Filtra per componente" /></th>
                   <th className="px-4 pb-2"><input className={filtro} value={fSigla} onChange={e => setFSigla(e.target.value)} placeholder="Filtra sigla" aria-label="Filtra per sigla" /></th>
                   <th className="px-4 pb-2" />

@@ -71,11 +71,14 @@ export function SopRegole({ colonneSop, onCambia }: { colonneSop: string[]; onCa
   const senza = colonneSop.filter(c => !bozze.some(b => b.colonna.toUpperCase() === c.toUpperCase()));
   return (
     <div>
-      <p className="mb-3 text-sm text-muted">
-        Per ogni colonna del SOP, come ricavarla dalla scheda. <b>Sigle</b>: se la scheda ha una di queste sigle il valore è la sigla (o l&apos;etichetta, se scrivi <code>SURR=SV</code>; con <code>CEMP se SPCF</code> la sigla conta solo se c&apos;è anche SPCF);
-        se non ne ha nessuna, il <b>valore base</b> (es. CODINI = EXAT quando non c&apos;è EXAB). <b>Colore</b>: il colore del SOP deve coincidere con il valore di una delle sigle di colore della scheda.
-        <b>Mercato</b>: traduce il valore di MRKT. <b>Componente</b>: il valore che le regole di «Regole» leggono per quel componente (più valori uniti con «/»). Le colonne senza regola non si controllano.
-      </p>
+      <details className="mb-3 text-sm text-muted">
+        <summary className="cursor-pointer font-medium text-accent-ink">Che tipi di regola ci sono?</summary>
+        <p className="mt-2">
+          <b>Sigle</b>: se la scheda ha una di queste sigle il valore è la sigla (o l&apos;etichetta, se scrivi <code>SURR=SV</code>; con <code>CEMP se SPCF</code> la sigla conta solo se c&apos;è anche SPCF);
+          se non ne ha nessuna, il <b>valore base</b> (es. CODINI = EXAT quando non c&apos;è EXAB). <b>Colore</b>: il colore del SOP deve coincidere con il valore di una delle sigle di colore della scheda.
+          <b>Mercato</b>: traduce il valore di MRKT. <b>Componente</b>: il valore che le regole di «Regole» leggono per quel componente (più valori uniti con «/»). Le colonne senza regola non si controllano.
+        </p>
+      </details>
       <Errore messaggio={errore} />
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-card border border-line bg-white px-4 py-3">
         <input className="input !w-56 !py-1" list="colonne-sop" placeholder="Colonna del SOP" value={nuovaCol} onChange={e => setNuovaCol(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') aggiungi(); }} />

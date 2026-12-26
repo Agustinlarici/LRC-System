@@ -1,5 +1,6 @@
 'use client';
 
+import { usePercorso } from '@/lib/ordini-percorso';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Errore } from '@/components/ferrari/Comuni';
@@ -9,6 +10,7 @@ import { iaApi, leggiRiprova, scriviRiprova, type ConfigIa, type StatoIa } from 
 
 /** Impostazioni → Avanzate: interruttore della IA, indirizzo della PC IA, tentativi e prova della connessione. */
 export function ImpostazioniIa() {
+  const perc = usePercorso();
   const [stato, setStato] = useState<StatoIa | null>(null);
   const [bozza, setBozza] = useState<ConfigIa | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export function ImpostazioniIa() {
         <button className="btn-secondary" disabled={occupato || !bozza.url.trim()} onClick={prova}>Prova la connessione</button>
         <button className="btn-secondary" disabled={occupato || !bozza.url.trim()} onClick={sincronizzaSigle}
           title="Manda subito alla PC IA l'elenco attuale di sigle e sotto-sigle (di solito parte da sola prima di ogni scheda)">Sincronizza le sigle</button>
-        <Link href="/ferrari/elaborazione" className="btn-secondary">Vedi l&apos;elaborazione</Link>
+        <Link href={perc.a('/ferrari/elaborazione')} className="btn-secondary">Vedi l&apos;elaborazione</Link>
         {esito && <span className={`text-sm ${esito.ok ? 'text-success' : 'text-danger'}`} role="status">{esito.testo}</span>}
       </div>
 
