@@ -151,7 +151,7 @@ export default function OrdiniSopPage() {
         <p className="py-10 text-center text-sm text-muted">Caricamento…</p>
       ) : imp === null ? (
         <div className="rounded-card border border-line bg-white">
-          <EmptyState title="Nessun SOP caricato" hint="Carica l'Excel del SOP (una riga per commessa): la VM lo confronta con quello che le regole di Ordini produzione leggono dalle schede."
+          <EmptyState title="Nessun SOP caricato" hint="Carica l'Excel del SOP (una riga per commessa): la VM lo confronta con quello che le regole di Schede commesse leggono dalle schede."
             action={puoGestire ? <label className="btn-primary cursor-pointer">Carica il SOP<input type="file" accept=".xls,.xlsx" className="hidden" onChange={e => { void carica(e.target.files?.[0]); e.target.value = ''; }} /></label> : undefined} />
         </div>
       ) : (

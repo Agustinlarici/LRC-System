@@ -1,4 +1,4 @@
-# Ordini produzione
+# Schede commesse (rotta `/ordini-produzione`, prima «Ordini produzione»)
 
 Sezione nuova che legge le **schede Excel** e la **nota ordine** (descrizioni degli ordini, già in `prod_order_unified`), le confronta e
 avvisa quando non coincidono. Convive con «Programma produzione (schede)» (`/ferrari`) finché questo non si spegne.

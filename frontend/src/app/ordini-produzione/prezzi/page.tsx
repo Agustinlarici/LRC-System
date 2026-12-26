@@ -12,7 +12,7 @@ import { StatusBadge, type Tone } from '@/components/ui/StatusBadge';
 import { ComeFunziona } from '@/components/ordini-produzione/ComeFunziona';
 import { FilterBar } from '@/components/ui/FilterBar';
 
-// «Ordini produzione» → Prezzi (prova): per ogni riga di despacho, il prezzo della fatturazione ATTUALE e quello calcolato dai valori dei
+// «Schede commesse» → Prezzi (prova): per ogni riga di despacho, il prezzo della fatturazione ATTUALE e quello calcolato dai valori dei
 // componenti (regole di prezzo di questa sezione). Serve solo a confrontare: la fatturazione di oggi non si tocca.
 const TONO: Record<StatoConfronto, Tone> = { uguale: 'success', diverso: 'danger', senza_dati: 'warning' };
 const ETICHETTA: Record<StatoConfronto, string> = { uguale: 'uguale', diverso: 'diverso', senza_dati: 'senza dati' };
@@ -87,7 +87,7 @@ export default function PrezziPage() {
         </FilterBar>
       {!dati || dati.righe.length === 0 ? (
         <div><EmptyState title={dati ? (tutte ? 'Nessuna riga' : 'Nessuna differenza') : 'Carico…'}
-          hint={dati ? 'Se tutto risulta «senza dati» controlla che gli ordini siano arrivati, che i componenti siano nel catalogo e che le regole di Ordini produzione e quelle di prezzo siano attive.' : undefined} /></div>
+          hint={dati ? 'Se tutto risulta «senza dati» controlla che gli ordini siano arrivati, che i componenti siano nel catalogo e che le regole di Schede commesse e quelle di prezzo siano attive.' : undefined} /></div>
       ) : (
         <div className="overflow-x-auto rounded-b-card">
           <table className="w-full text-sm">

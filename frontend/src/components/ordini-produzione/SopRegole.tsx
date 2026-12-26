@@ -31,7 +31,7 @@ const aRegola = (b: Bozza): RegolaSop => {
   return { colonna, tipo: 'sigle', sigle: righe(b.sigle), base: b.base.trim(), unisci: b.unisci || '/' };
 };
 
-/** Controllo SOP, scheda Regole: da quale componente di «Ordini produzione» si ricava ogni colonna del SOP. */
+/** Controllo SOP, scheda Regole: da quale componente di «Schede commesse» si ricava ogni colonna del SOP. */
 export function SopRegole({ colonneSop, onCambia }: { colonneSop: string[]; onCambia: () => void }) {
   const [bozze, setBozze] = useState<Bozza[] | null>(null);
   const [componenti, setComponenti] = useState<string[]>([]);
@@ -99,7 +99,7 @@ export function SopRegole({ colonneSop, onCambia }: { colonneSop: string[]; onCa
               <input className="input !w-48 !py-1 font-semibold" value={b.colonna} aria-label="Colonna del SOP" onChange={e => cambia(i, { colonna: e.target.value })} />
               <select className="input !w-auto !py-1" value={b.tipo} aria-label="Tipo di regola" onChange={e => cambia(i, { tipo: e.target.value as Bozza['tipo'] })}>
                 <option value="sigle">Sigle e valore base</option><option value="colore">Colore (valore di una sigla di colore)</option>
-                <option value="mercato">Mercato (MRKT)</option><option value="componente">Componente (dalle regole di Ordini produzione)</option>
+                <option value="mercato">Mercato (MRKT)</option><option value="componente">Componente (dalle regole di Schede commesse)</option>
               </select>
               <button className="btn-secondary ml-auto !py-1" onClick={() => setBozze(x => x!.filter((_, j) => j !== i))}>Elimina</button>
             </div>
