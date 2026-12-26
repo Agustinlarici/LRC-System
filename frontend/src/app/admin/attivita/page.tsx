@@ -137,9 +137,9 @@ function AccessiTab({ days, escludi }: { days: number; escludi: boolean }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
               <CartesianGrid stroke={C_GRID} vertical={false} />
-              <XAxis dataKey="label" tick={{ fill: C_AXIS, fontSize: 11 }} tickLine={false} axisLine={{ stroke: C_GRID }}
+              <XAxis dataKey="label" tick={{ fill: C_AXIS, fontSize: 12 }} tickLine={false} axisLine={{ stroke: C_GRID }}
                      interval={Math.max(0, Math.ceil(chart.length / 12) - 1)} />
-              <YAxis allowDecimals={false} tick={{ fill: C_AXIS, fontSize: 11 }} tickLine={false} axisLine={false} />
+              <YAxis allowDecimals={false} tick={{ fill: C_AXIS, fontSize: 12 }} tickLine={false} axisLine={false} />
               <Tooltip cursor={{ fill: 'rgba(20,20,22,0.04)' }} contentStyle={{ borderRadius: 12, border: '1px solid #E7E5E4', fontSize: 12 }} />
               <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
               <Bar dataKey="ok"  name="Riusciti"    stackId="a" fill={C_OK}  radius={[0, 0, 0, 0]} />
@@ -259,7 +259,7 @@ function ModuliTab({ days, escludi }: { days: number; escludi: boolean }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data.moduli} layout="vertical" margin={{ top: 0, right: 24, bottom: 0, left: 8 }}>
               <CartesianGrid stroke={C_GRID} horizontal={false} />
-              <XAxis type="number" allowDecimals={false} tick={{ fill: C_AXIS, fontSize: 11 }} tickLine={false} axisLine={false} />
+              <XAxis type="number" allowDecimals={false} tick={{ fill: C_AXIS, fontSize: 12 }} tickLine={false} axisLine={false} />
               <YAxis type="category" dataKey="module" width={170} tick={{ fill: C_AXIS, fontSize: 12 }} tickLine={false} axisLine={false} />
               <Tooltip cursor={{ fill: 'rgba(20,20,22,0.04)' }} contentStyle={{ borderRadius: 12, border: '1px solid #E7E5E4', fontSize: 12 }} />
               <Bar dataKey="pagine" name="Pagine viste" fill={C_OK} radius={[0, 4, 4, 0]} barSize={16} />

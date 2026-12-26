@@ -172,7 +172,7 @@ export default function EvoluzioneAziendalePage() {
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 11, fill: '#374151' }} />
+                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 12, fill: '#374151' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#374151' }} />
                   <Tooltip />
                   <Bar dataKey="Assunzioni" fill="#8ED1B2" radius={[3, 3, 0, 0]} />
@@ -187,7 +187,7 @@ export default function EvoluzioneAziendalePage() {
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 11, fill: '#374151' }} />
+                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 12, fill: '#374151' }} />
                   <YAxis tick={{ fontSize: 12, fill: '#374151' }} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -207,7 +207,7 @@ export default function EvoluzioneAziendalePage() {
               <ResponsiveContainer width="100%" height={280}>
                 <AreaChart data={deptChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 11, fill: '#374151' }} />
+                  <XAxis dataKey="month" minTickGap={24} tick={{ fontSize: 12, fill: '#374151' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#374151' }} />
                   <Tooltip content={<StackTooltip />} wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }} isAnimationActive={false} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />

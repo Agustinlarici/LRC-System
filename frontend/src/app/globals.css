@@ -31,7 +31,7 @@ body {
 }
 .btn-secondary {
   @apply inline-flex items-center justify-center gap-1.5 bg-white hover:bg-stone-50 text-ink-800
-         border border-line text-sm font-medium px-4 py-[7px] rounded-ctl transition-colors
+         border border-stone-300 text-sm font-medium px-4 py-[7px] rounded-ctl transition-colors
          disabled:opacity-50 disabled:cursor-not-allowed;
 }
 .btn-danger {
@@ -43,9 +43,9 @@ body {
   @apply bg-white rounded-card shadow-card p-5;
 }
 .input {
-  @apply w-full bg-stone-100/80 border border-transparent rounded-ctl px-3 py-[7px] text-sm
-         placeholder:text-stone-400 transition-colors
-         focus:outline-none focus:bg-white focus:border-accent focus:ring-4 focus:ring-accent/25;
+  @apply w-full bg-white border border-stone-300 rounded-ctl px-3 py-[7px] text-sm
+         placeholder:text-stone-500 transition-colors
+         focus:outline-none focus:border-accent focus:ring-4 focus:ring-accent/25;
 }
 .label {
   @apply block text-xs font-medium text-muted mb-1;
@@ -101,7 +101,7 @@ html:not(.legacy-ui) select.input {
    orizzontale; in stampa torna la griglia a bordi pieni di prima, identica. */
 .sheet-th {
   @apply sticky top-0 z-10 bg-white border-b border-line px-4 py-3 text-left
-         text-[11px] font-medium uppercase tracking-wider text-muted;
+         text-xs font-medium uppercase tracking-wider text-muted;
 }
 .sheet-td {
   @apply border-b border-stone-100 px-4 py-2.5;
@@ -320,7 +320,7 @@ html.legacy-ui .btn-danger { @apply bg-red-500 hover:bg-red-600 text-white font-
 html.legacy-ui .btn-primary:active, html.legacy-ui .btn-secondary:active, html.legacy-ui .btn-danger:active { transform: none; }
 html.legacy-ui .card { @apply bg-white rounded-xl shadow-sm border border-gray-200 p-6; }
 html.legacy-ui .input {
-  @apply w-full bg-transparent border border-gray-300 rounded-lg px-3 py-2 text-sm
+  @apply w-full bg-transparent border border-gray-300 rounded-lg px-3 py-2 text-sm placeholder:text-stone-400
          focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent;
   transition: none;
 }

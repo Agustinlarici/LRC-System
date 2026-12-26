@@ -494,7 +494,7 @@ export function AnalisiOrganico({ view = 'main' }: { view?: 'main' | 'mansioni' 
             <XAxis dataKey="mese" tick={TICK} />
             <YAxis allowDecimals={false} tick={TICK} />
             <Tooltip cursor={{ fill: '#f3f4f6' }} />
-            <Bar dataKey="count" name="Contratti in scadenza" fill={PALETTE[2]} radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 11, fill: '#374151' }}
+            <Bar dataKey="count" name="Contratti in scadenza" fill={PALETTE[2]} radius={[4, 4, 0, 0]} label={{ position: 'top', fontSize: 12, fill: '#374151' }}
               cursor="pointer" onClick={(d: any) => d.count > 0 && toggleFilter('scadenza', d.mese)}>
               {monthly.map(m => <Cell key={m.key} fill={PALETTE[2]} opacity={!filters.scadenza?.length || filters.scadenza.includes(m.mese) ? 1 : 0.35} />)}
             </Bar>

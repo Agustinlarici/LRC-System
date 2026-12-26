@@ -51,9 +51,13 @@ function AccessDenied() {
   return (
     <div className="flex-1 h-full flex items-center justify-center">
       <div className="text-center max-w-sm">
-        <div className="text-5xl mb-4">🔒</div>
+        <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-stone-200 text-muted">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} className="h-6 w-6" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7 11V7.5a5 5 0 0 1 10 0V11M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" />
+          </svg>
+        </span>
         <h1 className="text-xl font-semibold text-ink-900 mb-2">Accesso negato</h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-muted">
           Non hai i permessi per accedere a questo modulo.<br />
           Contatta l'amministratore.
         </p>
