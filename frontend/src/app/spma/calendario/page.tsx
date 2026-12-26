@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useConfirmDialog } from '@/components/ui/PromptDialog';
 import { PageHeader } from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -146,6 +147,10 @@ export default function SpmaCalendarioPage() {
             className="border border-line rounded px-2 py-1 text-xs text-muted hover:bg-stone-50 ml-1">Oggi</button>
         </div>
       </div>
+
+      {!lineId && (
+        <div className="card"><EmptyState title="Scegli una linea" hint="Il calendario mostra gli orari della linea selezionata qui sopra." /></div>
+      )}
 
       {/* Week grid */}
       {lineId && (
