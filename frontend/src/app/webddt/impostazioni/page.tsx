@@ -101,7 +101,7 @@ export default function WebDdtImpostazioniPage() {
   }
 
   return (<>
-    <div className="p-6 max-w-3xl mx-auto">
+    <div className="max-w-3xl">
       <PageHeader
         title="Impostazioni WebDDT"
         description={<>Associa ogni codice articolo al PO number da usare quando la riga non ha una commessa.</>}

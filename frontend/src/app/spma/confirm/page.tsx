@@ -110,7 +110,7 @@ export default function SpmaConfirmPage() {
           <button
             onClick={sendAll}
             disabled={busy}
-            className="bg-success text-white text-sm px-4 py-2 rounded-ctl hover:bg-success/90 disabled:opacity-50 transition-colors"
+            className="btn-primary text-sm"
           >
             Invia tutti CONFIRMED → SENT
           </button>

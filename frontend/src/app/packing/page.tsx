@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Packing' };
 export default function PackingPage() {
   return (
     <div>
-      <div className="mb-8 flex items-start justify-between">
+      <div className="mb-6 flex items-start justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Packing & Spedizioni</h1>
           <p className="mt-1 text-gray-500">Gestione pallet, spedizioni e liste di imballo</p>

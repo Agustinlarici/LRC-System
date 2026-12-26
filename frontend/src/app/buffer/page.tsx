@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -105,13 +106,9 @@ export default function BufferPage() {
           ))}
         </div>
       ) : linee.length === 0 ? (
-        <div className="card text-center py-16 text-gray-400">
-          <div className="text-5xl mb-4">📦</div>
-          <p className="text-lg font-medium text-gray-600 mb-1">Nessun buffer configurato</p>
-          <p className="text-sm mb-5">Aggiungi un buffer per monitorare le pre-aree di produzione</p>
-          <Link href="/buffer/impostazioni" className="btn-primary inline-block">
-            Vai alle impostazioni
-          </Link>
+        <div className="card">
+          <EmptyState title="Nessun buffer configurato" hint="Aggiungi un buffer per monitorare le pre-aree di produzione"
+            action={<Link href="/buffer/impostazioni" className="btn-primary">Vai alle impostazioni</Link>} />
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

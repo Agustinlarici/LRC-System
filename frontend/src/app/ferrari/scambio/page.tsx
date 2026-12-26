@@ -107,7 +107,7 @@ export default function ScambioPage() {
       />
       <Errore messaggio={errore} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <section className="card">
           <h2 className="font-semibold text-ink-900 mb-1">1. Invia alla IA</h2>
           <p className="text-sm text-muted mb-3">
@@ -150,7 +150,7 @@ export default function ScambioPage() {
       </div>
 
       {esitoImport && (
-        <section className="card mb-8">
+        <section className="card mb-6">
           <h2 className="font-semibold text-ink-900 mb-3">Esito dell&apos;importazione</h2>
           <table className="w-full text-sm">
             <tbody>
@@ -175,7 +175,7 @@ export default function ScambioPage() {
       )}
 
       {inviate.length > 0 && (
-        <section className="card mb-8">
+        <section className="card mb-6">
           <h2 className="font-semibold text-ink-900 mb-1">Inviate, in attesa di risposta</h2>
           <p className="text-sm text-muted mb-3">
             Se la IA non è disponibile si può procedere con la sola VM: la scheda finisce in revisione e non viene mai accettata in automatico.
@@ -199,7 +199,7 @@ export default function ScambioPage() {
         </section>
       )}
 
-      <section className="card mb-8">
+      <section className="card mb-6">
         <h2 className="font-semibold text-ink-900 mb-1">Conoscenza per la IA</h2>
         <p className="text-sm text-muted mb-3">
           Ogni pacchetto verso la IA già include la conoscenza approvata. Questo pacchetto serve solo per aggiornarla senza inviare schede.
@@ -223,7 +223,7 @@ export default function ScambioPage() {
       </section>
 
       <h2 className="font-semibold text-ink-900 mb-3">Storico pacchetti</h2>
-      <div className="bg-white rounded-card border border-line overflow-x-auto mb-8">
+      <div className="bg-white rounded-card border border-line overflow-x-auto mb-6">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line bg-stone-50 text-muted">
@@ -260,7 +260,7 @@ export default function ScambioPage() {
       {rifiutati.length > 0 && (
         <>
           <h2 className="font-semibold text-ink-900 mb-3">Pacchetti rifiutati</h2>
-          <div className="bg-white rounded-card border border-danger/30 divide-y divide-stone-100 mb-8">
+          <div className="bg-white rounded-card border border-danger/30 divide-y divide-stone-100 mb-6">
             {rifiutati.map(r => (
               <div key={r.id} className="px-4 py-2 text-sm">
                 <span className="font-medium">{r.filename ?? 'sconosciuto'}</span>

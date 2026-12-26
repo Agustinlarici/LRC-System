@@ -500,15 +500,15 @@ export function VestiarioView({ tab }: { tab: Tab }) {
         </>}
       />
 
-      {tab === 'riepilogo' && <div className="card !p-0">{filtri}</div>}
+      <Tabs tabs={TABS} value={tab} onChange={t => router.push(TAB_HREF[t])} labels={{ riepilogo: 'Riepilogo', persone: 'Persone e consegne' }} />
+
+      {tab === 'riepilogo' && <div className="card !p-0 [&>div]:border-b-0">{filtri}</div>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tessere.map(t => (
           <StatTile key={t.key} label={t.label} value={t.n} tone={t.warn ? 'warning' : undefined} onClick={t.onClick} active={t.attiva} />
         ))}
       </div>
-
-      <Tabs tabs={TABS} value={tab} onChange={t => router.push(TAB_HREF[t])} labels={{ riepilogo: 'Riepilogo', persone: 'Persone e consegne' }} />
 
       {tab === 'riepilogo' ? (
         loading ? (

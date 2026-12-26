@@ -74,7 +74,7 @@ export default function ProduzioneSyncPage() {
         description="Ordini da Business Central, Forecast EDI (automatico), motore parole chiave e rilevazione colore."
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <SyncButton
           primary
           label="Tutto in sequenza"

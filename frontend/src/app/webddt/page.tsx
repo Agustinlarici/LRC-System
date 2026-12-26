@@ -141,7 +141,7 @@ export default function WebDdtPage() {
   const anySelected = selected.size > 0;
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="max-w-6xl">
       <PageHeader
         title="WebDDT Ferrari"
         description={<>Seleziona le spedizioni e scarica il documento di trasporto in formato Excel.</>}

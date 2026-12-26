@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/lib/auth';
 
@@ -240,6 +241,8 @@ export default function HeatmapPage() {
 
   return (
     <div className="space-y-5">
+
+      <PageHeader title="Heatmap OEE" description="OEE di ogni linea, giorno per giorno" />
 
       {/* ── Month selector ────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3 flex-wrap">

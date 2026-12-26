@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { today, fmtDate, addDays } from '@/lib/utils';
@@ -249,17 +250,11 @@ export default function TurniCalendarioPage() {
 
   return (
     <div>
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Turni — Vista giornaliera</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Gestisci turni, quantità e pause per tutte le linee</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
+      <PageHeader title="Turni — Vista giornaliera" description="Gestisci turni, quantità e pause per tutte le linee" actions={<>
           <button onClick={() => setDate(d => addDays(d, -1))} className="btn-secondary px-3">‹</button>
           <input
             type="date"
-            className="input"
+            className="input !w-44"
             value={date}
             onChange={e => setDate(e.target.value)}
           />
@@ -269,8 +264,7 @@ export default function TurniCalendarioPage() {
           {hasDirty && (
             <button onClick={saveAll} className="btn-primary text-sm">Salva tutte</button>
           )}
-        </div>
-      </div>
+      </>} />
 
       {/* ── Table ── */}
       {loading && <PageLoader />}

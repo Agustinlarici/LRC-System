@@ -9,7 +9,7 @@ export default function CercaQualitaPage() {
   useEffect(() => { document.title = 'Cerca — Qualità'; }, []);
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-5xl">
       <PageHeader
         title="Cerca segnalazioni"
         description={<>Cerca per commessa e componente, confronta le segnalazioni nel tempo</>}

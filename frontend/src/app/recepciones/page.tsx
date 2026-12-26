@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import type { Recepcion } from '@/types';
@@ -256,15 +257,9 @@ export default function RecepcionesPage() {
   const confirmadas = recepciones.filter(r => r.estado === 'confirmado');
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
+    <div className="max-w-3xl space-y-6">
 
-      {/* ── Header ── */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Ricezione DDT</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Documenti di trasporto ricevuti oggi via scanner
-        </p>
-      </div>
+      <PageHeader title="Ricezione DDT" description="Documenti di trasporto ricevuti oggi via scanner" />
 
       {loading && (
         <div className="space-y-3">
