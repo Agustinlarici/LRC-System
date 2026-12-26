@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, Cell,
@@ -79,25 +80,25 @@ interface ProdModelRow {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function oeeTextColor(oee: number | null): string {
-  if (oee == null)         return 'text-gray-400';
-  if (oee >= OEE_TARGET)   return 'text-green-600';
-  if (oee >= 65)           return 'text-yellow-500';
-  return 'text-red-600';
+  if (oee == null)         return 'text-muted';
+  if (oee >= OEE_TARGET)   return 'text-success';
+  if (oee >= 65)           return 'text-warning';
+  return 'text-danger';
 }
 
 function ratioTextColor(pctVal: number | null): string {
-  if (pctVal == null)  return 'text-gray-400';
-  if (pctVal >= 90)     return 'text-green-600';
-  if (pctVal >= 70)     return 'text-yellow-500';
-  return 'text-red-600';
+  if (pctVal == null)  return 'text-muted';
+  if (pctVal >= 90)     return 'text-success';
+  if (pctVal >= 70)     return 'text-warning';
+  return 'text-danger';
 }
 
 function scrapTextColor(conformi: number, deliberati: number): string {
-  if (deliberati === 0) return 'text-gray-400';
+  if (deliberati === 0) return 'text-muted';
   const scrapPct = (deliberati - conformi) / deliberati * 100;
-  if (scrapPct <= 3)  return 'text-green-600';
-  if (scrapPct <= 7)  return 'text-yellow-500';
-  return 'text-red-600';
+  if (scrapPct <= 3)  return 'text-success';
+  if (scrapPct <= 7)  return 'text-warning';
+  return 'text-danger';
 }
 
 function fmtDay(dateStr: string): string {
@@ -180,8 +181,8 @@ function SeriesTooltip({ active, payload, label, suffix }: {
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs space-y-1">
-      <p className="font-medium text-gray-700 mb-1">{label}</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs space-y-1">
+      <p className="font-medium text-ink-700 mb-1">{label}</p>
       {payload.map((p, i) => (
         <p key={i} style={{ color: p.color }} className="font-medium">
           {p.name}: {p.value != null ? `${p.value.toLocaleString('it-IT', { maximumFractionDigits: 1 })}${suffix}` : '—'}
@@ -195,10 +196,10 @@ function ParetoTooltip({ active, payload }: { active?: boolean; payload?: Array<
   if (!active || !payload?.length) return null;
   const r = payload[0].payload;
   return (
-    <div className="bg-white border border-gray-200 rounded-lg shadow-lg p-3 text-xs space-y-1 max-w-[220px]">
-      <p className="font-medium text-gray-700">{r.descrizione}</p>
-      {r.categoria && <p className="text-gray-400">{r.categoria}</p>}
-      <p className="text-gray-600">{fmtHours(r.minuti_totali)} persi · {r.eventi_count} {r.eventi_count === 1 ? 'evento' : 'eventi'}</p>
+    <div className="bg-white border border-line rounded-ctl shadow-lg p-3 text-xs space-y-1 max-w-[220px]">
+      <p className="font-medium text-ink-700">{r.descrizione}</p>
+      {r.categoria && <p className="text-muted">{r.categoria}</p>}
+      <p className="text-muted">{fmtHours(r.minuti_totali)} persi · {r.eventi_count} {r.eventi_count === 1 ? 'evento' : 'eventi'}</p>
     </div>
   );
 }
@@ -232,7 +233,7 @@ function LineaDetailChart({ linea, allDays }: { linea: LineaTrend; allDays: stri
   const tickInterval = Math.max(0, Math.ceil(allDays.length / 14) - 1);
 
   return (
-    <div className="px-4 pb-4 pt-2 bg-gray-50 border-t border-gray-100">
+    <div className="px-4 pb-4 pt-2 bg-stone-50 border-t border-line">
       <ResponsiveContainer width="100%" height={200}>
         <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -245,8 +246,8 @@ function LineaDetailChart({ linea, allDays }: { linea: LineaTrend; allDays: stri
           <Line type="monotone" dataKey="Performance" stroke="#8b5cf6" strokeWidth={1.5} dot={false} strokeDasharray="4 2" connectNulls={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
-      <div className="flex gap-4 text-xs text-gray-400 mt-1 pl-2">
-        <span className="flex items-center gap-1"><span className="w-4 h-0.5 bg-blue-600 inline-block" /> OEE</span>
+      <div className="flex gap-4 text-xs text-muted mt-1 pl-2">
+        <span className="flex items-center gap-1"><span className="w-4 h-0.5 bg-ink-900 inline-block" /> OEE</span>
         <span className="flex items-center gap-1"><span className="w-4 h-0.5 inline-block" style={{ borderTop: '2px dashed #f59e0b' }} /> Disponibilità</span>
         <span className="flex items-center gap-1"><span className="w-4 h-0.5 inline-block" style={{ borderTop: '2px dashed #8b5cf6' }} /> Performance</span>
       </div>
@@ -473,8 +474,8 @@ export default function TrendsPage() {
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
-  if (loading && dayRows.length === 0) return <div className="text-sm text-gray-400 py-16 text-center">Caricamento…</div>;
-  if (error) return <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl px-4 py-10 text-center">{error}</div>;
+  if (loading && dayRows.length === 0) return <div className="text-sm text-muted py-16 text-center">Caricamento…</div>;
+  if (error) return <div className="text-sm text-danger bg-danger-soft border border-danger/30 rounded-ctl px-4 py-10 text-center">{error}</div>;
 
   const headlineDelta = headline.oee_recent != null && headline.oee_prev != null
     ? +(headline.oee_recent - headline.oee_prev).toFixed(1) : null;
@@ -483,28 +484,28 @@ export default function TrendsPage() {
     <div className="space-y-4">
 
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-lg font-medium text-gray-900">Tendenze di produzione</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Andamento dello stabilimento giorno per giorno — OEE, produzione, qualità e fermate</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-gray-500">Giorni:</span>
-          {DAY_OPTIONS.map(n => (
-            <button
-              key={n}
-              onClick={() => { setDaysParam(n); setExpanded(null); }}
-              className={`px-2.5 py-1 text-xs rounded-lg font-medium transition-colors ${
-                daysParam === n ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >{n}g</button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        title="Tendenze di produzione"
+        description={<>Andamento dello stabilimento giorno per giorno — OEE, produzione, qualità e fermate</>}
+        actions={<>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted">Giorni:</span>
+            {DAY_OPTIONS.map(n => (
+              <button
+                key={n}
+                onClick={() => { setDaysParam(n); setExpanded(null); }}
+                className={`px-2.5 py-1 text-xs rounded-ctl font-medium transition-colors ${
+                  daysParam === n ? 'bg-ink-900 text-white' : 'bg-stone-100 text-muted hover:bg-stone-200'
+                }`}
+              >{n}g</button>
+            ))}
+          </div>
+        </>}
+      />
 
       {/* ── Filters ────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-gray-500">Filtri:</span>
+        <span className="text-xs text-muted">Filtri:</span>
         <MultiSelectFilter
           label="Linea"
           options={filterOptions?.linee.map(l => l.id) ?? []}
@@ -517,66 +518,66 @@ export default function TrendsPage() {
         {(selLinee.size > 0 || selModelli.size > 0 || selComponenti.size > 0) && (
           <button
             onClick={() => { setSelLinee(new Set()); setSelModelli(new Set()); setSelComponenti(new Set()); }}
-            className="text-xs text-gray-400 hover:text-gray-600 underline"
+            className="text-xs text-muted hover:text-muted underline"
           >
             Rimuovi tutti i filtri
           </button>
         )}
-        {loading && <span className="text-xs text-gray-400">Aggiornamento…</span>}
+        {loading && <span className="text-xs text-muted">Aggiornamento…</span>}
       </div>
       {modelFilterActive && hasAmbiguousLines && (
-        <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+        <p className="text-xs text-warning bg-warning-soft border border-warning/30 rounded-ctl px-3 py-1.5">
           Una o più linee selezionate producono più di un modello/componente: per quelle linee OEE, disponibilità e piano restano a livello linea (non scomposti per modello). I pezzi reali prodotti riflettono comunque esattamente il filtro selezionato.
         </p>
       )}
 
       {/* ── Headline KPI strip ─────────────────────────────────────────── */}
       <div className="card p-0 overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-gray-100 lg:divide-y-0 lg:divide-x">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y divide-line lg:divide-y-0 lg:divide-x">
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">OEE stabilimento (7gg)</p>
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">OEE stabilimento (7gg)</p>
             <p className={`text-4xl font-semibold leading-none mt-2 ${oeeTextColor(headline.oee_recent)}`}>
               {headline.oee_recent != null ? `${headline.oee_recent.toFixed(1)}%` : '—'}
             </p>
             <p className="text-xs mt-2">
               {headlineDelta != null ? (
-                <span className={headlineDelta > 0 ? 'text-green-600' : headlineDelta < 0 ? 'text-red-500' : 'text-gray-400'}>
+                <span className={headlineDelta > 0 ? 'text-success' : headlineDelta < 0 ? 'text-danger' : 'text-muted'}>
                   {headlineDelta > 0 ? '▲' : headlineDelta < 0 ? '▼' : '●'} {headlineDelta > 0 ? '+' : ''}{headlineDelta.toFixed(1)}% vs 7gg prec.
                 </span>
-              ) : <span className="text-gray-400">dati insufficienti</span>}
+              ) : <span className="text-muted">dati insufficienti</span>}
             </p>
           </div>
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Produzione (periodo)</p>
-            <p className="text-4xl font-semibold leading-none mt-2 text-gray-900">
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">Produzione (periodo)</p>
+            <p className="text-4xl font-semibold leading-none mt-2 text-ink-900">
               {headline.prod_pct != null ? `${headline.prod_pct}%` : '—'}
-              <span className="text-lg font-medium text-gray-400"> del piano</span>
+              <span className="text-lg font-medium text-muted"> del piano</span>
             </p>
-            <p className="text-xs text-gray-400 mt-2">
+            <p className="text-xs text-muted mt-2">
               {headline.totReale.toLocaleString('it-IT')} / {headline.totPiano.toLocaleString('it-IT')} pezzi
             </p>
           </div>
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Scrap (periodo)</p>
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">Scrap (periodo)</p>
             <p className={`text-4xl font-semibold leading-none mt-2 ${
-              headline.scrap_pct == null ? 'text-gray-300' : headline.scrap_pct <= 3 ? 'text-green-600' : headline.scrap_pct <= 7 ? 'text-yellow-500' : 'text-red-600'
+              headline.scrap_pct == null ? 'text-stone-300' : headline.scrap_pct <= 3 ? 'text-success' : headline.scrap_pct <= 7 ? 'text-warning' : 'text-danger'
             }`}>
               {headline.scrap_pct != null ? `${headline.scrap_pct}%` : '—'}
             </p>
-            <p className="text-xs text-gray-400 mt-2">quota pezzi non conformi</p>
+            <p className="text-xs text-muted mt-2">quota pezzi non conformi</p>
           </div>
           <div className="p-5">
-            <p className="text-sm font-medium text-gray-400 uppercase tracking-wide">Tempo perso (periodo)</p>
-            <p className="text-4xl font-semibold leading-none mt-2 text-gray-900">{fmtHours(headline.totFermo)}</p>
-            <p className="text-xs text-gray-400 mt-2">somma fermate sulle linee filtrate</p>
+            <p className="text-sm font-medium text-muted uppercase tracking-wide">Tempo perso (periodo)</p>
+            <p className="text-4xl font-semibold leading-none mt-2 text-ink-900">{fmtHours(headline.totFermo)}</p>
+            <p className="text-xs text-muted mt-2">somma fermate sulle linee filtrate</p>
           </div>
         </div>
       </div>
 
       {/* ── Main trend: daily OEE + moving average ────────────────────── */}
       <div className="card">
-        <p className="text-base font-medium text-gray-700 mb-1">Andamento OEE — stabilimento</p>
-        <p className="text-xs text-gray-400 mb-2">Punti: OEE giornaliero. Linea blu: media mobile {MA_WINDOW} giorni.</p>
+        <p className="text-base font-medium text-ink-700 mb-1">Andamento OEE — stabilimento</p>
+        <p className="text-xs text-muted mb-2">Punti: OEE giornaliero. Linea blu: media mobile {MA_WINDOW} giorni.</p>
         <ResponsiveContainer width="100%" height={260}>
           <LineChart data={mainChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -593,8 +594,8 @@ export default function TrendsPage() {
       {/* ── Two-panel: cumulative S-curve + OEE decomposition ─────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="card">
-          <p className="text-base font-medium text-gray-700 mb-1">Produzione cumulata — reale vs piano</p>
-          <p className="text-xs text-gray-400 mb-2">Se la linea blu cade sotto la grigia, si sta accumulando ritardo sul piano.</p>
+          <p className="text-base font-medium text-ink-700 mb-1">Produzione cumulata — reale vs piano</p>
+          <p className="text-xs text-muted mb-2">Se la linea blu cade sotto la grigia, si sta accumulando ritardo sul piano.</p>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={cumChartData} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -608,8 +609,8 @@ export default function TrendsPage() {
         </div>
 
         <div className="card">
-          <p className="text-base font-medium text-gray-700 mb-1">Scomposizione OEE</p>
-          <p className="text-xs text-gray-400 mb-2">Quale dei 3 fattori sta trascinando giù l&apos;OEE.</p>
+          <p className="text-base font-medium text-ink-700 mb-1">Scomposizione OEE</p>
+          <p className="text-xs text-muted mb-2">Quale dei 3 fattori sta trascinando giù l&apos;OEE.</p>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={decompChartData} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -627,8 +628,8 @@ export default function TrendsPage() {
       {/* ── Downtime Pareto + Produzione per modello ──────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="card lg:col-span-2">
-          <p className="text-base font-medium text-gray-700 mb-1">Fermate per motivo</p>
-          <p className="text-xs text-gray-400 mb-2">Dove intervenire prima: i motivi che hanno rubato più tempo nel periodo.</p>
+          <p className="text-base font-medium text-ink-700 mb-1">Fermate per motivo</p>
+          <p className="text-xs text-muted mb-2">Dove intervenire prima: i motivi che hanno rubato più tempo nel periodo.</p>
           {paretoTop.length > 0 ? (
             <ResponsiveContainer width="100%" height={Math.max(200, paretoTop.length * 32)}>
               <BarChart data={paretoTop} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 8 }}>
@@ -642,27 +643,27 @@ export default function TrendsPage() {
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-sm text-gray-400 text-center py-12">Nessuna fermata registrata nel periodo</p>
+            <p className="text-sm text-muted text-center py-12">Nessuna fermata registrata nel periodo</p>
           )}
         </div>
 
         <div className="card">
-          <p className="text-base font-medium text-gray-700 mb-1">Produzione per modello</p>
-          <p className="text-xs text-gray-400 mb-3">Pezzi reali totali nel periodo, per modello.</p>
+          <p className="text-base font-medium text-ink-700 mb-1">Produzione per modello</p>
+          <p className="text-xs text-muted mb-3">Pezzi reali totali nel periodo, per modello.</p>
           {prodByModello.length > 0 ? (
             <div className="space-y-2.5">
               {prodByModello.map(m => (
                 <div key={m.modello} className="flex items-center gap-2">
-                  <span className="text-sm text-gray-700 truncate w-16 shrink-0">{m.modello}</span>
-                  <div className="flex-1 bg-gray-100 rounded-full h-2 min-w-0">
-                    <div className="h-2 rounded-full bg-blue-400" style={{ width: `${pct(m.pezzi, maxModelloPezzi)}%` }} />
+                  <span className="text-sm text-ink-700 truncate w-16 shrink-0">{m.modello}</span>
+                  <div className="flex-1 bg-stone-100 rounded-full h-2 min-w-0">
+                    <div className="h-2 rounded-full bg-ink-900" style={{ width: `${pct(m.pezzi, maxModelloPezzi)}%` }} />
                   </div>
-                  <span className="text-xs text-gray-500 shrink-0 w-12 text-right">{m.pezzi.toLocaleString('it-IT')}</span>
+                  <span className="text-xs text-muted shrink-0 w-12 text-right">{m.pezzi.toLocaleString('it-IT')}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-gray-400 text-center py-12">Nessun dato</p>
+            <p className="text-sm text-muted text-center py-12">Nessun dato</p>
           )}
         </div>
       </div>
@@ -670,17 +671,17 @@ export default function TrendsPage() {
       {/* ── Linee più colpite dalle fermate ────────────────────────────── */}
       {topLinee.length > 0 && (
         <div className="card">
-          <p className="text-base font-medium text-gray-700 mb-1">Linee più colpite dalle fermate</p>
-          <p className="text-xs text-gray-400 mb-3">Minuti persi totali per linea nel periodo.</p>
+          <p className="text-base font-medium text-ink-700 mb-1">Linee più colpite dalle fermate</p>
+          <p className="text-xs text-muted mb-3">Minuti persi totali per linea nel periodo.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5">
             {topLinee.map((l, i) => (
               <div key={l.linea_id} className="flex items-center gap-2">
-                <span className="text-xs text-gray-300 w-4 shrink-0 text-right">{i + 1}</span>
-                <span className="text-sm text-gray-700 truncate w-28 shrink-0">{l.nome}</span>
-                <div className="flex-1 bg-gray-100 rounded-full h-2 min-w-0">
+                <span className="text-xs text-stone-300 w-4 shrink-0 text-right">{i + 1}</span>
+                <span className="text-sm text-ink-700 truncate w-28 shrink-0">{l.nome}</span>
+                <div className="flex-1 bg-stone-100 rounded-full h-2 min-w-0">
                   <div className="h-2 rounded-full bg-red-400" style={{ width: `${pct(l.minuti_totali, maxLineaMinuti)}%` }} />
                 </div>
-                <span className="text-xs text-gray-500 shrink-0 w-10 text-right">{fmtHours(l.minuti_totali)}</span>
+                <span className="text-xs text-muted shrink-0 w-10 text-right">{fmtHours(l.minuti_totali)}</span>
               </div>
             ))}
           </div>
@@ -689,23 +690,23 @@ export default function TrendsPage() {
 
       {/* ── Per-line drill-down table ──────────────────────────────────── */}
       <div className="card overflow-hidden p-0">
-        <div className="px-4 py-2.5 bg-gray-50 border-b border-gray-100">
-          <p className="text-sm font-medium text-gray-600">Dettaglio per linea</p>
+        <div className="px-4 py-2.5 bg-stone-50 border-b border-line">
+          <p className="text-sm font-medium text-muted">Dettaglio per linea</p>
         </div>
-        <div className="grid grid-cols-[minmax(110px,1fr)_90px_90px_minmax(110px,1.2fr)_80px_90px_100px] gap-x-3 px-4 py-2.5 bg-gray-50 border-b border-gray-100 text-xs font-medium text-gray-400 uppercase tracking-wide">
-          <button onClick={() => setSortBy('nome')} className={`text-left hover:text-gray-700 transition-colors ${sortBy === 'nome' ? 'text-blue-600' : ''}`}>
+        <div className="grid grid-cols-[minmax(110px,1fr)_90px_90px_minmax(110px,1.2fr)_80px_90px_100px] gap-x-3 px-4 py-2.5 bg-stone-50 border-b border-line text-xs font-medium text-muted uppercase tracking-wide">
+          <button onClick={() => setSortBy('nome')} className={`text-left hover:text-ink-700 transition-colors ${sortBy === 'nome' ? 'text-accent-ink' : ''}`}>
             Linea {sortBy === 'nome' ? '↑' : ''}
           </button>
-          <button onClick={() => setSortBy('oee')} className={`text-right hover:text-gray-700 transition-colors ${sortBy === 'oee' ? 'text-blue-600' : ''}`}>
+          <button onClick={() => setSortBy('oee')} className={`text-right hover:text-ink-700 transition-colors ${sortBy === 'oee' ? 'text-accent-ink' : ''}`}>
             OEE (7gg) {sortBy === 'oee' ? '↑' : ''}
           </button>
           <div className="text-right">Δ 7gg</div>
           <div className="text-center">Andamento</div>
           <div className="text-right">Disp.</div>
-          <button onClick={() => setSortBy('prod')} className={`text-right hover:text-gray-700 transition-colors ${sortBy === 'prod' ? 'text-blue-600' : ''}`}>
+          <button onClick={() => setSortBy('prod')} className={`text-right hover:text-ink-700 transition-colors ${sortBy === 'prod' ? 'text-accent-ink' : ''}`}>
             Prod. {sortBy === 'prod' ? '↑' : ''}
           </button>
-          <button onClick={() => setSortBy('scrap')} className={`text-right hover:text-gray-700 transition-colors ${sortBy === 'scrap' ? 'text-blue-600' : ''}`}>
+          <button onClick={() => setSortBy('scrap')} className={`text-right hover:text-ink-700 transition-colors ${sortBy === 'scrap' ? 'text-accent-ink' : ''}`}>
             Qualità {sortBy === 'scrap' ? '↑' : ''}
           </button>
         </div>
@@ -717,15 +718,15 @@ export default function TrendsPage() {
           const isExpanded = expanded === l.linea_id;
 
           return (
-            <div key={l.linea_id} className="border-b border-gray-50 last:border-b-0">
+            <div key={l.linea_id} className="border-b border-line last:border-b-0">
               <div
                 onClick={() => setExpanded(isExpanded ? null : l.linea_id)}
-                className="grid grid-cols-[minmax(110px,1fr)_90px_90px_minmax(110px,1.2fr)_80px_90px_100px] gap-x-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors items-center"
+                className="grid grid-cols-[minmax(110px,1fr)_90px_90px_minmax(110px,1.2fr)_80px_90px_100px] gap-x-3 px-4 py-3 cursor-pointer hover:bg-stone-50 transition-colors items-center"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs text-gray-300 w-5 shrink-0 text-right">{rank + 1}</span>
-                  <span className="text-sm font-medium text-gray-800 truncate">{l.nome}</span>
-                  {isExpanded && <span className="text-gray-300 text-xs">▲</span>}
+                  <span className="text-xs text-stone-300 w-5 shrink-0 text-right">{rank + 1}</span>
+                  <span className="text-sm font-medium text-ink-900 truncate">{l.nome}</span>
+                  {isExpanded && <span className="text-stone-300 text-xs">▲</span>}
                 </div>
 
                 <div className="text-right">
@@ -736,10 +737,10 @@ export default function TrendsPage() {
 
                 <div className="text-right">
                   {delta != null ? (
-                    <span className={`text-xs font-medium ${delta > 0 ? 'text-green-600' : delta < 0 ? 'text-red-500' : 'text-gray-400'}`}>
+                    <span className={`text-xs font-medium ${delta > 0 ? 'text-success' : delta < 0 ? 'text-danger' : 'text-muted'}`}>
                       {delta > 0 ? '▲' : delta < 0 ? '▼' : '●'} {delta > 0 ? '+' : ''}{delta.toFixed(1)}%
                     </span>
-                  ) : <span className="text-xs text-gray-300">—</span>}
+                  ) : <span className="text-xs text-stone-300">—</span>}
                 </div>
 
                 <div className="min-w-0">
@@ -758,7 +759,7 @@ export default function TrendsPage() {
                   <span className={`text-sm font-medium ${ratioTextColor(prodPct)}`}>
                     {prodPct != null ? `${prodPct}%` : '—'}
                   </span>
-                  <p className="text-[10px] text-gray-400">{l.total_pezzi_reali.toLocaleString('it-IT')} pz</p>
+                  <p className="text-[10px] text-muted">{l.total_pezzi_reali.toLocaleString('it-IT')} pz</p>
                 </div>
 
                 {/* Qualità — text + color */}
@@ -768,9 +769,9 @@ export default function TrendsPage() {
                       <span className={`text-sm font-medium ${scrapTextColor(l.total_conformi, l.total_deliberati)}`}>
                         {scrap! > 0 ? `${scrap} scrap` : 'OK'}
                       </span>
-                      <p className="text-[10px] text-gray-400">{((l.total_deliberati - l.total_conformi) / l.total_deliberati * 100).toFixed(1)}%</p>
+                      <p className="text-[10px] text-muted">{((l.total_deliberati - l.total_conformi) / l.total_deliberati * 100).toFixed(1)}%</p>
                     </>
-                  ) : <span className="text-xs text-gray-300">—</span>}
+                  ) : <span className="text-xs text-stone-300">—</span>}
                 </div>
               </div>
 
@@ -780,7 +781,7 @@ export default function TrendsPage() {
         })}
 
         {sorted.length === 0 && (
-          <p className="text-sm text-gray-400 text-center py-12">Nessun dato disponibile per il periodo/filtri selezionati</p>
+          <p className="text-sm text-muted text-center py-12">Nessun dato disponibile per il periodo/filtri selezionati</p>
         )}
       </div>
 

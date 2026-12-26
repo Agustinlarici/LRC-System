@@ -1,5 +1,8 @@
 'use client';
 
+import { Tabs } from '@/components/ui/Tabs';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { PageHeader } from '@/components/ui/PageHeader';
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -13,6 +16,7 @@ type Tab = 'Linee' | 'Categorie' | 'Modelli' | 'Stazioni' | 'Mapping iKnow' | 'C
 // ─── Linee ────────────────────────────────────────────────────────────────────
 
 function TabLinee() {
+  const { confirm, dialog } = useConfirmDialog();
   const [lines,   setLines]   = useState<SpmaLine[]>([]);
   const [name,    setName]    = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,23 +39,23 @@ function TabLinee() {
   }
 
   async function del(id: number) {
-    if (!confirm('Eliminare questa linea? Verranno rimossi anche commesse e stazioni associate.')) return;
+    if (!await confirm({ title: 'Eliminare questa linea? Verranno rimossi anche commesse e stazioni associate.', danger: true, confirmLabel: 'Elimina' })) return;
     await api.delete(`/api/spma/lines/${id}`);
     setLines(prev => prev.filter(l => l.id !== id));
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
-  return (
+  return (<>
     <div className="space-y-4">
       <div className="flex gap-2">
         <input value={name} onChange={e => setName(e.target.value)}
           placeholder="Nome linea (es. Linea 1)"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-2 focus:ring-accent"
           onKeyDown={e => e.key === 'Enter' && add()}
         />
         <button onClick={add} disabled={busy || !name.trim()}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           Aggiungi
         </button>
       </div>
@@ -61,12 +65,14 @@ function TabLinee() {
         onDelete={del}
       />
     </div>
-  );
+    {dialog}
+  </>);
 }
 
 // ─── Categorie ────────────────────────────────────────────────────────────────
 
 function TabCategorie() {
+  const { confirm, dialog } = useConfirmDialog();
   const [cats,    setCats]    = useState<SpmaCategory[]>([]);
   const [name,    setName]    = useState('');
   const [order,   setOrder]   = useState('0');
@@ -92,28 +98,28 @@ function TabCategorie() {
   }
 
   async function del(id: number) {
-    if (!confirm('Eliminare questa categoria? Rimuoverà tutti i requisiti e le stazioni associate.')) return;
+    if (!await confirm({ title: 'Eliminare questa categoria? Rimuoverà tutti i requisiti e le stazioni associate.', danger: true, confirmLabel: 'Elimina' })) return;
     await api.delete(`/api/spma/categories/${id}`);
     setCats(prev => prev.filter(c => c.id !== id));
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
-  return (
+  return (<>
     <div className="space-y-4">
       <div className="flex gap-2 flex-wrap">
         <input value={name} onChange={e => setName(e.target.value)}
           placeholder="Nome categoria (es. Paraurti Anteriore)"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 min-w-48 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm flex-1 min-w-48 focus:outline-none focus:ring-2 focus:ring-accent"
           onKeyDown={e => e.key === 'Enter' && add()}
         />
         <input value={order} onChange={e => setOrder(e.target.value)}
           placeholder="Ordine"
           type="number" min="0"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-24 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm w-24 focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <button onClick={add} disabled={busy || !name.trim()}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           Aggiungi
         </button>
       </div>
@@ -123,7 +129,8 @@ function TabCategorie() {
         onDelete={del}
       />
     </div>
-  );
+    {dialog}
+  </>);
 }
 
 // ─── Requisiti Modello ────────────────────────────────────────────────────────
@@ -166,31 +173,31 @@ function TabModelli() {
     setReqs(prev => prev.filter(r => r.id !== id));
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted">
         Definisce quali categorie di componenti sono necessarie per ogni codice modello.
       </p>
       <div className="flex gap-2 flex-wrap">
         <input value={model} onChange={e => setModel(e.target.value)}
           placeholder="Codice modello (es. X500)"
           list="models-list"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 min-w-32 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm flex-1 min-w-32 focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <datalist id="models-list">{models.map(m => <option key={m} value={m} />)}</datalist>
         <select value={catId} onChange={e => setCatId(e.target.value)}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
           <option value="">Seleziona categoria</option>
           {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <input value={prod} onChange={e => setProd(e.target.value)}
           placeholder="Produttore (opz.)"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-36 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm w-36 focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <button onClick={add} disabled={busy || !model.trim() || !catId}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           Aggiungi
         </button>
       </div>
@@ -248,31 +255,31 @@ function TabStazioni() {
     setStations(prev => prev.filter(s => s.id !== id));
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted">
         Stazione N = il componente viene montato N posizioni avanti nella sequenza.
         Es. stazione 1 = montato sullo stesso veicolo, stazione 3 = montato sul 3° veicolo successivo.
       </p>
       <div className="flex gap-2 flex-wrap">
         <select value={lineId} onChange={e => setLineId(e.target.value)}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
           <option value="">Linea</option>
           {lines.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
         <select value={catId} onChange={e => setCatId(e.target.value)}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
           <option value="">Categoria</option>
           {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <input value={station} onChange={e => setStation(e.target.value)}
           placeholder="N° stazione" type="number" min="1"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <button onClick={add} disabled={busy || !lineId || !catId || !station}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           Salva
         </button>
       </div>
@@ -296,35 +303,35 @@ function TableList({
   onEdit?: (id: number) => void;
 }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-gray-400 py-4 text-center">Nessun elemento</p>;
+    return <p className="text-sm text-muted py-4 text-center">Nessun elemento</p>;
   }
   return (
-    <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+    <div className="bg-white rounded-ctl border border-line overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-gray-200 bg-gray-50 text-gray-500">
+          <tr className="border-b border-line bg-stone-50 text-muted">
             {headers.map(h => <th key={h} className="py-2.5 px-4 text-left font-medium">{h}</th>)}
             <th className="py-2.5 px-4" />
           </tr>
         </thead>
         <tbody>
           {rows.map(row => (
-            <tr key={row.id} className="border-b border-gray-100 hover:bg-gray-50">
+            <tr key={row.id} className="border-b border-line hover:bg-stone-50">
               {row.cells.map((c, i) => (
-                <td key={i} className="py-2 px-4 text-gray-700">{c}</td>
+                <td key={i} className="py-2 px-4 text-ink-700">{c}</td>
               ))}
               <td className="py-2 px-4 text-right whitespace-nowrap">
                 {onEdit && (
                   <button
                     onClick={() => onEdit(row.id)}
-                    className="text-xs text-blue-600 hover:text-blue-800 transition-colors mr-3"
+                    className="text-xs text-accent-ink hover:text-accent-ink transition-colors mr-3"
                   >
                     Modifica
                   </button>
                 )}
                 <button
                   onClick={() => onDelete(row.id)}
-                  className="text-xs text-red-500 hover:text-red-700 transition-colors"
+                  className="text-xs text-danger hover:text-danger transition-colors"
                 >
                   Elimina
                 </button>
@@ -409,11 +416,11 @@ function TabMapping() {
     if (editId === id) cancelEdit();
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted">
         Collega il nome del componente in iKnow/WebThron alla categoria Avanzamento Prod corrispondente.
         Usato dal grafico Lead Time per filtrare e abbinare le fasi.
         Le categorie Programma Produzione possono essere più di una: per ogni commessa esiste un solo articolo di quelle categorie.
@@ -424,23 +431,23 @@ function TabMapping() {
           placeholder="Nome componente iKnow (es. PARAURTI ANT)"
           disabled={editId !== null}
           list="iknow-list"
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1 min-w-48 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border border-line rounded-ctl px-3 py-2 text-sm flex-1 min-w-48 focus:outline-none focus:ring-2 focus:ring-accent"
           onKeyDown={e => e.key === 'Enter' && add()}
         />
         <datalist id="iknow-list">{compAll.map(c => <option key={c} value={c} />)}</datalist>
         <select value={catId} onChange={e => setCatId(e.target.value)} disabled={editId !== null}
-          className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50">
+          className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-stone-50">
           <option value="">Categoria Avanzamento Prod</option>
           {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <details className="relative">
-          <summary className="border border-gray-200 rounded-lg px-3 py-2 text-sm cursor-pointer select-none bg-white">
+          <summary className="border border-line rounded-ctl px-3 py-2 text-sm cursor-pointer select-none bg-white">
             {prodSel.length ? `Categorie Programma Produzione (${prodSel.length})` : 'Categorie Programma Produzione'}
           </summary>
-          <div className="absolute z-10 mt-1 w-72 max-h-64 overflow-auto bg-white border border-gray-200 rounded-lg shadow-lg p-2 space-y-1">
-            {prodAll.length === 0 && <p className="text-xs text-gray-400 px-1">Nessuna categoria disponibile</p>}
+          <div className="absolute z-10 mt-1 w-72 max-h-64 overflow-auto bg-white border border-line rounded-ctl shadow-lg p-2 space-y-1">
+            {prodAll.length === 0 && <p className="text-xs text-muted px-1">Nessuna categoria disponibile</p>}
             {prodAll.map(cat => (
-              <label key={cat} className="flex items-center gap-2 text-sm px-1 hover:bg-gray-50 cursor-pointer">
+              <label key={cat} className="flex items-center gap-2 text-sm px-1 hover:bg-stone-50 cursor-pointer">
                 <input type="checkbox" checked={prodSel.includes(cat)}
                   onChange={e => setProdSel(prev => e.target.checked ? [...prev, cat] : prev.filter(x => x !== cat))} />
                 {cat}
@@ -449,12 +456,12 @@ function TabMapping() {
           </div>
         </details>
         <button onClick={editId !== null ? saveEdit : add} disabled={busy || !iknow.trim() || !catId}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           {editId !== null ? 'Salva' : 'Aggiungi'}
         </button>
         {editId !== null && (
           <button onClick={cancelEdit}
-            className="border border-gray-200 px-4 py-2 text-sm rounded-lg hover:bg-gray-50 transition-colors">
+            className="border border-line px-4 py-2 text-sm rounded-ctl hover:bg-stone-50 transition-colors">
             Annulla
           </button>
         )}
@@ -499,17 +506,17 @@ function TabCalendario() {
     } finally { setBusy(false); }
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted">
         Orari di lavoro predefiniti per giorno della settimana. Applicati automaticamente ai giorni presenti nei nuovi Excel importati (solo se il giorno non esiste già nel calendario).
       </p>
-      <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+      <div className="bg-white rounded-ctl border border-line overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 bg-gray-50 text-gray-500">
+            <tr className="border-b border-line bg-stone-50 text-muted">
               <th className="py-2.5 px-4 text-left font-medium">Giorno</th>
               <th className="py-2.5 px-4 text-center font-medium">Lavorativo</th>
               <th className="py-2.5 px-4 text-left font-medium">Inizio turno</th>
@@ -518,8 +525,8 @@ function TabCalendario() {
           </thead>
           <tbody>
             {rows.map(r => (
-              <tr key={r.day_of_week} className="border-b border-gray-100">
-                <td className="py-2 px-4 font-medium text-gray-700">{DAY_NAMES[r.day_of_week]}</td>
+              <tr key={r.day_of_week} className="border-b border-line">
+                <td className="py-2 px-4 font-medium text-ink-700">{DAY_NAMES[r.day_of_week]}</td>
                 <td className="py-2 px-4 text-center">
                   <input type="checkbox" checked={r.is_working}
                     onChange={e => update(r.day_of_week, 'is_working', e.target.checked)}
@@ -528,12 +535,12 @@ function TabCalendario() {
                 <td className="py-2 px-4">
                   <input type="time" value={r.shift_start ?? ''} disabled={!r.is_working}
                     onChange={e => update(r.day_of_week, 'shift_start', e.target.value || null)}
-                    className="border border-gray-200 rounded px-2 py-1 text-sm disabled:opacity-40" />
+                    className="border border-line rounded px-2 py-1 text-sm disabled:opacity-40" />
                 </td>
                 <td className="py-2 px-4">
                   <input type="time" value={r.shift_end ?? ''} disabled={!r.is_working}
                     onChange={e => update(r.day_of_week, 'shift_end', e.target.value || null)}
-                    className="border border-gray-200 rounded px-2 py-1 text-sm disabled:opacity-40" />
+                    className="border border-line rounded px-2 py-1 text-sm disabled:opacity-40" />
                 </td>
               </tr>
             ))}
@@ -542,14 +549,14 @@ function TabCalendario() {
       </div>
       <div className="flex items-center gap-3">
         <button onClick={save} disabled={busy}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           {busy ? 'Salvataggio...' : 'Salva defaults'}
         </button>
-        {saved && <span className="text-sm text-green-600">Salvato</span>}
+        {saved && <span className="text-sm text-success">Salvato</span>}
       </div>
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-muted">
         Per visualizzare e modificare il calendario giornaliero →{' '}
-        <Link href="/spma/calendario" className="text-blue-600 hover:underline">Calendario Avanzamento Prod</Link>
+        <Link href="/spma/calendario" className="text-accent-ink hover:underline">Calendario Avanzamento Prod</Link>
       </p>
     </div>
   );
@@ -605,16 +612,16 @@ function TabSequenzaFasi() {
     setPhases(prev => prev.filter(p => p.id !== id));
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted">
         Configura le fasi iKnow in ordine per ogni categoria di componente, con la durata stimata in minuti di lavoro.
         Il sistema usa queste fasi per calcolare dove dovrebbe essere ogni componente rispetto al montaggio.
       </p>
       <select value={catId} onChange={e => setCatId(e.target.value)}
-        className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
         <option value="">Seleziona categoria</option>
         {cats.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
@@ -622,10 +629,10 @@ function TabSequenzaFasi() {
       {catId && (
         <>
           {phases.length > 0 && (
-            <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+            <div className="bg-white rounded-ctl border border-line overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50 text-gray-500">
+                  <tr className="border-b border-line bg-stone-50 text-muted">
                     <th className="py-2.5 px-4 text-left font-medium">Ordine</th>
                     <th className="py-2.5 px-4 text-left font-medium">Fase iKnow</th>
                     <th className="py-2.5 px-4 text-left font-medium">Durata (min)</th>
@@ -634,13 +641,13 @@ function TabSequenzaFasi() {
                 </thead>
                 <tbody>
                   {phases.map(p => (
-                    <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-2 px-4 text-gray-500">{p.order_index}</td>
+                    <tr key={p.id} className="border-b border-line hover:bg-stone-50">
+                      <td className="py-2 px-4 text-muted">{p.order_index}</td>
                       <td className="py-2 px-4 font-medium">{p.fase_name}</td>
-                      <td className="py-2 px-4 text-gray-600">{p.duration_minutes} min</td>
+                      <td className="py-2 px-4 text-muted">{p.duration_minutes} min</td>
                       <td className="py-2 px-4 text-right">
                         <button onClick={() => del(p.id)}
-                          className="text-xs text-red-500 hover:text-red-700 transition-colors">
+                          className="text-xs text-danger hover:text-danger transition-colors">
                           Elimina
                         </button>
                       </td>
@@ -653,26 +660,26 @@ function TabSequenzaFasi() {
 
           <div className="flex gap-2 flex-wrap items-end">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">Ordine</label>
+              <label className="text-xs text-muted">Ordine</label>
               <input value={orderIndex} onChange={e => setOrderIndex(e.target.value)}
                 type="number" min="1" placeholder="1"
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-20 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="border border-line rounded-ctl px-3 py-2 text-sm w-20 focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
             <div className="flex flex-col gap-1 flex-1 min-w-52">
-              <label className="text-xs text-gray-500">Fase iKnow</label>
+              <label className="text-xs text-muted">Fase iKnow</label>
               <input value={faseName} onChange={e => setFaseName(e.target.value)}
                 list="fasi-list" placeholder="es. DELIBERA VERNICIATURA"
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
               <datalist id="fasi-list">{faseAll.map(f => <option key={f} value={f} />)}</datalist>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-gray-500">Durata (min)</label>
+              <label className="text-xs text-muted">Durata (min)</label>
               <input value={durationMin} onChange={e => setDurationMin(e.target.value)}
                 type="number" min="1" placeholder="240"
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                className="border border-line rounded-ctl px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-accent" />
             </div>
             <button onClick={add} disabled={busy || !faseName.trim() || !orderIndex || !durationMin}
-              className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+              className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
               Aggiungi
             </button>
           </div>
@@ -743,54 +750,54 @@ function TabAlert() {
     finally { setReporting(false); }
   }
 
-  if (loading) return <p className="text-gray-400">Caricamento...</p>;
+  if (loading) return <p className="text-muted">Caricamento...</p>;
 
-  const inp = 'border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+  const inp = 'border border-line rounded-ctl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent';
 
   return (
     <div className="space-y-6 max-w-lg">
 
       {/* Soglie */}
       <div className="space-y-4">
-        <h3 className="text-sm font-semibold text-gray-700">Soglie di ritardo</h3>
+        <h3 className="text-sm font-semibold text-ink-700">Soglie di ritardo</h3>
         <div className="space-y-1">
-          <label className="text-sm font-medium text-yellow-700">Soglia avviso</label>
+          <label className="text-sm font-medium text-warning">Soglia avviso</label>
           <div className="flex items-center gap-3">
             <input type="number" min="1" max="99" value={config.warning_pct}
               onChange={e => setConfig(prev => ({ ...prev, warning_pct: parseInt(e.target.value) || prev.warning_pct }))}
               className={`${inp} w-24`} />
-            <span className="text-sm text-gray-500">% del tempo rimanente</span>
+            <span className="text-sm text-muted">% del tempo rimanente</span>
           </div>
         </div>
         <div className="space-y-1">
-          <label className="text-sm font-medium text-red-700">Soglia critica</label>
+          <label className="text-sm font-medium text-danger">Soglia critica</label>
           <div className="flex items-center gap-3">
             <input type="number" min="1" max="100" value={config.critical_pct}
               onChange={e => setConfig(prev => ({ ...prev, critical_pct: parseInt(e.target.value) || prev.critical_pct }))}
               className={`${inp} w-24`} />
-            <span className="text-sm text-gray-500">% del tempo rimanente</span>
+            <span className="text-sm text-muted">% del tempo rimanente</span>
           </div>
         </div>
       </div>
 
       {/* SMTP */}
-      <div className="space-y-3 border-t border-gray-100 pt-5">
-        <h3 className="text-sm font-semibold text-gray-700">Configurazione email (SMTP)</h3>
+      <div className="space-y-3 border-t border-line pt-5">
+        <h3 className="text-sm font-semibold text-ink-700">Configurazione email (SMTP)</h3>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2 space-y-1">
-            <label className="text-xs text-gray-500">Server SMTP</label>
+            <label className="text-xs text-muted">Server SMTP</label>
             <input value={config.smtp_host ?? ''} onChange={field('smtp_host')}
               placeholder="smtp.office365.com" className={`${inp} w-full`} />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-gray-500">Porta</label>
+            <label className="text-xs text-muted">Porta</label>
             <input type="number" value={config.smtp_port ?? 587}
               onChange={e => setConfig(prev => ({ ...prev, smtp_port: parseInt(e.target.value) || 587 }))}
               className={`${inp} w-full`} />
           </div>
           <div className="space-y-1 flex flex-col justify-end">
-            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer pb-2">
+            <label className="flex items-center gap-2 text-sm text-muted cursor-pointer pb-2">
               <input type="checkbox" checked={config.smtp_secure ?? false}
                 onChange={e => setConfig(prev => ({ ...prev, smtp_secure: e.target.checked }))}
                 className="w-4 h-4 accent-blue-600" />
@@ -798,23 +805,23 @@ function TabAlert() {
             </label>
           </div>
           <div className="col-span-2 space-y-1">
-            <label className="text-xs text-gray-500">Utente (email mittente)</label>
+            <label className="text-xs text-muted">Utente (email mittente)</label>
             <input value={config.smtp_user ?? ''} onChange={field('smtp_user')}
               placeholder="alerts@azienda.it" className={`${inp} w-full`} />
           </div>
           <div className="col-span-2 space-y-1">
-            <label className="text-xs text-gray-500">Password</label>
+            <label className="text-xs text-muted">Password</label>
             <input type="password" value={pass} onChange={e => setPass(e.target.value)}
               placeholder="Lascia vuoto per non modificare"
               className={`${inp} w-full`} />
           </div>
           <div className="col-span-2 space-y-1">
-            <label className="text-xs text-gray-500">Da (opzionale, default = utente)</label>
+            <label className="text-xs text-muted">Da (opzionale, default = utente)</label>
             <input value={config.smtp_from ?? ''} onChange={field('smtp_from')}
               placeholder="Avanzamento Prod Alerts <alerts@azienda.it>" className={`${inp} w-full`} />
           </div>
           <div className="col-span-2 space-y-1">
-            <label className="text-xs text-gray-500">A (destinatari, separati da virgola)</label>
+            <label className="text-xs text-muted">A (destinatari, separati da virgola)</label>
             <input value={config.smtp_to ?? ''} onChange={field('smtp_to')}
               placeholder="responsabile@azienda.it, capo@azienda.it" className={`${inp} w-full`} />
           </div>
@@ -823,20 +830,20 @@ function TabAlert() {
 
       <div className="flex items-center gap-3 flex-wrap pt-1">
         <button onClick={save} disabled={busy}
-          className="bg-blue-600 text-white px-4 py-2 text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          className="bg-ink-900 text-white px-4 py-2 text-sm rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors">
           {busy ? 'Salvataggio...' : 'Salva'}
         </button>
         <button onClick={sendTest} disabled={testing}
-          className="border border-gray-200 px-4 py-2 text-sm rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors">
+          className="border border-line px-4 py-2 text-sm rounded-ctl hover:bg-stone-50 disabled:opacity-50 transition-colors">
           {testing ? 'Invio...' : 'Test email'}
         </button>
         <button onClick={sendReportNow} disabled={reporting}
-          className="border border-gray-200 px-4 py-2 text-sm rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors">
+          className="border border-line px-4 py-2 text-sm rounded-ctl hover:bg-stone-50 disabled:opacity-50 transition-colors">
           {reporting ? 'Calcolo...' : 'Invia report ora'}
         </button>
-        {saved && <span className="text-sm text-green-600">Salvato</span>}
-        {testResult && <span className={`text-sm ${testResult.startsWith('Email') ? 'text-green-600' : 'text-red-600'}`}>{testResult}</span>}
-        {reportResult && <span className={`text-sm ${reportResult.startsWith('Nessun') ? 'text-gray-500' : reportResult.includes('inviato') ? 'text-green-600' : 'text-red-600'}`}>{reportResult}</span>}
+        {saved && <span className="text-sm text-success">Salvato</span>}
+        {testResult && <span className={`text-sm ${testResult.startsWith('Email') ? 'text-success' : 'text-danger'}`}>{testResult}</span>}
+        {reportResult && <span className={`text-sm ${reportResult.startsWith('Nessun') ? 'text-muted' : reportResult.includes('inviato') ? 'text-success' : 'text-danger'}`}>{reportResult}</span>}
       </div>
     </div>
   );
@@ -851,28 +858,13 @@ export default function SpmaImpostazioniPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <Link href="/spma" className="text-sm text-gray-500 hover:text-gray-700">← Avanzamento Prod</Link>
-        <h1 className="text-3xl font-bold text-gray-900 mt-2">Impostazioni Avanzamento Prod</h1>
-        <p className="mt-1 text-gray-500">
-          Configura linee, categorie di componenti, requisiti per modello e stazioni di montaggio.
-        </p>
-      </div>
+      <PageHeader
+        title="Impostazioni Avanzamento Prod"
+        description={<>Configura linee, categorie di componenti, requisiti per modello e stazioni di montaggio.</>}
+        back={{ label: 'Avanzamento Prod', href: '/spma' }}
+      />
 
-      {/* Tabs */}
-      <div className="flex gap-1 mb-6 border-b border-gray-200">
-        {TABS.map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
-              tab === t
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
       <div className="max-w-3xl">
         {tab === 'Linee'          && <TabLinee />}

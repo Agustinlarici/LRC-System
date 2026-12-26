@@ -1,5 +1,10 @@
 'use client';
 
+import { Tabs } from '@/components/ui/Tabs';
+import { Segmented } from '@/components/ui/Segmented';
+import { useToast } from '@/components/ui/Toast';
+import { useConfirmDialog } from '@/components/ui/PromptDialog';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { api } from '@/lib/api';
 import type { EdiClient, EdiShipment, EdiHistoryEntry, EdiLine, EdiIngressoRow, EdiIngressoScanResult, EdiOrdineFerrari } from '@/types';
@@ -21,9 +26,9 @@ function fmtDateTime(s: string) {
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    sent:    'bg-green-100 text-green-700',
-    error:   'bg-red-100 text-red-700',
-    pending: 'bg-gray-100 text-gray-500',
+    sent:    'bg-success-soft text-success',
+    error:   'bg-danger-soft text-danger',
+    pending: 'bg-stone-100 text-muted',
   };
   const labels: Record<string, string> = {
     sent: 'Inviato', error: 'Errore', pending: 'Pendente',
@@ -39,54 +44,10 @@ function StatusBadge({ status }: { status: string }) {
 
 type Section = 'uscita' | 'ingresso';
 
-function SectionToggle({ active, onChange }: { active: Section; onChange: (s: Section) => void }) {
-  return (
-    <div className="flex gap-1 bg-gray-100 rounded-lg p-1 w-fit mb-6">
-      {(['ingresso', 'uscita'] as Section[]).map(s => (
-        <button
-          key={s}
-          onClick={() => onChange(s)}
-          className={`px-5 py-1.5 text-sm font-medium rounded-md transition-colors ${
-            active === s
-              ? 'bg-white text-gray-900 shadow-sm'
-              : 'text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          {s === 'uscita' ? 'Uscita' : 'Ingresso'}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ─── Tab bar (per Uscita) ─────────────────────────────────────────────────────
 
 type Tab = 'clients' | 'shipments' | 'history';
-
-function Tabs({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
-  const tabs: { key: Tab; label: string }[] = [
-    { key: 'clients',   label: 'Clienti EDI' },
-    { key: 'shipments', label: 'Spedizioni' },
-    { key: 'history',   label: 'Storico' },
-  ];
-  return (
-    <div className="flex border-b border-gray-200 mb-6">
-      {tabs.map(t => (
-        <button
-          key={t.key}
-          onClick={() => onChange(t.key)}
-          className={`px-5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-            active === t.key
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+const TAB_LABEL: Record<Tab, string> = { clients: 'Clienti EDI', shipments: 'Spedizioni', history: 'Storico' };
 
 // ─── Client Form Modal ────────────────────────────────────────────────────────
 
@@ -164,8 +125,8 @@ function Field({
 }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-gray-600 mb-1">
-        {label}{required && <span className="text-red-500 ml-0.5">*</span>}
+      <label className="block text-xs font-medium text-muted mb-1">
+        {label}{required && <span className="text-danger ml-0.5">*</span>}
         {hint && <span className="ml-1 font-normal text-muted">— {hint}</span>}
       </label>
       <input
@@ -174,7 +135,7 @@ function Field({
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
         maxLength={maxLen}
-        className={`w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${mono ? 'font-mono' : ''}`}
+        className={`w-full border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent ${mono ? 'font-mono' : ''}`}
       />
     </div>
   );
@@ -238,19 +199,19 @@ function ClientModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-ctl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
 
         <div className="flex items-center justify-between px-6 py-4 border-b shrink-0">
-          <h2 className="font-semibold text-gray-800">
+          <h2 className="font-semibold text-ink-900">
             {isNew ? 'Nuovo cliente EDI' : `Modifica — ${client!.description}`}
           </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">&times;</button>
+          <button onClick={onClose} className="text-muted hover:text-ink-700 text-2xl leading-none">&times;</button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
 
           <section>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Generale</h3>
+            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Generale</h3>
             {requiredKeys.length > 0 && (
               <p className="mb-3 rounded-ctl bg-info-soft px-3 py-2 text-xs text-info">
                 Per {form.edi_type} da compilare (*) per il messaggio: {requiredKeys.map(k => rules[k]!.label).join(' · ')}.
@@ -260,11 +221,11 @@ function ClientModal({
               <Field label="Customer Account Dynamics" value={form.customer_account} onChange={set('customer_account')} required maxLen={20} mono />
               <Field label="Descrizione interna" value={form.description} onChange={set('description')} required />
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Tipo EDI<span className="text-red-500 ml-0.5">*</span></label>
+                <label className="block text-xs font-medium text-muted mb-1">Tipo EDI<span className="text-danger ml-0.5">*</span></label>
                 <select
                   value={form.edi_type}
                   onChange={e => setForm(f => ({ ...f, edi_type: e.target.value }))}
-                  className="w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
                 >
                   <option value="">— seleziona —</option>
                   {generators.map(g => <option key={g} value={g}>{g}</option>)}
@@ -279,15 +240,15 @@ function ClientModal({
                     onChange={e => setForm(f => ({ ...f, auto_generate: e.target.checked }))}
                     className="sr-only peer"
                   />
-                  <div className="w-10 h-5 bg-gray-300 peer-focus:ring-2 peer-focus:ring-blue-400 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5" />
+                  <div className="w-10 h-5 bg-stone-300 peer-focus:ring-2 peer-focus:ring-accent rounded-full peer peer-checked:bg-ink-900 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5" />
                 </label>
-                <span className="text-sm text-gray-700">Genera automaticamente alle 23:45</span>
+                <span className="text-sm text-ink-700">Genera automaticamente alle 23:45</span>
               </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">CDT — Mittente</h3>
+            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">CDT — Mittente</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field label="P.IVA mittente (es. 0940XXXXXXXXXXX)" value={form.cdt_vat} onChange={set('cdt_vat')} required hint={hint('cdt_vat')} maxLen={20} mono />
               <Field label="Ragione sociale" value={form.cdt_company_name} onChange={set('cdt_company_name')} required maxLen={35} />
@@ -299,7 +260,7 @@ function ClientModal({
           </section>
 
           <section>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">SDT — Venditore/Fornitore</h3>
+            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">SDT — Venditore/Fornitore</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field label="P.IVA venditore" value={form.sdt_vat} onChange={set('sdt_vat')} maxLen={20} mono />
               <Field label="Codice Fornitore (max 9 cifre)" value={form.supplier_code} onChange={set('supplier_code')} required hint={hint('supplier_code')} maxLen={9} mono placeholder="001234" />
@@ -307,7 +268,7 @@ function ClientModal({
           </section>
 
           <section>
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Destinatario</h3>
+            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">Destinatario</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field
                 label="Cod. identificativo destinatario"
@@ -330,7 +291,7 @@ function ClientModal({
 
           {form.edi_type === 'DESADV_AUDI' && AUDI_PARAMS.map(g => (
             <section key={g.title}>
-              <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">DESADV Audi — {g.title}</h3>
+              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">DESADV Audi — {g.title}</h3>
               <div className="grid grid-cols-2 gap-3">
                 {g.fields.map(f => (
                   <Field
@@ -350,14 +311,14 @@ function ClientModal({
         </div>
 
         <div className="px-6 py-4 border-t shrink-0 flex items-center justify-between gap-3">
-          {error && <p className="text-sm text-red-600 flex-1">{error}</p>}
+          {error && <p className="text-sm text-danger flex-1">{error}</p>}
           {!error && <span />}
           <div className="flex gap-2 shrink-0">
-            <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50">Annulla</button>
+            <button onClick={onClose} className="px-4 py-2 text-sm text-muted border rounded-ctl hover:bg-stone-50">Annulla</button>
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+              className="px-4 py-2 text-sm bg-ink-900 text-white rounded-ctl hover:bg-ink-800 disabled:opacity-50 font-medium"
             >
               {saving ? 'Salvataggio…' : isNew ? 'Crea cliente' : 'Salva modifiche'}
             </button>
@@ -371,6 +332,8 @@ function ClientModal({
 // ─── Tab Clienti ──────────────────────────────────────────────────────────────
 
 function TabClienti({ generators }: { generators: string[] }) {
+  const { confirm, dialog } = useConfirmDialog();
+  const toast = useToast();
   const [clients, setClients]     = useState<EdiClient[]>([]);
   const [loading, setLoading]     = useState(true);
   const [modal, setModal]         = useState<EdiClient | null | 'new'>(null);
@@ -383,42 +346,42 @@ function TabClienti({ generators }: { generators: string[] }) {
   useEffect(() => { reload(); }, [reload]);
 
   async function handleDelete(id: number) {
-    if (!confirm('Eliminare questo cliente EDI?')) return;
+    if (!await confirm({ title: 'Eliminare questo cliente EDI?', danger: true, confirmLabel: 'Elimina' })) return;
     setDeleting(id);
     try {
       await api.delete(`/api/edi/clients/${id}`);
       setClients(prev => prev.filter(c => c.id !== id));
     } catch (e) {
-      alert((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setDeleting(null);
     }
   }
 
-  return (
+  return (<>
     <div>
       <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">{clients.length} cliente/i configurato/i</p>
+        <p className="text-sm text-muted">{clients.length} cliente/i configurato/i</p>
         <button
           onClick={() => setModal('new')}
-          className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 font-medium"
+          className="px-4 py-2 bg-ink-900 text-white text-sm rounded-ctl hover:bg-ink-800 font-medium"
         >
           + Aggiungi cliente
         </button>
       </div>
 
-      {loading && <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-14 bg-gray-100 rounded-xl animate-pulse" />)}</div>}
+      {loading && <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-14 bg-stone-100 rounded-ctl animate-pulse" />)}</div>}
 
       {!loading && clients.length === 0 && (
-        <div className="text-center py-12 text-gray-400 text-sm">
+        <div className="text-center py-12 text-muted text-sm">
           Nessun cliente EDI configurato. Aggiungi il primo per iniziare.
         </div>
       )}
 
       {!loading && clients.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
+        <div className="overflow-x-auto rounded-ctl border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
+            <thead className="bg-stone-50 text-xs text-muted uppercase">
               <tr>
                 <th className="text-left px-4 py-3">Descrizione</th>
                 <th className="text-left px-4 py-3">Customer Account</th>
@@ -428,25 +391,25 @@ function TabClienti({ generators }: { generators: string[] }) {
                 <th className="px-4 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {clients.map(c => (
-                <tr key={c.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 font-medium text-gray-900">{c.description}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600">{c.customer_account}</td>
+                <tr key={c.id} className="hover:bg-stone-50 transition-colors">
+                  <td className="px-4 py-3 font-medium text-ink-900">{c.description}</td>
+                  <td className="px-4 py-3 font-mono text-muted">{c.customer_account}</td>
                   <td className="px-4 py-3">
-                    <span className="inline-block bg-blue-50 text-blue-700 text-xs px-2 py-0.5 rounded font-medium">
+                    <span className="inline-block bg-accent-soft text-accent-ink text-xs px-2 py-0.5 rounded font-medium">
                       {c.edi_type}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-mono text-gray-600">{c.supplier_code}</td>
-                  <td className="px-4 py-3 text-gray-500 text-xs truncate max-w-[200px]">{c.output_folder}</td>
+                  <td className="px-4 py-3 font-mono text-muted">{c.supplier_code}</td>
+                  <td className="px-4 py-3 text-muted text-xs truncate max-w-[200px]">{c.output_folder}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2 justify-end">
-                      <button onClick={() => setModal(c)} className="text-blue-600 hover:text-blue-700 text-xs font-medium">Modifica</button>
+                      <button onClick={() => setModal(c)} className="text-accent-ink hover:text-accent-ink text-xs font-medium">Modifica</button>
                       <button
                         onClick={() => handleDelete(c.id)}
                         disabled={deleting === c.id}
-                        className="text-red-500 hover:text-red-700 text-xs font-medium disabled:opacity-40"
+                        className="text-danger hover:text-danger text-xs font-medium disabled:opacity-40"
                       >
                         Elimina
                       </button>
@@ -468,7 +431,8 @@ function TabClienti({ generators }: { generators: string[] }) {
         />
       )}
     </div>
-  );
+    {dialog}
+  </>);
 }
 
 // ─── Shipment Detail Modal ────────────────────────────────────────────────────
@@ -481,6 +445,7 @@ function ShipmentDetailModal({
   onClose: () => void;
   onGenerated: () => void;
 }) {
+  const { confirm, dialog } = useConfirmDialog();
   const client    = clients.find(c => c.customer_account === shipment.customer_account);
   const [lines, setLines]         = useState<EdiLine[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -513,7 +478,7 @@ function ShipmentDetailModal({
 
   async function handleGenerate(force = false) {
     if (!force && shipment.edi_status === 'sent') {
-      if (!confirm('Questa spedizione è già stata inviata. Rigenerare il file EDI?')) return;
+      if (!await confirm({ title: 'Questa spedizione è già stata inviata. Rigenerare il file EDI?', danger: true, confirmLabel: 'Rigenera' })) return;
       return handleGenerate(true);
     }
     setGenerating(true);
@@ -540,7 +505,7 @@ function ShipmentDetailModal({
     } catch (e) {
       const msg = (e as Error).message;
       if (msg.includes('già stata inviata') || msg.includes('409')) {
-        if (confirm('Spedizione già inviata. Rigenerare?')) handleGenerate(true);
+        if (await confirm({ title: 'Spedizione già inviata. Rigenerare?', danger: true, confirmLabel: 'Rigenera' })) handleGenerate(true);
       } else {
         setError(msg);
       }
@@ -549,24 +514,24 @@ function ShipmentDetailModal({
     }
   }
 
-  return (
+  return (<>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-ctl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
 
         <div className="flex items-center justify-between px-6 py-4 border-b shrink-0">
           <div>
-            <h2 className="font-semibold text-gray-800">Spedizione #{shipment.shipment_id}</h2>
-            <p className="text-sm text-gray-400">{client?.description ?? shipment.customer_account} · {fmtDate(shipment.shipment_date)}</p>
+            <h2 className="font-semibold text-ink-900">Spedizione #{shipment.shipment_id}</h2>
+            <p className="text-sm text-muted">{client?.description ?? shipment.customer_account} · {fmtDate(shipment.shipment_date)}</p>
           </div>
           <div className="flex items-center gap-3">
             <StatusBadge status={shipment.edi_status} />
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">&times;</button>
+            <button onClick={onClose} className="text-muted hover:text-ink-700 text-2xl leading-none">&times;</button>
           </div>
         </div>
 
         {client && (
-          <div className="px-6 py-3 bg-gray-50 border-b shrink-0">
-            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600">
+          <div className="px-6 py-3 bg-stone-50 border-b shrink-0">
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted">
               <span><span className="font-medium">Tipo EDI:</span> {client.edi_type}</span>
               <span><span className="font-medium">Fornitore:</span> {client.supplier_code}</span>
               {client.csg_establishment_code && <span><span className="font-medium">Cod. dest.:</span> {client.csg_establishment_code}</span>}
@@ -576,23 +541,23 @@ function ShipmentDetailModal({
         )}
 
         <div className="flex-1 overflow-y-auto px-6 py-4">
-          {loading && <div className="space-y-2">{[1,2,3].map(i=><div key={i} className="h-10 bg-gray-100 rounded animate-pulse"/>)}</div>}
+          {loading && <div className="space-y-2">{[1,2,3].map(i=><div key={i} className="h-10 bg-stone-100 rounded animate-pulse"/>)}</div>}
 
           {!loading && lines.length === 0 && !error && (
-            <p className="text-sm text-gray-400 text-center py-8">Nessuna riga trovata.</p>
+            <p className="text-sm text-muted text-center py-8">Nessuna riga trovata.</p>
           )}
 
           {!loading && lines.length > 0 && client?.edi_type === 'DESADV_AUDI' && (
             <div className="mb-3 grid grid-cols-3 gap-3">
               {([['gross', 'Peso lordo (kg)'], ['net', 'Peso netto (kg)'], ['tare', 'Tara (kg)']] as const).map(([k, label]) => (
                 <div key={k}>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{label}</label>
+                  <label className="block text-xs font-medium text-muted mb-1">{label}</label>
                   <input
                     type="text"
                     inputMode="decimal"
                     value={weights[k]}
                     onChange={e => setWeights(w => ({ ...w, [k]: e.target.value }))}
-                    className="w-full border rounded-lg px-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full border rounded-ctl px-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
               ))}
@@ -602,30 +567,30 @@ function ShipmentDetailModal({
           {!loading && lines.length > 0 && (
             <>
               {missingContracts.length > 0 && (
-                <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
+                <div className="mb-3 p-3 bg-warning-soft border border-warning/30 rounded-ctl text-sm text-warning">
                   <strong>{missingContracts.length} riga/righe</strong> senza {contractLabel} — compilare per sbloccare la generazione.
                 </div>
               )}
-              <div className="overflow-x-auto rounded-xl border border-gray-200">
+              <div className="overflow-x-auto rounded-ctl border border-line">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
+                  <thead className="bg-stone-50 text-xs text-muted uppercase">
                     <tr>
                       <th className="text-left px-3 py-2">Articolo</th>
                       <th className="text-left px-3 py-2">Descrizione</th>
                       <th className="text-right px-3 py-2">Qtà</th>
                       <th className="text-left px-3 py-2">UM</th>
-                      <th className="text-left px-3 py-2">{contractLabel}{contractRequired && <span className="text-red-400 ml-0.5">*</span>}</th>
+                      <th className="text-left px-3 py-2">{contractLabel}{contractRequired && <span className="text-danger ml-0.5">*</span>}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-line">
                     {lines.map((line, i) => {
                       const missing = !contracts[i]?.trim();
                       return (
-                        <tr key={i} className={missing ? 'bg-red-50' : 'hover:bg-gray-50'}>
-                          <td className="px-3 py-2 font-mono text-gray-700">{line.article_code}</td>
-                          <td className="px-3 py-2 text-gray-600 max-w-[200px] truncate">{line.description}</td>
+                        <tr key={i} className={missing ? 'bg-danger-soft' : 'hover:bg-stone-50'}>
+                          <td className="px-3 py-2 font-mono text-ink-700">{line.article_code}</td>
+                          <td className="px-3 py-2 text-muted max-w-[200px] truncate">{line.description}</td>
                           <td className="px-3 py-2 text-right font-mono">{line.quantity}</td>
-                          <td className="px-3 py-2 text-gray-500">{line.unit_of_measure}</td>
+                          <td className="px-3 py-2 text-muted">{line.unit_of_measure}</td>
                           <td className="px-3 py-2">
                             <input
                               type="text"
@@ -633,8 +598,8 @@ function ShipmentDetailModal({
                               onChange={e => setContracts(prev => ({ ...prev, [i]: e.target.value }))}
                               maxLength={client?.edi_type === 'AVIEXP_FERRARI' ? 14 : 35}
                               placeholder={client?.edi_type === 'AVIEXP_FERRARI' ? '14 cifre' : 'N° ordine'}
-                              className={`w-44 font-mono text-xs border rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                missing ? 'border-red-400 bg-red-50' : 'border-gray-300'
+                              className={`w-44 font-mono text-xs border rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-accent ${
+                                missing ? 'border-danger bg-danger-soft' : 'border-stone-300'
                               }`}
                             />
                           </td>
@@ -650,20 +615,20 @@ function ShipmentDetailModal({
 
         <div className="px-6 py-4 border-t shrink-0">
           {result && (
-            <div className="mb-3 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700">
+            <div className="mb-3 p-3 bg-success-soft border border-success/30 rounded-ctl text-sm text-success">
               File generato: <span className="font-mono font-medium">{result.filename}</span>
             </div>
           )}
-          {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+          {error && <p className="mb-3 text-sm text-danger">{error}</p>}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-gray-400">{lines.length} righe totali</p>
+            <p className="text-xs text-muted">{lines.length} righe totali</p>
             <div className="flex gap-2">
-              <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50">Chiudi</button>
+              <button onClick={onClose} className="px-4 py-2 text-sm text-muted border rounded-ctl hover:bg-stone-50">Chiudi</button>
               <button
                 onClick={() => handleGenerate(false)}
                 disabled={!canGenerate}
                 title={missingContracts.length > 0 ? `Compilare ${contractLabel} per tutte le righe` : ''}
-                className="px-5 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 font-medium transition-colors"
+                className="px-5 py-2 text-sm bg-ink-900 text-white rounded-ctl hover:bg-ink-800 disabled:opacity-40 font-medium transition-colors"
               >
                 {generating ? 'Generazione…' : 'Genera EDI'}
               </button>
@@ -672,7 +637,8 @@ function ShipmentDetailModal({
         </div>
       </div>
     </div>
-  );
+    {dialog}
+  </>);
 }
 
 // ─── Tab Spedizioni ───────────────────────────────────────────────────────────
@@ -707,37 +673,37 @@ function TabSpedizioni({ clients }: { clients: EdiClient[] }) {
         <select
           value={filterAccount}
           onChange={e => setFilterAccount(e.target.value)}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
         >
           <option value="">Tutti i clienti</option>
           {clients.map(c => <option key={c.customer_account} value={c.customer_account}>{c.description}</option>)}
         </select>
         <input type="date" value={filterFrom} onChange={e => setFilterFrom(e.target.value)}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
         <input type="date" value={filterTo} onChange={e => setFilterTo(e.target.value)}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-        <button onClick={reload} className="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
+          className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+        <button onClick={reload} className="px-4 py-1.5 bg-stone-100 hover:bg-stone-200 rounded-ctl text-sm font-medium transition-colors">
           Aggiorna
         </button>
       </div>
 
       {dynError && (
-        <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700">
+        <div className="mb-4 p-4 bg-warning-soft border border-warning/30 rounded-ctl text-sm text-warning">
           <strong>Dynamics non disponibile</strong> — {dynError}
           <br />La configurazione clienti e lo storico rimangono operativi.
         </div>
       )}
 
-      {loading && <div className="space-y-2">{[1,2,3,4].map(i=><div key={i} className="h-12 bg-gray-100 rounded-xl animate-pulse"/>)}</div>}
+      {loading && <div className="space-y-2">{[1,2,3,4].map(i=><div key={i} className="h-12 bg-stone-100 rounded-ctl animate-pulse"/>)}</div>}
 
       {!loading && !dynError && shipments.length === 0 && (
-        <p className="text-sm text-gray-400 text-center py-10">Nessuna spedizione trovata.</p>
+        <p className="text-sm text-muted text-center py-10">Nessuna spedizione trovata.</p>
       )}
 
       {!loading && shipments.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
+        <div className="overflow-x-auto rounded-ctl border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
+            <thead className="bg-stone-50 text-xs text-muted uppercase">
               <tr>
                 <th className="text-left px-4 py-3">N° Spedizione</th>
                 <th className="text-left px-4 py-3">Data</th>
@@ -747,20 +713,20 @@ function TabSpedizioni({ clients }: { clients: EdiClient[] }) {
                 <th className="text-left px-4 py-3">Stato EDI</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {shipments.map(s => {
                 const cl = clients.find(c => c.customer_account === s.customer_account);
                 return (
                   <tr
                     key={s.shipment_id}
                     onClick={() => setSelected(s)}
-                    className="hover:bg-blue-50 cursor-pointer transition-colors"
+                    className="hover:bg-accent-soft cursor-pointer transition-colors"
                   >
-                    <td className="px-4 py-3 font-mono font-medium text-gray-800">{s.shipment_id}</td>
-                    <td className="px-4 py-3 text-gray-600">{fmtDate(s.shipment_date)}</td>
-                    <td className="px-4 py-3 text-gray-700">{cl?.description ?? s.customer_account}</td>
+                    <td className="px-4 py-3 font-mono font-medium text-ink-900">{s.shipment_id}</td>
+                    <td className="px-4 py-3 text-muted">{fmtDate(s.shipment_date)}</td>
+                    <td className="px-4 py-3 text-ink-700">{cl?.description ?? s.customer_account}</td>
                     <td className="px-4 py-3">
-                      <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">{s.edi_type}</span>
+                      <span className="text-xs bg-accent-soft text-accent-ink px-2 py-0.5 rounded font-medium">{s.edi_type}</span>
                     </td>
                     <td className="px-4 py-3 text-right font-mono">{s.line_count}</td>
                     <td className="px-4 py-3"><StatusBadge status={s.edi_status} /></td>
@@ -807,19 +773,19 @@ function FileContentModal({ histId, filename, onClose }: { histId: number; filen
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-ctl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b shrink-0">
-          <h2 className="font-semibold text-gray-800 font-mono text-sm">{filename}</h2>
+          <h2 className="font-semibold text-ink-900 font-mono text-sm">{filename}</h2>
           <div className="flex items-center gap-2">
-            <button onClick={handleDownload} className="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded-lg font-medium">
+            <button onClick={handleDownload} className="px-3 py-1 text-xs bg-stone-100 hover:bg-stone-200 rounded-ctl font-medium">
               Scarica
             </button>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none">&times;</button>
+            <button onClick={onClose} className="text-muted hover:text-ink-700 text-2xl leading-none">&times;</button>
           </div>
         </div>
         <div className="flex-1 overflow-auto p-6">
-          {loading ? <div className="h-32 bg-gray-100 rounded animate-pulse" /> : (
-            <pre className="text-xs font-mono text-gray-700 whitespace-pre-wrap break-all leading-relaxed">
+          {loading ? <div className="h-32 bg-stone-100 rounded animate-pulse" /> : (
+            <pre className="text-xs font-mono text-ink-700 whitespace-pre-wrap break-all leading-relaxed">
               {content}
             </pre>
           )}
@@ -859,30 +825,30 @@ function TabStorico({ clients }: { clients: EdiClient[] }) {
         <select
           value={filterAccount}
           onChange={e => setFilterAccount(e.target.value)}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
         >
           <option value="">Tutti i clienti</option>
           {clients.map(c => <option key={c.customer_account} value={c.customer_account}>{c.description}</option>)}
         </select>
         <input type="date" value={filterFrom} onChange={e => setFilterFrom(e.target.value)}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
         <input type="date" value={filterTo} onChange={e => setFilterTo(e.target.value)}
-          className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-        <button onClick={reload} className="px-4 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
+          className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+        <button onClick={reload} className="px-4 py-1.5 bg-stone-100 hover:bg-stone-200 rounded-ctl text-sm font-medium transition-colors">
           Aggiorna
         </button>
       </div>
 
-      {loading && <div className="space-y-2">{[1,2,3].map(i=><div key={i} className="h-12 bg-gray-100 rounded-xl animate-pulse"/>)}</div>}
+      {loading && <div className="space-y-2">{[1,2,3].map(i=><div key={i} className="h-12 bg-stone-100 rounded-ctl animate-pulse"/>)}</div>}
 
       {!loading && history.length === 0 && (
-        <p className="text-sm text-gray-400 text-center py-10">Nessun file EDI generato.</p>
+        <p className="text-sm text-muted text-center py-10">Nessun file EDI generato.</p>
       )}
 
       {!loading && history.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
+        <div className="overflow-x-auto rounded-ctl border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
+            <thead className="bg-stone-50 text-xs text-muted uppercase">
               <tr>
                 <th className="text-left px-4 py-3">Data generazione</th>
                 <th className="text-left px-4 py-3">Spedizione</th>
@@ -893,23 +859,23 @@ function TabStorico({ clients }: { clients: EdiClient[] }) {
                 <th className="px-4 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {history.map(h => {
                 const cl = clients.find(c => c.customer_account === h.customer_account);
                 return (
-                  <tr key={h.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3 text-gray-600">{fmtDateTime(h.generated_at)}</td>
-                    <td className="px-4 py-3 font-mono text-gray-700">{h.shipment_id}</td>
-                    <td className="px-4 py-3 text-gray-700">{cl?.description ?? h.customer_account}</td>
+                  <tr key={h.id} className="hover:bg-stone-50 transition-colors">
+                    <td className="px-4 py-3 text-muted">{fmtDateTime(h.generated_at)}</td>
+                    <td className="px-4 py-3 font-mono text-ink-700">{h.shipment_id}</td>
+                    <td className="px-4 py-3 text-ink-700">{cl?.description ?? h.customer_account}</td>
                     <td className="px-4 py-3">
-                      <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">{h.edi_type}</span>
+                      <span className="text-xs bg-accent-soft text-accent-ink px-2 py-0.5 rounded font-medium">{h.edi_type}</span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-500 max-w-[200px] truncate">{h.filename}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted max-w-[200px] truncate">{h.filename}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <StatusBadge status={h.status} />
                         {h.is_regeneration && (
-                          <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded font-medium">Rigenera</span>
+                          <span className="text-xs bg-warning-soft text-warning px-1.5 py-0.5 rounded font-medium">Rigenera</span>
                         )}
                       </div>
                     </td>
@@ -917,13 +883,13 @@ function TabStorico({ clients }: { clients: EdiClient[] }) {
                       {h.status === 'sent' && (
                         <button
                           onClick={() => setPreview(h)}
-                          className="text-blue-600 hover:text-blue-700 text-xs font-medium"
+                          className="text-accent-ink hover:text-accent-ink text-xs font-medium"
                         >
                           Visualizza
                         </button>
                       )}
                       {h.status === 'error' && h.error_message && (
-                        <span className="text-xs text-red-500 truncate max-w-[120px] block" title={h.error_message}>
+                        <span className="text-xs text-danger truncate max-w-[120px] block" title={h.error_message}>
                           {h.error_message.slice(0, 40)}{h.error_message.length > 40 ? '…' : ''}
                         </span>
                       )}
@@ -953,7 +919,7 @@ function SectionUscita({ clients, generators }: { clients: EdiClient[]; generato
   const [tab, setTab] = useState<Tab>('clients');
   return (
     <div>
-      <Tabs active={tab} onChange={setTab} />
+      <Tabs tabs={['clients', 'shipments', 'history'] as const} labels={TAB_LABEL} value={tab} onChange={setTab} />
       {tab === 'clients'   && <TabClienti generators={generators} />}
       {tab === 'shipments' && <TabSpedizioni clients={clients} />}
       {tab === 'history'   && <TabStorico clients={clients} />}
@@ -998,14 +964,15 @@ function getOrdTipo(o: EdiOrdineFerrari): OrdTipo {
 
 const TIPO_STYLE: Record<OrdTipo, { row: string; badge: string }> = {
   PRP:      { row: 'bg-violet-50 hover:bg-violet-100', badge: 'bg-violet-100 text-violet-700' },
-  Ricambi:  { row: 'bg-amber-50  hover:bg-amber-100',  badge: 'bg-amber-100  text-amber-700'  },
+  Ricambi:  { row: 'bg-warning-soft  hover:bg-warning-soft',  badge: 'bg-warning-soft  text-warning'  },
   MRP:      { row: 'bg-sky-50    hover:bg-sky-100',    badge: 'bg-sky-100    text-sky-700'    },
-  Forecast: { row: 'bg-gray-50   hover:bg-gray-100',   badge: 'bg-gray-200   text-gray-500'   },
+  Forecast: { row: 'bg-stone-50   hover:bg-stone-100',   badge: 'bg-stone-200   text-muted'   },
 };
 
 const PAGE_SIZE = 40;
 
 function TabOrdiniFerrari() {
+  const toast = useToast();
   const [ordini,      setOrdini]      = useState<EdiOrdineFerrari[]>([]);
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState('');
@@ -1053,7 +1020,7 @@ function TabOrdiniFerrari() {
       a.href = url; a.download = filename; a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setBulkCsvLoading(false);
     }
@@ -1075,7 +1042,7 @@ function TabOrdiniFerrari() {
       a.href = url; a.download = filename; a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setBulkLoading(false);
     }
@@ -1133,7 +1100,7 @@ function TabOrdiniFerrari() {
       a.href = url; a.download = filename; a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setDownloadingPortale(null);
     }
@@ -1158,7 +1125,7 @@ function TabOrdiniFerrari() {
         return next;
       });
     } catch (e) {
-      alert((e as Error).message);
+      toast.error((e as Error).message);
     } finally {
       setDownloading(null);
     }
@@ -1183,7 +1150,7 @@ function TabOrdiniFerrari() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-muted">
           {lastScan
             ? <>{ordini.length} contratt{ordini.length === 1 ? 'o' : 'i'} (ordini chiusi) · ultimo aggiornamento {lastScan}</>
             : 'Nessun dato — eseguire una sincronizzazione.'}
@@ -1191,35 +1158,35 @@ function TabOrdiniFerrari() {
         <button
           onClick={handleSync}
           disabled={syncing}
-          className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+          className="px-4 py-2 bg-ink-900 text-white text-sm font-medium rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors"
         >
           {syncing ? 'Sincronizzazione…' : 'Sincronizza ora'}
         </button>
       </div>
 
       {syncMsg && (
-        <div className={`mb-4 p-3 rounded-lg text-sm border ${syncMsg.startsWith('Errore') ? 'bg-red-50 border-red-200 text-red-700' : 'bg-green-50 border-green-200 text-green-700'}`}>
+        <div className={`mb-4 p-3 rounded-ctl text-sm border ${syncMsg.startsWith('Errore') ? 'bg-danger-soft border-danger/30 text-danger' : 'bg-success-soft border-success/30 text-success'}`}>
           {syncMsg}
         </div>
       )}
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>
+        <div className="mb-4 p-3 bg-danger-soft border border-danger/30 rounded-ctl text-sm text-danger">{error}</div>
       )}
 
       {loading && (
-        <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-12 bg-gray-100 rounded-xl animate-pulse" />)}</div>
+        <div className="space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-12 bg-stone-100 rounded-ctl animate-pulse" />)}</div>
       )}
 
       {!loading && !error && ordini.length === 0 && (
-        <div className="text-center py-16 text-gray-400 text-sm">
+        <div className="text-center py-16 text-muted text-sm">
           <p>Nessun ordine aperto trovato.</p>
           <p className="mt-1">La sincronizzazione automatica avviene ogni giorno alle 06:00, oppure usa il pulsante qui sopra.</p>
         </div>
       )}
 
       {!loading && !error && ordini.length > 0 && hasFilter && filtered.length === 0 && (
-        <div className="text-center py-12 text-gray-400 text-sm">
+        <div className="text-center py-12 text-muted text-sm">
           Nessun ordine trovato per i filtri impostati.
         </div>
       )}
@@ -1229,56 +1196,56 @@ function TabOrdiniFerrari() {
         {/* Search */}
         <div className="flex flex-wrap items-end gap-3 mb-3">
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">N° Ordine / Contratto</label>
+            <label className="block text-xs font-medium text-muted mb-1">N° Ordine / Contratto</label>
             <input
               type="search"
               placeholder="Cerca N° ordine…"
               value={searchOrdine}
               onChange={e => { setSearchOrdine(e.target.value); setVisibili(PAGE_SIZE); }}
-              className="w-56 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-56 px-3 py-2 text-sm border border-stone-300 rounded-ctl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Commessa</label>
+            <label className="block text-xs font-medium text-muted mb-1">Commessa</label>
             <input
               type="search"
               placeholder="Cerca commessa…"
               value={searchCommessa}
               onChange={e => { setSearchCommessa(e.target.value); setVisibili(PAGE_SIZE); }}
-              className="w-56 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-56 px-3 py-2 text-sm border border-stone-300 rounded-ctl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Data file</label>
+            <label className="block text-xs font-medium text-muted mb-1">Data file</label>
             <input
               type="date"
               value={searchData}
               onChange={e => { setSearchData(e.target.value); setVisibili(PAGE_SIZE); }}
-              className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="px-3 py-2 text-sm border border-stone-300 rounded-ctl focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent"
             />
           </div>
           {hasFilter && (
             <button
               onClick={() => { setSearchOrdine(''); setSearchCommessa(''); setSearchData(''); setVisibili(PAGE_SIZE); }}
-              className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700"
+              className="px-3 py-2 text-sm text-muted hover:text-ink-700"
             >
               Pulisci filtri
             </button>
           )}
           {hasFilter && (
-            <span className="text-xs text-gray-500 pb-2.5">{filtered.length} risultat{filtered.length === 1 ? 'o' : 'i'}</span>
+            <span className="text-xs text-muted pb-2.5">{filtered.length} risultat{filtered.length === 1 ? 'o' : 'i'}</span>
           )}
         </div>
         {/* Legend */}
         <div className="flex flex-wrap gap-2 mb-3 text-xs">
           <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-violet-100 text-violet-700 font-medium">PRP — con commessa</span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-amber-100  text-amber-700  font-medium">Ricambi — N° contratto 63…</span>
+          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-warning-soft  text-warning  font-medium">Ricambi — N° contratto 63…</span>
           <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-sky-100    text-sky-700    font-medium">MRP — senza commessa</span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-gray-200   text-gray-500   font-medium">Forecast</span>
+          <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-stone-200   text-muted   font-medium">Forecast</span>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-gray-200">
+        <div className="overflow-x-auto rounded-ctl border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
+            <thead className="bg-stone-50 text-xs text-muted uppercase">
               <tr>
                 <th className="px-4 py-3 w-10">
                   <input
@@ -1304,14 +1271,14 @@ function TabOrdiniFerrari() {
                 <th className="px-4 py-3" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {filtered.slice(0, visibili).map(o => {
                 const isDownloaded = downloaded.has(o.num_contratto);
                 const isSelected   = selected.has(o.num_contratto);
                 const tipo = getOrdTipo(o);
                 const tipoStyle = TIPO_STYLE[tipo];
                 return (
-                <tr key={o.num_contratto} className={`transition-colors ${isDownloaded ? 'bg-green-50 hover:bg-green-100' : tipoStyle.row}`}>
+                <tr key={o.num_contratto} className={`transition-colors ${isDownloaded ? 'bg-success-soft hover:bg-success-soft' : tipoStyle.row}`}>
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
@@ -1325,12 +1292,12 @@ function TabOrdiniFerrari() {
                       })}
                     />
                   </td>
-                  <td className="px-4 py-3 font-mono font-medium text-gray-800">
+                  <td className="px-4 py-3 font-mono font-medium text-ink-900">
                     <div className="flex items-center gap-2">
                       {o.num_contratto}
                       {isDownloaded && (
-                        <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-100 px-1.5 py-0.5 rounded font-medium">
-                          ✓ scaricato
+                        <span className="inline-flex items-center gap-1 text-xs text-success bg-success-soft px-1.5 py-0.5 rounded font-medium">
+                          scaricato
                         </span>
                       )}
                     </div>
@@ -1338,18 +1305,18 @@ function TabOrdiniFerrari() {
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center text-xs px-2 py-0.5 rounded font-medium ${tipoStyle.badge}`}>{tipo}</span>
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-gray-500">{o.programmi}</td>
-                  <td className="px-4 py-3 text-right font-mono text-gray-600">{o.righe}</td>
-                  <td className="px-4 py-3 text-gray-600 text-xs font-mono">{fmtFileMtime(o.file_mtime)}</td>
+                  <td className="px-4 py-3 text-right font-mono text-muted">{o.programmi}</td>
+                  <td className="px-4 py-3 text-right font-mono text-muted">{o.righe}</td>
+                  <td className="px-4 py-3 text-muted text-xs font-mono">{fmtFileMtime(o.file_mtime)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={() => handleDownload(o.num_contratto)}
                         disabled={downloading === o.num_contratto}
-                        className={`px-3 py-1 text-xs rounded-lg font-medium transition-colors disabled:opacity-50 ${
+                        className={`px-3 py-1 text-xs rounded-ctl font-medium transition-colors disabled:opacity-50 ${
                           isDownloaded
-                            ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                            : 'bg-green-600 text-white hover:bg-green-700'
+                            ? 'bg-stone-200 text-ink-700 hover:bg-stone-300'
+                            : 'bg-success text-white hover:bg-success/90'
                         }`}
                       >
                         {downloading === o.num_contratto ? 'Download…' : isDownloaded ? 'Scarica di nuovo' : 'Scarica Excel'}
@@ -1357,7 +1324,7 @@ function TabOrdiniFerrari() {
                       <button
                         onClick={() => handleDownloadPortale(o.num_contratto)}
                         disabled={downloadingPortale === o.num_contratto}
-                        className="px-3 py-1 text-xs rounded-lg font-medium transition-colors disabled:opacity-50 bg-blue-600 text-white hover:bg-blue-700"
+                        className="px-3 py-1 text-xs rounded-ctl font-medium transition-colors disabled:opacity-50 bg-ink-900 text-white hover:bg-ink-800"
                       >
                         {downloadingPortale === o.num_contratto ? 'Download…' : 'Scarica Excel formato vecchio'}
                       </button>
@@ -1373,32 +1340,32 @@ function TabOrdiniFerrari() {
           <div className="mt-3 text-center">
             <button
               onClick={() => setVisibili(v => v + PAGE_SIZE)}
-              className="px-5 py-2 text-sm font-medium text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              className="px-5 py-2 text-sm font-medium text-muted border border-stone-300 rounded-ctl hover:bg-stone-50 transition-colors"
             >
               Carica altri ({Math.min(PAGE_SIZE, filtered.length - visibili)} di {filtered.length - visibili} rimanenti)
             </button>
           </div>
         )}
         {selected.size > 0 && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-gray-900 text-white px-6 py-3 rounded-2xl shadow-xl">
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-ink-900 text-white px-6 py-3 rounded-card shadow-xl">
             <span className="text-sm font-medium">{selected.size} selezionat{selected.size === 1 ? 'o' : 'i'}</span>
             <button
               onClick={handleBulkCsvDownload}
               disabled={bulkCsvLoading}
-              className="px-4 py-1.5 bg-green-600 hover:bg-green-500 disabled:opacity-50 text-sm font-medium rounded-lg transition-colors"
+              className="px-4 py-1.5 bg-success hover:bg-green-500 disabled:opacity-50 text-sm font-medium rounded-ctl transition-colors"
             >
               {bulkCsvLoading ? 'Download…' : 'Scarica Excel'}
             </button>
             <button
               onClick={handleBulkDownload}
               disabled={bulkLoading}
-              className="px-4 py-1.5 bg-blue-500 hover:bg-blue-400 disabled:opacity-50 text-sm font-medium rounded-lg transition-colors"
+              className="px-4 py-1.5 bg-ink-900 hover:bg-ink-800 disabled:opacity-50 text-sm font-medium rounded-ctl transition-colors"
             >
               {bulkLoading ? 'Download…' : 'Scarica Excel formato vecchio'}
             </button>
             <button
               onClick={() => setSelected(new Set())}
-              className="text-gray-400 hover:text-white text-sm transition-colors"
+              className="text-muted hover:text-white text-sm transition-colors"
             >
               Deseleziona tutto
             </button>
@@ -1506,21 +1473,7 @@ function SectionIngresso() {
   return (
     <div>
       {/* Sub-tab bar */}
-      <div className="flex border-b border-gray-200 mb-6">
-        {([['ordini', 'Ordini aperti'], ['scansione', 'Scansione manuale']] as [IngressoTab, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setIngressoTab(key)}
-            className={`px-5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-              ingressoTab === key
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={['ordini', 'scansione'] as const} labels={{ ordini: 'Ordini aperti', scansione: 'Scansione manuale' }} value={ingressoTab} onChange={setIngressoTab} />
 
       {ingressoTab === 'ordini' && <TabOrdiniFerrari />}
 
@@ -1533,19 +1486,19 @@ function SectionIngresso() {
           onChange={e => saveFolder(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') handleScan(); }}
           placeholder="es. \\192.168.1.245\edi\FERRARI\DELINS"
-          className="flex-1 border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="flex-1 border rounded-ctl px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent"
         />
         <button
           onClick={handleScan}
           disabled={loading}
-          className="px-5 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shrink-0"
+          className="px-5 py-2 bg-ink-900 text-white text-sm font-medium rounded-ctl hover:bg-ink-800 disabled:opacity-50 transition-colors shrink-0"
         >
           {loading ? 'Lettura…' : 'Leggi cartella'}
         </button>
       </div>
 
       {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+        <div className="mb-4 p-3 bg-danger-soft border border-danger/30 rounded-ctl text-sm text-danger">
           {error}
         </div>
       )}
@@ -1553,20 +1506,20 @@ function SectionIngresso() {
       {result && (
         <>
           {/* Stats */}
-          <div className="flex flex-wrap gap-3 mb-4 text-sm text-gray-600">
-            <span className="inline-flex items-center gap-1 bg-green-50 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
+          <div className="flex flex-wrap gap-3 mb-4 text-sm text-muted">
+            <span className="inline-flex items-center gap-1 bg-success-soft text-success px-3 py-1 rounded-full text-xs font-medium">
               {result.files_processed} file elaborati
             </span>
             {result.files_skipped > 0 && (
-              <span className="inline-flex items-center gap-1 bg-gray-100 text-gray-500 px-3 py-1 rounded-full text-xs">
+              <span className="inline-flex items-center gap-1 bg-stone-100 text-muted px-3 py-1 rounded-full text-xs">
                 {result.files_skipped} ignorati
               </span>
             )}
-            <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-medium">
+            <span className="inline-flex items-center gap-1 bg-accent-soft text-accent-ink px-3 py-1 rounded-full text-xs font-medium">
               {result.rows.length} righe totali
             </span>
             {result.errors.length > 0 && (
-              <span className="inline-flex items-center gap-1 bg-red-50 text-red-600 px-3 py-1 rounded-full text-xs font-medium">
+              <span className="inline-flex items-center gap-1 bg-danger-soft text-danger px-3 py-1 rounded-full text-xs font-medium">
                 {result.errors.length} errori
               </span>
             )}
@@ -1574,7 +1527,7 @@ function SectionIngresso() {
 
           {/* Parse errors */}
           {result.errors.length > 0 && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-1">
+            <div className="mb-4 p-3 bg-danger-soft border border-danger/30 rounded-ctl text-xs text-danger space-y-1">
               {result.errors.map((e, i) => (
                 <div key={i}><span className="font-mono font-medium">{e.file}</span>: {e.error}</div>
               ))}
@@ -1588,47 +1541,47 @@ function SectionIngresso() {
               value={fArticolo}
               onChange={e => setFArticolo(e.target.value)}
               placeholder="Filtra articolo"
-              className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-44"
+              className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent w-44"
             />
             <select
               value={fSched}
               onChange={e => setFSched(e.target.value)}
-              className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             >
               <option value="">Tutti i tipi</option>
               {schedTypes.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             <input type="date" value={fFrom} onChange={e => setFFrom(e.target.value)}
-              className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               title="Data consegna da" />
             <input type="date" value={fTo} onChange={e => setFTo(e.target.value)}
-              className="border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="border rounded-ctl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               title="Data consegna a" />
             {(fArticolo || fSched || fFrom || fTo) && (
               <button
                 onClick={() => { setFArticolo(''); setFSched(''); setFFrom(''); setFTo(''); }}
-                className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700 border rounded-lg"
+                className="px-3 py-1.5 text-sm text-muted hover:text-ink-700 border rounded-ctl"
               >
                 Reset filtri
               </button>
             )}
-            <span className="px-3 py-1.5 text-sm text-gray-400">{rows.length} righe</span>
+            <span className="px-3 py-1.5 text-sm text-muted">{rows.length} righe</span>
           </div>
 
           {/* Table */}
           {rows.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-10">
+            <p className="text-sm text-muted text-center py-10">
               {result.rows.length === 0 ? 'Nessuna riga DEL trovata nei file.' : 'Nessuna riga corrisponde ai filtri.'}
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-gray-200" style={{ maxHeight: '65vh' }}>
+            <div className="overflow-x-auto rounded-ctl border border-line" style={{ maxHeight: '65vh' }}>
               <table className="text-xs border-collapse" style={{ minWidth: INGRESSO_COLS.reduce((s, c) => s + (c.w ?? 100), 0) }}>
-                <thead className="bg-gray-50 sticky top-0 z-10">
+                <thead className="bg-stone-50 sticky top-0 z-10">
                   <tr>
                     {INGRESSO_COLS.map(col => (
                       <th
                         key={col.key}
-                        className="text-left px-2 py-2 text-gray-500 font-semibold border-b border-r border-gray-200 whitespace-nowrap"
+                        className="text-left px-2 py-2 text-muted font-semibold border-b border-r border-line whitespace-nowrap"
                         style={{ minWidth: col.w, width: col.w }}
                       >
                         {col.label}
@@ -1638,14 +1591,14 @@ function SectionIngresso() {
                 </thead>
                 <tbody>
                   {rows.map((row, i) => (
-                    <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-stone-50'}>
                       {INGRESSO_COLS.map(col => {
                         const val = row[col.key];
                         const isSched = col.key === 'tipo_schedulazione';
                         return (
                           <td
                             key={col.key}
-                            className={`px-2 py-1.5 border-b border-r border-gray-100 whitespace-nowrap overflow-hidden text-ellipsis ${
+                            className={`px-2 py-1.5 border-b border-r border-line whitespace-nowrap overflow-hidden text-ellipsis ${
                               col.mono ? 'font-mono' : ''
                             }`}
                             style={{ maxWidth: col.w }}
@@ -1654,13 +1607,13 @@ function SectionIngresso() {
                             {isSched && val ? (
                               <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${
                                 val === 'Ordine di consegna'
-                                  ? 'bg-blue-100 text-blue-700'
-                                  : 'bg-amber-100 text-amber-700'
+                                  ? 'bg-accent-soft text-accent-ink'
+                                  : 'bg-warning-soft text-warning'
                               }`}>
                                 {val}
                               </span>
                             ) : (
-                              <span className="text-gray-700">{val || '—'}</span>
+                              <span className="text-ink-700">{val || '—'}</span>
                             )}
                           </td>
                         );
@@ -1675,7 +1628,7 @@ function SectionIngresso() {
       )}
 
       {!result && !loading && !error && (
-        <p className="text-sm text-gray-400 text-center py-16">
+        <p className="text-sm text-muted text-center py-16">
           Inserisci il percorso della cartella inbox Ferrari e premi <strong>Leggi cartella</strong>.
         </p>
       )}
@@ -1704,14 +1657,15 @@ export default function EdiPage() {
     <div className="max-w-[100%] px-0">
 
       {/* Header */}
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold text-gray-900">EDI</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Gestione flussi Electronic Data Interchange — uscita (spedizioni) e ingresso (ordini ricevuti)
-        </p>
-      </div>
+      <PageHeader
+        title="EDI"
+        description={<>Gestione flussi Electronic Data Interchange — uscita (spedizioni) e ingresso (ordini ricevuti)</>}
+      />
 
-      <SectionToggle active={section} onChange={s => { setSection(s); if (s === 'uscita') reloadClients(); }} />
+      <div className="mb-6">
+        <Segmented label="Direzione" options={[{ value: 'ingresso', label: 'Ingresso' }, { value: 'uscita', label: 'Uscita' }]} value={section}
+          onChange={s => { setSection(s); if (s === 'uscita') reloadClients(); }} />
+      </div>
 
       {section === 'uscita' && (
         <SectionUscita clients={clients} generators={generators} />

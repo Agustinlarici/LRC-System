@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { QualitaMenu } from './QualitaMenu';
 import { FullscreenButton } from './FullscreenButton';
 
@@ -7,9 +8,7 @@ export const metadata: Metadata = { title: 'Qualità' };
 export default function QualitaPage() {
   return (
     <div>
-      <div className="mb-8 flex items-start justify-end">
-        <FullscreenButton href="/qualita/tablet" />
-      </div>
+      <PageHeader title="Qualità" description="Segnalazioni su commesse e componenti" actions={<FullscreenButton href="/qualita/tablet" />} />
       <QualitaMenu />
     </div>
   );

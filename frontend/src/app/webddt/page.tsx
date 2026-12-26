@@ -1,5 +1,6 @@
 'use client';
 
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -15,11 +16,11 @@ const CLIENT_LABELS: Record<string, string> = {
 };
 const CLIENT_COLORS: Record<string, string> = {
   C558:  'bg-sky-50 text-sky-700 border-sky-200',
-  C3027: 'bg-amber-100 text-amber-800 border-amber-300',
+  C3027: 'bg-warning-soft text-warning border-warning/30',
 };
 
 function ClientBadge({ account }: { account: string }) {
-  const cls = CLIENT_COLORS[account] ?? 'bg-gray-50 text-gray-700 border-gray-200';
+  const cls = CLIENT_COLORS[account] ?? 'bg-stone-50 text-ink-700 border-line';
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${cls}`}>
       {CLIENT_LABELS[account] ?? account}
@@ -141,61 +142,54 @@ export default function WebDdtPage() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">WebDDT Ferrari</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Seleziona le spedizioni e scarica il documento di trasporto in formato Excel.
-          </p>
-        </div>
-        <Link
-          href="/webddt/impostazioni"
-          className="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-md transition-colors whitespace-nowrap"
-        >
-          ⚙ Impostazioni
-        </Link>
-      </div>
+      <PageHeader
+        title="WebDDT Ferrari"
+        description={<>Seleziona le spedizioni e scarica il documento di trasporto in formato Excel.</>}
+        actions={<>
+          <Link href="/webddt/impostazioni" className="btn-secondary text-sm">Impostazioni</Link>
+        </>}
+      />
 
       {/* Filters */}
       <div className="flex flex-wrap items-end gap-3 mb-4">
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Da</label>
+          <label className="block text-xs font-medium text-muted mb-1">Da</label>
           <input
             type="date"
             value={from}
             onChange={e => setFrom(e.target.value)}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="border border-stone-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">A</label>
+          <label className="block text-xs font-medium text-muted mb-1">A</label>
           <input
             type="date"
             value={to}
             onChange={e => setTo(e.target.value)}
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="border border-stone-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Cerca documento</label>
+          <label className="block text-xs font-medium text-muted mb-1">Cerca documento</label>
           <input
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="es. SPCW26-021525"
-            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-52"
+            className="border border-stone-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent w-52"
           />
         </div>
         <button
           onClick={load}
-          className="px-4 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-md transition-colors"
+          className="px-4 py-1.5 text-sm bg-stone-100 hover:bg-stone-200 border border-stone-300 rounded-md transition-colors"
         >
           Cerca
         </button>
 
         <div className="ml-auto flex items-center gap-3">
           {anySelected && (
-            <span className="text-sm text-gray-600">
+            <span className="text-sm text-muted">
               {selected.size} selezionat{selected.size === 1 ? 'a' : 'e'}
             </span>
           )}
@@ -204,8 +198,8 @@ export default function WebDdtPage() {
             disabled={!anySelected || downloading}
             className={`flex items-center gap-2 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
               anySelected && !downloading
-                ? 'bg-green-600 hover:bg-green-700 text-white'
-                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                ? 'bg-success hover:bg-success/90 text-white'
+                : 'bg-stone-200 text-muted cursor-not-allowed'
             }`}
           >
             {downloading ? (
@@ -229,7 +223,7 @@ export default function WebDdtPage() {
       </div>
 
       {dlError && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-700">
+        <div className="mb-4 p-3 bg-danger-soft border border-danger/30 rounded-md text-sm text-danger">
           {dlError}
         </div>
       )}
@@ -237,37 +231,37 @@ export default function WebDdtPage() {
       {/* Table */}
       {loading ? (
         <div className="flex justify-center py-16">
-          <svg className="animate-spin w-8 h-8 text-blue-500" viewBox="0 0 24 24" fill="none">
+          <svg className="animate-spin w-8 h-8 text-accent-ink" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
         </div>
       ) : error ? (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-md text-sm text-red-700">
+        <div className="p-4 bg-danger-soft border border-danger/30 rounded-md text-sm text-danger">
           Errore: {error}
         </div>
       ) : shipments.length === 0 ? (
-        <div className="text-center py-16 text-gray-400 text-sm">
+        <div className="text-center py-16 text-muted text-sm">
           Nessuna spedizione trovata.
         </div>
       ) : (
-        <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+        <div className="bg-white border border-line rounded-ctl overflow-hidden">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
+              <tr className="bg-stone-50 border-b border-line">
                 <th className="w-10 px-4 py-3">
                   <input
                     type="checkbox"
                     checked={allSelected}
                     onChange={toggleAll}
-                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    className="rounded border-stone-300 text-accent-ink focus:ring-accent"
                   />
                 </th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Documento</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Cliente</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Data spedizione</th>
-                <th className="px-4 py-3 text-right font-medium text-gray-600">Righe</th>
-                <th className="px-4 py-3 text-center font-medium text-gray-600">Scaricato</th>
+                <th className="px-4 py-3 text-left font-medium text-muted">Documento</th>
+                <th className="px-4 py-3 text-left font-medium text-muted">Cliente</th>
+                <th className="px-4 py-3 text-left font-medium text-muted">Data spedizione</th>
+                <th className="px-4 py-3 text-right font-medium text-muted">Righe</th>
+                <th className="px-4 py-3 text-center font-medium text-muted">Scaricato</th>
               </tr>
             </thead>
             <tbody>
@@ -278,14 +272,14 @@ export default function WebDdtPage() {
                     key={s.shipment_id}
                     onClick={() => toggleOne(s.shipment_id)}
                     title={s.missing_po ? 'Manca commessa e PO number su almeno una riga' : undefined}
-                    className={`border-b border-gray-100 cursor-pointer transition-colors ${
+                    className={`border-b border-line cursor-pointer transition-colors ${
                       s.missing_po
-                        ? isSelected ? 'bg-red-100 hover:bg-red-200' : 'bg-red-50 hover:bg-red-100'
+                        ? isSelected ? 'bg-danger-soft hover:bg-red-200' : 'bg-danger-soft hover:bg-danger-soft'
                         : isSelected
-                        ? 'bg-blue-50 hover:bg-blue-100'
+                        ? 'bg-accent-soft hover:bg-accent-soft'
                         : idx % 2 === 0
-                        ? 'bg-white hover:bg-gray-50'
-                        : 'bg-gray-50 hover:bg-gray-100'
+                        ? 'bg-white hover:bg-stone-50'
+                        : 'bg-stone-50 hover:bg-stone-100'
                     }`}
                   >
                     <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
@@ -293,30 +287,30 @@ export default function WebDdtPage() {
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleOne(s.shipment_id)}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        className="rounded border-stone-300 text-accent-ink focus:ring-accent"
                       />
                     </td>
-                    <td className="px-4 py-3 font-mono text-gray-900">{s.document_number}</td>
+                    <td className="px-4 py-3 font-mono text-ink-900">{s.document_number}</td>
                     <td className="px-4 py-3"><ClientBadge account={s.customer_account} /></td>
-                    <td className="px-4 py-3 text-gray-600">
+                    <td className="px-4 py-3 text-muted">
                       {fmtDate(s.shipment_date)}
                       {s.shipment_time && (
-                        <span className="ml-1 text-gray-400">
+                        <span className="ml-1 text-muted">
                           {new Date(s.shipment_time).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right text-gray-600">{s.line_count}</td>
+                    <td className="px-4 py-3 text-right text-muted">{s.line_count}</td>
                     <td className="px-4 py-3 text-center">
                       {s.downloaded_at ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full font-medium">
+                        <span className="inline-flex items-center gap-1 text-xs text-success bg-success-soft border border-success/30 px-2 py-0.5 rounded-full font-medium">
                           <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3 shrink-0">
                             <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/>
                           </svg>
                           {fmtDateTime(s.downloaded_at)}
                         </span>
                       ) : (
-                        <span className="text-gray-300 text-xs">—</span>
+                        <span className="text-stone-300 text-xs">—</span>
                       )}
                     </td>
                   </tr>
@@ -325,16 +319,16 @@ export default function WebDdtPage() {
             </tbody>
           </table>
           {visibleCount < shipments.length && (
-            <div className="flex justify-center py-3 border-t border-gray-100">
+            <div className="flex justify-center py-3 border-t border-line">
               <button
                 onClick={() => setVisibleCount(v => v + PAGE_SIZE)}
-                className="px-4 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-md transition-colors"
+                className="px-4 py-1.5 text-sm bg-stone-100 hover:bg-stone-200 border border-stone-300 rounded-md transition-colors"
               >
                 Mostra altro ({shipments.length - visibleCount} rimanenti)
               </button>
             </div>
           )}
-          <div className="px-4 py-2 border-t border-gray-100 bg-gray-50 text-xs text-gray-500 flex items-center gap-2">
+          <div className="px-4 py-2 border-t border-line bg-stone-50 text-xs text-muted flex items-center gap-2">
             <span>
               {Math.min(visibleCount, shipments.length)} di {shipments.length} spedizion{shipments.length === 1 ? 'e' : 'i'} · Clienti:
             </span>
