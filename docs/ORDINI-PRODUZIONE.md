@@ -2,7 +2,7 @@
 
 Sezione nuova che legge le **schede Excel** e la **nota ordine** (descrizioni degli ordini, già in `prod_order_unified`), le confronta e
 avvisa quando non coincidono. Convive con «Programma produzione (schede)» (`/ferrari`) finché questo non si spegne.
-Oggi sta nel menu **IT**; è pensata per passare ad **Amministrazione**.
+Sta nel menu **Logistica**; è pensata per passare ad **Amministrazione**.
 
 ## Pagine (`/ordini-produzione`)
 
@@ -26,7 +26,7 @@ I prezzi non si vedono con il solo permesso delle schede: le rotte `/api/ferrari
 
 ## Come passare ad Amministrazione
 
-1. `frontend/src/lib/modules.ts`: cambiare `group: 'IT'` in `group: 'Amministrazione'` nella voce `/ordini-produzione`. Nient'altro: le rotte, i permessi e
+1. `frontend/src/lib/modules.ts`: cambiare `group: 'Logistica'` in `group: 'Amministrazione'` nella voce `/ordini-produzione`. Nient'altro: le rotte, i permessi e
    la mappa del menu (`Sidebar.tsx`) non dipendono dal gruppo.
 2. Permessi (decisione di chi amministra): oggi chi ha `ferrari_schede` vede Commesse/Regole/Catalogo e chi ha `fatturazione` vede anche Prezzi.
    Se si vuole un permesso proprio per la sezione: nuovo `ModuleKey` in `backend/src/lib/auth.ts` + migrazione dei permessi + cambio delle rotte
